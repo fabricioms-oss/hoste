@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoste — batalha de indivíduos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: campo de batalha visto do alto, sóbrio, sem enfeite
+   IDEA: mapa de estado-maior; antes da batalha, a mesa do comandante
+   PICTURE: o próprio campo, dezenas de milhares de pixels que sentem e decidem
+   COLOUR and TYPE: terreno natural, cores das facções, ouro para seleção; Cinzel + Inter
+   LAYOUT: tela cheia; escolha e posicionamento em painéis sobre o campo */
+:root{--ink:#efe9d8;--dim:#b4ad97;--gold:#e7b84a;--panel:rgba(14,16,10,.88);--line:rgba(239,233,216,.16);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#151a0e;color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:none;outline:none}#ov{pointer-events:none}
+button,select{font:500 13px/1 Inter,system-ui,sans-serif;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:7px;min-height:36px;padding:0 12px;cursor:pointer}
+button:hover:not(:disabled),select:hover{background:rgba(255,255,255,.14)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+button[aria-pressed=true]{background:rgba(231,184,74,.22);border-color:var(--gold)}
+select option{background:#1b1f14}
+.primary{background:var(--gold);color:#1a1508;border-color:var(--gold);font-weight:600}
+.primary:hover:not(:disabled){background:#f3c962}
+a{color:#e9c873}
+.top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:10px 14px 18px;background:linear-gradient(rgba(10,12,7,.9),rgba(10,12,7,.5) 70%,transparent);pointer-events:none;z-index:2}
+.top>*{pointer-events:auto}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand b{font:700 24px/1 Cinzel,Georgia,serif;color:var(--gold);letter-spacing:.04em}
+.brand span{color:var(--dim);font-size:13px;white-space:nowrap}
+.force{flex:1 1 220px;max-width:440px;display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.bar{flex:1;height:8px;display:flex;border-radius:4px;overflow:hidden;background:rgba(0,0,0,.5);box-shadow:inset 0 0 0 1px var(--line)}
+.bar i{display:block;height:100%;width:50%;transition:width .4s}
+.lbl{font-weight:600;font-size:13px;white-space:nowrap}
+.ctl{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+#perf,#wx{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#setup{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(12,14,8,.55),rgba(8,9,5,.88));overflow:auto;padding:20px}
+.sheet{width:min(920px,100%);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px 26px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px 28px;backdrop-filter:blur(8px)}
+.sheet h1{grid-column:1/-1;margin:0;font:700 44px/1.05 Cinzel,Georgia,serif;color:var(--gold)}
+.sheet .lead{grid-column:1/-1;margin:-8px 0 0;color:var(--dim);max-width:70ch}
+.sec h2{font:600 13px Inter,sans-serif;color:var(--dim);margin:0 0 8px}
+.opts{display:grid;gap:6px}
+.opt{display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;min-height:48px;padding:8px 12px;border-radius:9px}
+.opt b{display:block;font-size:14px;font-weight:600}.opt small{color:var(--dim);font-size:12px;font-weight:400}
+.opt em{font-style:normal;font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:20px;padding:2px 8px}
+.opt[aria-pressed=true] em{color:#1a1508;background:var(--gold);border-color:var(--gold)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2 select{width:100%}
+.ficha{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:13px;color:var(--dim)}
+.ficha b{color:var(--ink);font-weight:600}
+.note{font-size:12.5px;color:var(--dim);margin:8px 0 0}
+.go{grid-column:1/-1;display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+#deploybar{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:3;display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:10px 12px 10px 16px;max-width:calc(100vw - 20px);flex-wrap:wrap}
+#deploybar span{color:var(--dim);font-size:13px}
+#cards{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;overflow-x:auto;padding:14px 14px 12px;background:linear-gradient(transparent,rgba(10,12,7,.85) 40%);z-index:2}
+.card{flex:none;width:62px;height:88px;padding:7px 4px 6px;display:grid;justify-items:center;align-content:space-between;background:var(--panel);border-radius:7px;position:relative}
+.card:first-child{margin-left:auto}.card:last-child{margin-right:auto}
+.card svg{width:22px;height:22px;fill:none;stroke:#e7dcc0;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card b{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.card i{display:block;width:46px;height:3px;background:rgba(0,0,0,.6);border-radius:2px;overflow:hidden}
+.card i s{display:block;height:100%;width:100%;background:#d9cfb4;text-decoration:none}
+.card i.mo s{background:#9ccf62}.card i.st s{background:#6fb3d9}
+.pips{display:flex;gap:2px}.pips u{width:5px;height:5px;border-radius:50%;background:rgba(239,233,216,.22)}.pips u.on{background:var(--gold)}
+.card .flag{position:absolute;top:4px;left:5px;font-size:10px;color:var(--gold);font-weight:600}
+.card.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 14px rgba(231,184,74,.35);background:rgba(58,46,16,.92)}
+.card.fight::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:#ff6a4f}
+.card.rout{background:rgba(92,22,14,.88)}.card.dead{opacity:.28}
+.sep{flex:none;width:1px;background:var(--line);margin:6px 2px}
+#panel{position:fixed;right:14px;bottom:116px;width:310px;max-height:calc(100vh - 200px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:12.5px;color:var(--dim);backdrop-filter:blur(6px);font-variant-numeric:tabular-nums;z-index:2}
+#panel h3{margin:0 0 4px;font:600 14px Inter,sans-serif;color:var(--ink)}
+#who{position:fixed;left:14px;top:150px;width:340px;max-height:calc(100vh - 290px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.45;color:var(--dim);z-index:3}
+#who h3{margin:0 26px 4px 0;font:600 17px/1.2 Cinzel,Georgia,serif;color:var(--gold)}
+#who p{margin:3px 0}#who .st{margin:8px 0 4px}#who .st b{color:var(--ink);font-weight:600}#who .dim{opacity:.7}
+#who ol{margin:6px 0 8px;padding:0;list-style:none;display:grid;gap:3px;border-top:1px solid var(--line);padding-top:6px}
+#who time{display:inline-block;min-width:34px;color:var(--ink);font-variant-numeric:tabular-nums}
+#whoX{position:absolute;right:8px;top:6px;border:0;background:none;color:var(--dim);font-size:18px;padding:2px 6px}
+#endRoll{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin:12px 0 4px;max-height:34vh;overflow:auto;font-size:12.5px;color:var(--dim)}
+#endRoll h4{margin:0 0 4px;font:600 12.5px Inter,sans-serif;color:var(--ink)}#endRoll p{margin:2px 0}#endRoll .late{grid-column:1/-1;margin-top:6px}
+.lnk{background:none;border:0;padding:0;color:#e9c873;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+#panel dl{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin:8px 0;text-align:center}
+#panel dt{font-size:11px}#panel dd{margin:0;color:var(--ink);font-weight:600;font-size:14px}
+#panel .st{display:grid;grid-template-columns:110px 1fr 40px;align-items:center;gap:6px;margin:2px 0}
+#panel .st i{height:5px;border-radius:3px;background:rgba(0,0,0,.5);overflow:hidden;display:block}
+#panel .st i s{display:block;height:100%;text-decoration:none}
+#panel .st span:last-child{text-align:right;color:var(--ink)}
+#panel p{margin:6px 0 0}#panel .acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+#tip{position:fixed;pointer-events:none;background:rgba(10,12,7,.95);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.45;color:var(--dim);max-width:270px;font-variant-numeric:tabular-nums;z-index:6}
+#tip b{color:var(--ink)}
+#events{position:fixed;left:14px;bottom:116px;display:grid;gap:4px;z-index:2;pointer-events:none;max-width:320px}
+#events div{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:6px;padding:6px 10px;font-size:12.5px;transition:opacity .6s}
+#help{position:fixed;left:14px;top:150px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 34px 10px 14px;max-width:330px;font-size:12.5px;color:var(--dim);z-index:2}
+#help b{color:var(--ink);font-weight:600}#help ul{margin:0;padding:0;list-style:none;display:grid;gap:3px}
+#helpX{position:absolute;top:4px;right:4px;min-height:28px;width:28px;padding:0;border:0;background:none;font-size:18px;color:var(--dim)}
+#end{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,6,3,.5);z-index:6}
+.box{background:#14170e;border:1px solid var(--line);border-radius:14px;padding:26px 28px;width:min(680px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.box h2{font:700 42px/1.05 Cinzel,Georgia,serif;color:var(--gold);margin:0 0 6px;text-align:center}
+.box table{width:100%;border-collapse:collapse;margin:12px 0;font-variant-numeric:tabular-nums;font-size:13px}
+.box th,.box td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}.box th:first-child,.box td:first-child{text-align:left}
+.box th{color:var(--dim);font-weight:500}
+.box .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+@media (max-width:1320px){.brand span{display:none}.force{max-width:340px}}
+@media (max-width:760px){.sheet{grid-template-columns:1fr;padding:18px}.sheet h1{font-size:34px}.brand span,#perf{display:none}.force{order:3;flex-basis:100%;max-width:none}#panel{left:10px;right:10px;width:auto}#help{display:none}}
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="Campo de batalha"></canvas>
+<canvas id="ov"></canvas>
+<header class="top" id="top" hidden>
+  <div class="brand"><b>Hoste</b><span id="sub"></span></div>
+  <div class="force"><span class="lbl" id="fA"></span><div class="bar"><i id="barA"></i><i id="barB"></i></div><span class="lbl" id="fB"></span></div>
+  <div class="ctl">
+    <span id="wx"></span>
+    <button id="fear" aria-pressed="false">Mapa do medo</button>
+    <button id="pause">Pausar</button>
+    <button id="spd" aria-label="Velocidade">1×</button>
+    <button id="menu">Nova batalha</button>
+    <span id="perf"></span>
+  </div>
+</header>
+
+<section id="setup">
+  <div class="sheet">
+    <h1>Hoste</h1>
+    <p class="lead">Dezenas de milhares de indivíduos, cada um com corpo, equipamento e medo próprios. Escolha a época e o confronto; as regras seguem as fontes da pesquisa.</p>
+    <div class="sec">
+      <h2>Época</h2>
+      <div class="opts" id="eras"></div>
+      <h2 style="margin-top:16px">Confronto</h2>
+      <div class="opts" id="matches"></div>
+    </div>
+    <div class="sec">
+      <h2>Seu lado</h2>
+      <div class="row2" id="sides"></div>
+      <h2 style="margin-top:16px">Tamanho e clima</h2>
+      <div class="row2">
+        <select id="size" aria-label="Tamanho total">
+          <option value="10000">10.000 soldados</option>
+          <option value="20000" selected>20.000 soldados</option>
+          <option value="30000">30.000 soldados</option>
+          <option value="60000">60.000 soldados</option>
+        </select>
+        <select id="clima" aria-label="Clima">
+          <option value="auto">Clima da região</option>
+          <option value="seco">Seco</option>
+          <option value="chuva">Chuva e lama</option>
+          <option value="neblina">Neblina</option>
+          <option value="vento">Vento forte</option>
+        </select>
+      </div>
+      <p class="note" id="mnote"></p>
+      <h2 style="margin-top:16px">Ficha da época</h2>
+      <ul class="ficha" id="ficha"></ul>
+      <p class="note"><a id="doc" href="#" target="_blank" rel="noopener">Documento de pesquisa com todas as fontes</a></p>
+    </div>
+    <div class="go"><span class="note" id="gonote"></span><button class="primary" id="goDeploy">Posicionar tropas</button></div>
+  </div>
+</section>
+
+<div id="deploybar" hidden><span>Posicione suas tropas na área dourada: arraste a unidade para levá-la no mesmo formato (Q/E gira) · botão direito arrastando desenha a linha.</span><button id="back">Voltar</button><button class="primary" id="start">Começar batalha</button></div>
+<aside id="help" hidden>
+  <ul>
+    <li><b>Clique</b> ou <b>arraste</b>: selecionar · <b>Ctrl+A</b>: todos</li>
+    <li><b>Botão direito</b>: andar · <b>duplo</b>: correr · sobre inimigo: atacar</li>
+    <li><b>Botão direito arrastando</b>: desenhar a linha</li>
+    <li><b>Arrastar uma unidade sua</b> (ou o estandarte): levá-la a outro lugar no mesmo formato; com várias selecionadas, o conjunto vai junto · <b>Q/E</b> ou <b>roda</b>: girar · <b>Ctrl</b> ao soltar: correr · <b>Esc</b>: cancelar</li>
+    <li><b>Roda</b>: zoom · <b>WASD</b>: câmera · <b>Espaço</b>: pausa</li>
+    <li>De perto, cada soldado aparece fazendo o que faz. <b>Clique</b> em qualquer um, vivo, caído ou morto, para ver nome, história e destino.</li>
+    <li><b>P</b>: perseguir ou não · <b>H</b>: parar · <b>M</b>: mapa do medo</li>
+    <li>Ordens viajam por trombeta perto do general e por mensageiro longe dele.</li>
+  </ul>
+  <button id="helpX" aria-label="Fechar ajuda">×</button>
+</aside>
+<div id="events"></div>
+<aside id="panel" hidden></aside>
+<aside id="who" hidden aria-live="polite"></aside>
+<div id="tip" hidden></div>
+<nav id="cards" aria-label="Seus regimentos" hidden></nav>
+<div id="end" hidden><div class="box"><h2 id="endT"></h2><p id="endP" style="text-align:center;color:var(--dim);margin:0"></p><table id="endTab"></table><div id="endRoll"></div><div class="row"><button id="watch">Continuar olhando</button><button class="primary" id="again">Nova batalha</button></div></div></div>
+<script src="js/eras.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/nomes.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

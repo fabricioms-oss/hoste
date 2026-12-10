@@ -1,0 +1,11 @@
+const {createSim}=require(process.argv[7]||'./_simbundle.js');
+const [,,lado,total,clima,seed,steps]=process.argv;
+global.setTimeout=()=>0;
+let last=null; const sim=createSim((m)=>{ if(m.t==='test')last=m; });
+sim.handle({t:'new',cfg:{epoca:'medieval',confronto:'cem_anos',lado:+lado,total:+total,clima,seed:+seed}});
+sim.handle({t:'test',steps:+steps,aiBoth:true});
+const L=last; const pct=(t)=>((L.lost[t][0]+L.lost[t][1])/L.initT[t]*100).toFixed(1);
+console.log(JSON.stringify({ms:L.ms.toFixed(1),time:L.time|0,over:L.over,weather:L.weather,lost:L.lost,pris:L.pris,initT:L.initT,deadPct:[pct(0),pct(1)]}));
+console.log(JSON.stringify(L.dbg)); console.log("CAUSE "+JSON.stringify(L.cause)); console.log("LIVE "+JSON.stringify(L.live)); console.log(L.evlog.join("\n"));
+for(const r of L.log) console.log(JSON.stringify(r));
+for(const u of L.units) console.log(JSON.stringify(u));
