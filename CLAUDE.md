@@ -15,6 +15,7 @@ Dono: Fabricio. Responder em português do Brasil, direto, sem introdução nem 
 - `index.html` — página, menus, painel.
 - `js/sim.js` — simulação num Web Worker, arrays por soldado (SoA). Multidão: contato duro + espaço pessoal, pressão passada fileira a fileira, braços presos, quedas por empurrão, tropeço em corpos, sufocamento sob pilhas. Física: massa, atrito com lama, aceleração limitada pela perna, raio de curva, impacto pela velocidade real. Mensageiros com A* (grade 5 m), trombeta, sucessão de comando, linha de tiro, fadiga de Pandolf.
 - `js/gfx.js` — WebGL2, soldados instanciados desenhados por SDF no fragment shader (`man()`); IK de dois ossos `limb2` (cotovelo/joelho, só de perto); fase da passada vem da simulação; tabela de poses `PH/PB`.
+- `img/homem_de_armas.png` — atlas 1024×512 com peças desenhadas (Gemini) do homem de armas: faixa de ombros, elmo, braço, antebraço, sabatão, acha. Em `gfx.js`, `SPR` liga as peças só de perto (AA < .02), a pé, com acha, placa e elmo fechado; o movimento continua por fórmula. Tabardo continua procedural (cor do lado).
 - `js/main.js` — câmera, ordens, arrastar formação, mensageiros/trombeta na tela, registro de eventos, painel do soldado.
 - `js/eras.js` — facções, kits, ficha da época com fontes. `js/nomes.js` — nomes.
 

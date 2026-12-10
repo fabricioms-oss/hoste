@@ -4,3 +4,4 @@ _jit_*.js
 tests/out/
 *.png
 node_modules/
+!img/*.png
