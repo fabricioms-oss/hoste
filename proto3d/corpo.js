@@ -23,7 +23,7 @@ const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4)o=sub(fb,sc
 // ================= esqueleto e poses =================
 // ossos: 0 raiz 1 pelve 2 tronco 3 cabeça 4 braçoD 5 antebraçoD 6 braçoE 7 antebraçoE 8 coxaD 9 canelaD 10 coxaE 11 canelaE 12 acha
 const NB=13, LA=0.29, LB=0.29, GRIP2=0.5;
-const BASE={rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
+const BASE={mao:0,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
 const GUARD={};
 const PORT={g:[-.12,.1,.22],d:nrm([.15,.95,.25]),e:[0,0,1]};
 function pose(o){const p={};for(const k in BASE)p[k]=Array.isArray(BASE[k])?BASE[k].slice():BASE[k];for(const k in o)p[k]=Array.isArray(o[k])?o[k].slice():o[k];p.d=nrm(p.d);return p}
@@ -54,7 +54,7 @@ function bake(P){
  const leg=(sx,s,k)=>{const th=M4.mul(pel,M4.mul(M4.T(sx,-.02,0),M4.RX(-s)));return[th,M4.mul(th,M4.mul(M4.T(0,-.45,0),M4.RX(k)))]};
  [M[8],M[9]]=leg(-.1,P.rs,P.rk);[M[10],M[11]]=leg(.1,P.ls,P.lk);
  const G=M4.p(tor,P.g),D=nrm(M4.v(tor,P.d)),Z=ortho(M4.v(tor,P.e),D,M4.v(tor,[0,0,1]));
- M[12]=M4.B(crs(D,Z),D,Z,G);
+ M[12]=M4.B(crs(D,Z),D,Z,sub(G,sc(D,P.mao||0)));
  const fw=M4.v(tor,[0,0,1]);
  const arm=(sh,T,pole)=>{const S=M4.p(tor,sh),[E,H]=ik(S,T,M4.v(tor,pole));
   const y1=nrm(sub(S,E)),z1=ortho(fw,y1,[0,1,0]),y2=nrm(sub(E,H)),z2=ortho(fw,y2,[0,1,0]);

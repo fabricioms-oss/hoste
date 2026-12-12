@@ -1,0 +1,36 @@
+'use strict';
+// Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
+// rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
+importScripts('corpo.js','caixa.js','medir.js');
+let cam=null,pausado=false,last=performance.now(),livre=true,msMed=0;
+const PAPEIS_=PAPEIS;
+onmessage=e=>{const q=e.data;
+ if(q.P)Object.assign(P,q.P);if(q.reset)resetCaixa();if(q.cam)cam=q.cam;if(q.pausa!==undefined)pausado=q.pausa;
+ if(q.ack)livre=true;if(q.sel!==undefined)sel=q.sel>=0?men[q.sel]:null;if(q.medir)postMessage({medido:medir()})};
+function hudTexto(){const S=stats;let fo=0,me=0,n=0;const pe=[0,0];for(const m of men)if(!m.down){fo+=m.stam;me+=m.fear;n++;if(!m.flee)pe[m.team]++}
+ const lista=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ');
+ return `soldados ${men.length}   tempo ${simT.toFixed(1)} s   simulação ${msMed.toFixed(1)} ms/passo (em processo separado)
+de pé e lutando: vermelhos ${pe[0]}  azuis ${pe[1]}   caídos ${S.caidos}   fugindo agora ${men.filter(m=>m.flee&&!m.down).length} (total ${S.fuga})   encurralados ${men.filter(m=>m.encurr&&!m.down).length}
+golpes pelas costas ${S.costas}   aparos ${S.aparos}   ganchos ${S.ganchos||0}   golpes segurados p/ não pegar amigo ${S.segurou||0}   tropeços ${S.tropecos||0}
+fazendo agora: ${lista(men.filter(m=>!m.down).reduce((a,m)=>(a[m.obj||'?']=(a[m.obj||'?']||0)+1,a),{}))}
+fôlego médio ${(fo/(n||1)*100).toFixed(0)}%   medo médio ${(me/(n||1)*100).toFixed(0)}%
+golpes ${S.golpes}   sem espaço p/ golpear ${S.semEspaco}   acertos no inimigo ${S.acertos}   amigos atingidos ${S.amigos}
+acha travada: em corpo ${S.corpo}   em outra arma ${S.arma}   no chão ${S.chao}
+técnicas escolhidas: ${lista(S.porTipo)}`+(sel&&!sel.down?`\nescolhido (${PAPEIS_[sel.papel]}, agora: ${sel.obj||''}${sel.plan&&sel.st!=='guarda'?', '+sel.plan.nome:''}): cadeia ${(sel.cadeia*100)|0}% (pernas ${(sel.pernas*100)|0}%, giro ${(sel.tronco*100)|0}%)  equilíbrio ${(Math.max(0,sel.equil)*100)|0}%${sel.tropeco>0?' TROPEÇANDO':''}  fôlego ${(sel.stam*100)|0}%  medo ${(sel.fear*100)|0}%  ferido ${(sel.wounds*100)|0}%  ${sel.congela>0?'congelado de medo':sel.st}`:'')}
+function enviar(){const n=men.length,bones=new Float32Array(Math.max(1,n)*NB*12),inst=new Float32Array(Math.max(1,n)*8),pos=new Float32Array(n*3);let q=0,alive=0;
+ const visivel=m=>{if(!cam)return true;const qx=m.x-cam.e[0],qy=.9-cam.e[1],qz=m.z-cam.e[2];
+  return Math.abs(qx*cam.r[0]+qy*cam.r[1]+qz*cam.r[2])<cam.hw+2.5&&Math.abs(qx*cam.u[0]+qy*cam.u[1]+qz*cam.u[2])<cam.hh+2.5};
+ men.forEach((m,i)=>{pos[i*3]=m.x;pos[i*3+1]=m.z;pos[i*3+2]=m.down?1:0});
+ for(let pass=0;pass<2;pass++)for(let i=0;i<n;i++){const m=men[i];if(m.down!==(pass===1)||!visivel(m))continue;
+  const r=bake(poseDe(m));for(let b=0;b<NB;b++){const M=r.rel[b];for(let k=0;k<3;k++){const o=((i*NB+b)*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
+  const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team;inst[o+4]=i;inst[o+5]=i;inst[o+6]=m.flash>0?1:0;inst[o+7]=m.down&&m.fall>=1?1:0;q++;if(pass===0)alive=q}
+ // arcos testados pelo escolhido e pancadas perto dele, já no mundo
+ let arcos=[],evs=[],selInfo=null;
+ if(sel&&!sel.down){selInfo=[sel.x,sel.z];if(P.arcos)arcos=sel.cands.map(c=>({pts:c.pts.map(pt=>cabecaW(sel,pt)),k:c.escolhido?3:c.hit&&c.V>4?2:c.hit?1:0,txt:c.hit&&c.V>4?`${c.nome} ${c.E|0} J`:''}));
+  evs=eventos.filter(e=>Math.hypot(e.p[0]-sel.x,e.p[2]-sel.z)<4).map(e=>({p:e.p,txt:e.txt,cor:e.cor,t:e.t}))}
+ postMessage({bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1},[bones.buffer,inst.buffer,pos.buffer])}
+function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
+ if(!pausado&&men.length){const t0=performance.now();passoCaixa(dt);msMed+=(performance.now()-t0-msMed)*.1}
+ if(livre&&men.length){livre=false;enviar()}
+ setTimeout(tick,Math.max(0,1000/60-(performance.now()-now)))}
+resetCaixa();tick();

@@ -2,7 +2,7 @@
 // Medidor de sobreposição (independente da física): conta o que se atravessa no estado atual, com a geometria desenhada.
 // Uso no console: medir()  →  {armaArma, armaCorpo, armaProprio, corpoCorpo, bracoCorpo, vivoCaido, caidoCaido}
 function medir(){const vivos=men.filter(m=>!m.down),caidos=men.filter(m=>m.down&&m.fall>=1),R={armaArma:0,armaCorpo:0,armaProprio:0,corpoCorpo:0,bracoCorpo:0,vivoCaido:0,caidoCaido:0};
- const seg=m=>{const[g,d]=wgeo(m.az,m.el,m.ext);return[toW(m,add(g,sc(d,-.32))),toW(m,add(g,sc(d,1.7))),g,d]};
+ const seg=m=>{let[g,d]=wgeo(m.az,m.el,m.ext);g=sub(g,sc(d,m.mao||0));return[toW(m,add(g,sc(d,-.32))),toW(m,add(g,sc(d,1.7))),g,d]};
  // caixas do desenho (espaço do corpo): tronco com ombreiras, cabeça, pelve
  const dentro=(o,p,folga)=>{const q=toB(o,p),x=Math.abs(q[0]),z=Math.abs(q[2]),y=q[1];
   return(y>1.0&&y<1.49&&x<.2+folga&&z<.12+folga)||(y>1.38&&y<1.52&&x<.31+folga&&z<.11+folga)||(y>=1.52&&y<1.78&&x<.105+folga&&z<.115+folga)||(y>.85&&y<=1.0&&x<.18+folga&&z<.11+folga)};
