@@ -2,7 +2,7 @@
 // Medidor de sobreposição (independente da física): conta o que se atravessa no estado atual, com a geometria desenhada.
 // Uso no console: medir()  →  {armaArma, armaCorpo, armaProprio, corpoCorpo, bracoCorpo, vivoCaido, caidoCaido}
 function medir(){const vivos=men.filter(m=>!m.down),caidos=men.filter(m=>m.down&&m.fall>=1),R={armaArma:0,armaCorpo:0,armaProprio:0,corpoCorpo:0,bracoCorpo:0,vivoCaido:0,caidoCaido:0};
- const seg=m=>{let[g,d]=wgeo(m.az,m.el,m.ext);g=sub(g,sc(d,m.mao||0));return[toW(m,add(g,sc(d,-.32))),toW(m,add(g,sc(d,1.7))),g,d]};
+ const seg=m=>{let[g,d]=wgeo(m.az,m.el,m.ext,m);g=sub(g,sc(d,m.mao||0));return[toW(m,add(g,sc(d,-.32))),toW(m,add(g,sc(d,1.7))),g,d]};
  // caixas do desenho (espaço do corpo): tronco com ombreiras, cabeça, pelve
  // caixas do desenho na pose atual (todas as peças da malha do corpo; braços só contam nos outros)
  const CX=new Map();for(const o of vivos){const M=bake(poseDe(o)).M;CX.set(o,CBOX.map(k=>({I:M4.inv(M[k.b]),c:k.c,h:k.h,braco:k.braco})))}

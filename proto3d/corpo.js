@@ -21,9 +21,10 @@ const crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4)o=sub(fb,sc(ax,dot(fb,ax)));return nrm(o)};
 
 // ================= esqueleto e poses =================
-// ossos: 0 raiz 1 pelve 2 tronco 3 cabeça 4 braçoD 5 antebraçoD 6 braçoE 7 antebraçoE 8 coxaD 9 canelaD 10 coxaE 11 canelaE 12 acha
-const NB=13, LA=0.29, LB=0.29, GRIP2=0.55;
-const BASE={mao:0,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
+// ossos: 0 raiz 1 pelve 2 lombar/abdome 3 cabeça 4 braçoD 5 antebraçoD 6 braçoE 7 antebraçoE 8 coxaD 9 canelaD 10 coxaE 11 canelaE 12 acha
+//        13 tórax 14 pescoço 15 clavícula D 16 clavícula E 17 pé D 18 pé E
+const NB=19, LA=0.29, LB=0.29, GRIP2=0.55, LC=0.45, LS=0.45;
+const BASE={gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
 const GUARD={};
 const PORT={g:[-.12,.1,.22],d:nrm([.15,.95,.25]),e:[0,0,1]};
 function pose(o){const p={};for(const k in BASE)p[k]=Array.isArray(BASE[k])?BASE[k].slice():BASE[k];for(const k in o)p[k]=Array.isArray(o[k])?o[k].slice():o[k];p.d=nrm(p.d);return p}
@@ -45,21 +46,49 @@ const CLIPS={
 function ik(S,T,pole){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1));d=Math.min(LA+LB-1e-3,Math.max(.05,d));
  const ca=(LA*LA+d*d-LB*LB)/(2*LA*d),sa=Math.sqrt(Math.max(0,1-ca*ca));const p=ortho(pole,n,[0,-1,0]);
  const E=add(S,add(sc(n,LA*ca),sc(p,LA*sa)));const H=add(E,sc(nrm(sub(T,E)),LB));return[E,H]}
+// Limites de movimento (amplitude articular normal, AAOS/Greene & Heckman 1994; coluna toracolombar e pescoço idem):
+//  coluna: flexão 80°, extensão 25°, rotação 45°, inclinação lateral 35° (lombar ~30% da rotação, ~55% da flexão; o resto no tórax)
+//  pescoço: flexão 45°, extensão 55°, rotação 70°; ombro: flexão 180° com elevação da escápula (ritmo escápulo-umeral ~2:1)
+//  cotovelo: flexão 150°, sem hiperextensão; quadril: flexão 120°, extensão 30°; joelho: flexão 135°; tornozelo: dorsiflexão 20°, plantar 50°
+const ROM={twist:.79,flex:1.4,ext:-.44,side:.61,nYaw:1.22,nFlex:.79,nExt:-.96,elbowMin:.15,kneeMax:2.36};
+const clampR=(v,a,b)=>Math.max(a,Math.min(b,v));
+// IK de dois ossos com comprimentos próprios (a = osso de cima, b = de baixo); dobra para o lado do polo
+function ik2(S,T,pole,a,b,dmin){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1));d=Math.min(a+b-1e-3,Math.max(dmin||.05,d));
+ const ca=(a*a+d*d-b*b)/(2*a*d),sa=Math.sqrt(Math.max(0,1-ca*ca));const p=ortho(pole,n,[0,-1,0]);
+ const E=add(S,add(sc(n,a*ca),sc(p,a*sa)));const H=add(E,sc(nrm(sub(T,E)),b));return[E,H]}
 function bake(P){
  const root=M4.mul(M4.T(0,P.ry,0),M4.RX(P.rp));
- const pel=M4.mul(root,M4.mul(M4.T(0,.95+P.py,0),M4.mul(M4.RY(P.pyaw),M4.RX(P.pp))));
- const tor=M4.mul(pel,M4.mul(M4.T(0,.05,0),M4.mul(M4.RY(P.ty),M4.mul(M4.RX(P.tp),M4.RZ(P.tr)))));
- const head=M4.mul(tor,M4.mul(M4.T(0,.52,0),M4.RX(P.hp)));
- const M=new Array(NB);M[0]=M4.id();M[1]=pel;M[2]=tor;M[3]=head;
- const leg=(sx,s,k)=>{const th=M4.mul(pel,M4.mul(M4.T(sx,-.02,0),M4.RX(-s)));return[th,M4.mul(th,M4.mul(M4.T(0,-.45,0),M4.RX(k)))]};
- [M[8],M[9]]=leg(-.1,P.rs,P.rk);[M[10],M[11]]=leg(.1,P.ls,P.lk);
- const G=M4.p(tor,P.g),D=nrm(M4.v(tor,P.d)),Z=ortho(M4.v(tor,P.e),D,M4.v(tor,[0,0,1]));
+ const pel=M4.mul(root,M4.mul(M4.T(0,.95+P.py,P.pz||0),M4.mul(M4.RY(P.pyaw),M4.RX(P.pp))));
+ // coluna em duas partes, dentro dos limites
+ const tw=clampR(P.ty,-ROM.twist,ROM.twist),fx=clampR(P.tp,ROM.ext,ROM.flex),sd=clampR(P.tr,-ROM.side,ROM.side);
+ const abd=M4.mul(pel,M4.mul(M4.T(0,.05,0),M4.mul(M4.RY(tw*.3),M4.mul(M4.RX(fx*.55),M4.RZ(sd*.5)))));
+ const tor=M4.mul(abd,M4.mul(M4.T(0,.2,0),M4.mul(M4.RY(tw*.7),M4.mul(M4.RX(fx*.45),M4.RZ(sd*.5)))));
+ const neck=M4.mul(tor,M4.mul(M4.T(0,.28,0),M4.mul(M4.RY(clampR(P.nk||0,-ROM.nYaw,ROM.nYaw)),M4.RX(clampR((P.np||0),ROM.nExt,ROM.nFlex)*.5))));
+ const head=M4.mul(neck,M4.mul(M4.T(0,.04,0),M4.RX(clampR((P.np||0),ROM.nExt,ROM.nFlex)*.5+P.hp)));
+ const M=new Array(NB);M[0]=M4.id();M[1]=pel;M[2]=abd;M[13]=tor;M[14]=neck;M[3]=head;
+ // pernas: com pés dados, IK (joelho para a frente, pé chato no chão); sem, ângulos (passada e quedas)
+ const pyw=P.pyaw,fwd=[Math.sin(pyw)*.3,0,Math.cos(pyw)];
+ const pe=(sx,f,s,k)=>{const Hp=M4.p(pel,[sx,-.02,0]);if(f){const[K,A]=ik2(Hp,f,fwd,LC,LS,.3);
+   const y1=nrm(sub(Hp,K)),z1=ortho(fwd,y1,[0,0,1]),y2=nrm(sub(K,A)),z2=ortho(fwd,y2,[0,0,1]);
+   return[M4.B(crs(y1,z1),y1,z1,Hp),M4.B(crs(y2,z2),y2,z2,K),A]}
+  const th=M4.mul(pel,M4.mul(M4.T(sx,-.02,0),M4.RX(-s))),sh=M4.mul(th,M4.mul(M4.T(0,-.45,0),M4.RX(k)));return[th,sh,M4.p(sh,[0,-.45,0])]};
+ let aR,aL;[M[8],M[9],aR]=pe(-.1,P.fR,P.rs,P.rk);[M[10],M[11],aL]=pe(.1,P.fL,P.ls,P.lk);
+ // pés: chatos no chão (só o giro do corpo); de calcanhar levantado quando o tornozelo sobe
+ const ft=(A,hl)=>M4.mul(M4.T(A[0],A[1],A[2]),M4.mul(M4.RY(pyw*.6),M4.RX(-clampR(hl,0,.87))));
+ M[17]=ft(aR,P.fR?Math.max(0,aR[1]-.07)*4:0);M[18]=ft(aL,P.fL?Math.max(0,aL[1]-.07)*4:0);
+ // acha: no corpo (gb/db/eb, vindo da física) ou relativa ao tórax (poses antigas)
+ const G=P.gb||M4.p(tor,P.g),D=P.db?nrm(P.db):nrm(M4.v(tor,P.d)),Z=ortho(P.eb||M4.v(tor,P.e),D,M4.v(tor,[0,0,1]));
  M[12]=M4.B(crs(D,Z),D,Z,sub(G,sc(D,P.mao||0)));
- const fw=M4.v(tor,[0,0,1]);
- const arm=(sh,T,pole)=>{const S=M4.p(tor,sh),[E,H]=ik(S,T,M4.v(tor,pole));
+ const fw=M4.v(tor,[0,0,1]),up=M4.v(tor,[0,1,0]);
+ // braço: a clavícula sobe e recua quando a mão vai alto ou para trás (mão atrás da orelha), e o ombro vai junto
+ const arm=(side,T,pole,cb)=>{const C=M4.p(tor,[side*.04,.2,0]);const S0=M4.p(tor,[side*.22,.22,0]);
+  const hi=clampR((dot(sub(T,S0),up)+.05)/.45,0,1),back=clampR(-dot(sub(T,S0),fw)/.35,0,1);
+  const el=.42*hi,rt=.35*back;
+  const cl=M4.mul(tor,M4.mul(M4.T(side*.04,.2,0),M4.mul(M4.RY(side*rt),M4.RZ(side*el))));M[cb]=cl;
+  const S=M4.p(cl,[side*.18,.02,0]),[E,H]=ik2(S,T,M4.v(tor,pole),LA,LB,ROM.elbowMin);
   const y1=nrm(sub(S,E)),z1=ortho(fw,y1,[0,1,0]),y2=nrm(sub(E,H)),z2=ortho(fw,y2,[0,1,0]);
   return[M4.B(crs(y1,z1),y1,z1,S),M4.B(crs(y2,z2),y2,z2,E)]};
- [M[4],M[5]]=arm([-.22,.42,0],G,[-.35,-.85,-.25]);[M[6],M[7]]=arm([.22,.42,0],add(G,sc(D,GRIP2)),[.35,-.85,-.25]);
+ [M[4],M[5]]=arm(-1,G,[-.35,-.85,-.25],15);[M[6],M[7]]=arm(1,add(G,sc(D,GRIP2)),[.35,-.85,-.25],16);
  const pi=M4.inv(pel),rel=M.map((m,b)=>b===1?pel:M4.mul(pi,m));
  return{rel,M,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
 }
@@ -76,17 +105,20 @@ for(const k of['over','side','rise','fall'])for(let f=0;f<NF;f++)store(ROW[k]+f,
 'use strict';
 // ================= malha (caixas presas a ossos) =================
 // [osso, material, cx,cy,cz, sx,sy,sz]  materiais: 0 aço 1 ferro escuro 2 tabardo 3 madeira 4 preto 5 cor 2ª do lado
-const ESS=[[2,2,0,.25,0,.40,.48,.24],[1,2,0,0,0,.36,.2,.22],[3,0,0,.13,0,.21,.25,.23],[4,0,0,-.145,0,.11,.3,.11],[6,0,0,-.145,0,.11,.3,.11],
+const ESS=[[2,2,0,.11,0,.34,.24,.22],[13,2,0,.13,0,.40,.30,.24],[1,2,0,0,0,.36,.2,.22],[3,0,0,.13,0,.21,.25,.23],[4,0,0,-.145,0,.11,.3,.11],[6,0,0,-.145,0,.11,.3,.11],
  [5,0,0,-.13,0,.1,.26,.1],[7,0,0,-.13,0,.1,.26,.1],[8,0,0,-.22,0,.15,.46,.16],[10,0,0,-.22,0,.15,.46,.16],[9,0,0,-.21,0,.12,.44,.13],[11,0,0,-.21,0,.12,.44,.13],
  [12,3,0,.6,0,.045,1.84,.045],[12,0,0,1.38,.09,.025,.28,.17]];
-const DET=[[2,2,-.23,.45,0,.16,.13,.22],[2,2,.23,.45,0,.16,.13,.22],[3,4,0,.14,.116,.15,.035,.01],[3,5,0,.28,-.02,.04,.07,.18],
- [5,1,0,-.28,0,.11,.08,.11],[7,1,0,-.28,0,.11,.08,.11],[9,1,0,-.455,.05,.11,.06,.25],[11,1,0,-.455,.05,.11,.06,.25],
- [12,1,0,1.38,-.06,.05,.06,.08],[12,0,0,1.6,0,.03,.2,.03],[12,1,0,-.36,0,.03,.08,.03],[2,5,0,.25,.121,.12,.4,.006],[1,5,0,-.02,.111,.12,.16,.006]];
+const DET=[[13,2,-.23,.25,0,.16,.13,.22],[13,2,.23,.25,0,.16,.13,.22],[3,4,0,.14,.116,.15,.035,.01],[3,5,0,.28,-.02,.04,.07,.18],
+ [5,1,0,-.28,0,.11,.08,.11],[7,1,0,-.28,0,.11,.08,.11],[17,1,0,-.04,.05,.11,.06,.25],[18,1,0,-.04,.05,.11,.06,.25],
+ [12,1,0,1.38,-.06,.05,.06,.08],[12,0,0,1.6,0,.03,.2,.03],[12,1,0,-.36,0,.03,.08,.03],[13,5,0,.05,.121,.12,.4,.006],[1,5,0,-.02,.111,.12,.16,.006]];
 const FACES=[[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0],[1,0,0]]];
 const vtx=[],idx=[];
 for(const bx of ESS.concat(DET)){const[b,m,cx,cy,cz,sx,sy,sz]=bx,h=[sx/2,sy/2,sz/2];
  for(const[n,u,v]of FACES){const base=vtx.length/8;
-  for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]]){for(let i=0;i<3;i++)vtx.push([cx,cy,cz][i]+(n[i]+u[i]*a+v[i]*c)*h[i]);vtx.push(n[0],n[1],n[2],b,m)}
+  for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const o=[0,1,2].map(i=>(n[i]+u[i]*a+v[i]*c)*h[i]);
+   // membros afinam para a ponta (punho, tornozelo) e o tronco para a cintura: menos cara de bloco
+   const tp=(b>=4&&b<=11&&bx[5]<.2)?(o[1]<0?.68:1.08):((b===2||b===13)&&bx[5]>.3&&o[1]<0)?(b===2?.85:.9):1;if(tp!==1){o[0]*=tp;o[2]*=tp}
+   for(let i=0;i<3;i++)vtx.push([cx,cy,cz][i]+o[i]);vtx.push(n[0],n[1],n[2],b,m)}
   idx.push(base,base+1,base+2,base,base+2,base+3)}}
 const IDX_LOD=ESS.length*36,IDX_ALL=idx.length;
 

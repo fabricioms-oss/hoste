@@ -32,5 +32,5 @@ function enviar(){const n=men.length,bones=new Float32Array(Math.max(1,n)*NB*12)
 function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
  if(!pausado&&men.length){const t0=performance.now();passoCaixa(dt);msMed+=(performance.now()-t0-msMed)*.1}
  if(livre&&men.length){livre=false;enviar()}
- setTimeout(tick,Math.max(0,1000/60-(performance.now()-now)))}
+ setTimeout(tick,Math.max(0,1000/30-(performance.now()-now)))}   // simulação a 30 Hz: o resto do tempo fica para o desenho
 resetCaixa();tick();
