@@ -127,6 +127,8 @@ const vec4 CP[5] = vec4[](vec4(0.26562, 0.10938, 0.31055, 0.23438), vec4(0.23145
 // tamanho visto de cima em metros: elmo (largura) e cabeça sem elmo; o alto sai da proporção da peça
 const float CHS[5] = float[](.27, .3, .34, .33, .27), CH0S[5] = float[](0., .21, .22, .21, 0.);
 const vec4 EBOW = vec4(0.00000, 0.29980, 0.41016, 0.34277), EBOWS = vec4(0.00000, 0.00000, 0.02734, 0.29688), EMAL = vec4(0.03027, 0.00000, 0.10449, 0.17773), FBOW = vec4(0.00000, 0.25977, 0.29395, 0.30566), FBOWS = vec4(0.00000, 0.00000, 0.02539, 0.25684), XA = vec4(0.00000, 0.00000, 0.17578, 0.18457), XU = vec4(0.17871, 0.00000, 0.35352, 0.18457), XSW = vec4(0.46289, 0.00000, 0.51758, 0.16504), KLL = vec4(0.00000, 0.00000, 0.09375, 0.19922), KLR = vec4(0.09668, 0.00000, 0.19043, 0.19922), KLAN = vec4(0.00000, 0.20215, 0.42773, 0.26270);
+// poses (camada 6): caídos inteiros (tabardo gravado em magenta, PF pinta com a cor do lado), cabeças sem elmo, elmo e manopla largados, armas largadas (na diagonal), cavalo morto 2
+const vec4 W5 = vec4(0.00000, 0.00000, 0.12305, 0.26855), D1 = vec4(0.12598, 0.00000, 0.35254, 0.25586), W6 = vec4(0.35547, 0.00000, 0.49121, 0.24902), D2 = vec4(0.49414, 0.00000, 0.64551, 0.24512), HD2 = vec4(0.00000, 0.27148, 0.40430, 0.50977), W7 = vec4(0.40723, 0.27148, 0.67090, 0.50781), IPV = vec4(0.67383, 0.27148, 0.79785, 0.48535), IBW = vec4(0.80078, 0.27148, 0.98438, 0.48438), D3 = vec4(0.00000, 0.51270, 0.12109, 0.71582), W4 = vec4(0.12402, 0.51270, 0.31445, 0.71289), ILA = vec4(0.31738, 0.51270, 0.50391, 0.70508), IAX = vec4(0.50684, 0.51270, 0.68555, 0.69043), ISW = vec4(0.68848, 0.51270, 0.85645, 0.68652), IXB = vec4(0.00000, 0.71875, 0.16992, 0.88086), ISS = vec4(0.17285, 0.71875, 0.30078, 0.85059), ILB = vec4(0.30371, 0.71875, 0.42676, 0.84570), HLM = vec4(0.42969, 0.71875, 0.49512, 0.81250), HB = vec4(0.49805, 0.71875, 0.56934, 0.80957), HY = vec4(0.57227, 0.71875, 0.64355, 0.80859), GNT = vec4(0.64648, 0.71875, 0.72949, 0.78906);
 const vec4 HCAP = vec4(0.00000, 0.00000, 0.19043, 0.39941), HBODY = vec4(0.19336, 0.00000, 0.36523, 0.37793), HDEADC = vec4(0.36816, 0.00000, 0.96289, 0.29395), HDEAD = vec4(0.00000, 0.40234, 0.59473, 0.69434), HNECK = vec4(0.59766, 0.40234, 0.75195, 0.64355), HTAIL = vec4(0.75488, 0.40234, 0.82617, 0.60645), HCAPN = vec4(0.82910, 0.40234, 0.99902, 0.60645), HHEAD = vec4(0.00000, 0.69727, 0.10449, 0.88965), HCHAN = vec4(0.10742, 0.69727, 0.20703, 0.87695), HSAD = vec4(0.20996, 0.69727, 0.49219, 0.86914), HTAIL2 = vec4(0.49512, 0.69727, 0.62109, 0.86621);
 void P(vec2 q, vec4 r) { if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return; vec4 c = texture(ATL, vec3(mix(r.xy, r.zw, q), LY)); acc = c + acc * (1. - c.a); }
 // peça com tinta: o cinza claro (pano sem brasão) leva a cor tc; o resto (couro, ouro) fica; k multiplica tudo (pelagem do cavalo)
@@ -136,6 +138,18 @@ void PT(vec2 q, vec4 r, vec3 tc, vec3 k) { if (q.x < 0. || q.y < 0. || q.x > 1. 
 // peça deitada ao longo de a→b; a cai em u0 e b em u1 da largura da peça; w = espessura em metros
 void Pseg(vec2 p, vec2 a, vec2 b, float u0, float u1, float w, vec4 r) { vec2 d = b - a; float l = max(length(d), 1e-4); d /= l; vec2 o = p - a; P(vec2(u0 + dot(o, d) / (l / (u1 - u0)), .5 - dot(o, vec2(-d.y, d.x)) / w), r); }
 // peça em pé (ponta no topo da imagem) de a até a + d*len
+// peça girada: o alto da imagem aponta para u; S em metros
+void PR(vec2 p, vec2 c, vec2 u, vec2 S, vec4 r) { vec2 o = p - c; P(vec2(.5 + dot(o, vec2(u.y, -u.x)) / S.x, .5 - dot(o, u) / S.y), r); }
+float SHD = 1.;
+void PF(vec2 p, vec2 cc, vec2 u, vec2 S, vec4 r) { vec2 o = p - cc; vec2 q = vec2(.5 + dot(o, vec2(u.y, -u.x)) / S.x, .5 - dot(o, u) / S.y);
+  if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return; vec4 c = texture(ATL, vec3(mix(r.xy, r.zw, q), LY)); vec3 w = c.rgb / max(c.a, 1e-3);
+  float k = clamp((min(w.r, w.b) - w.g) / max(w.r, .05) * 1.6, 0., 1.), l = (w.r + w.b) * .5; w.g = max(w.g, min(w.r, w.b));
+  c.rgb = mix(w, cTab * (.35 + l), k) * c.a * SHD; acc = c + acc * (1. - c.a); }
+// arma largada no chão (desenho na diagonal); falso se não há peça
+bool dropped(vec2 p, vec2 c, vec2 d, float wid, float mis) {
+  vec4 r = mis == 3. ? IXB : (mis == 1. || mis == 2.) ? IBW : wid == 5. ? IAX : wid == 1. ? ISW : (wid == 2. || wid == 9.) ? ISS : (wid == 8. || wid == 3.) ? ILA : vec4(0.);
+  if (r.z == 0.) return false; float L = mis == 3. ? .85 : mis > 0. ? (mis == 1. ? 1.7 : 1.25) : min(WL(wid), 2.6), lx = r.z - r.x, ly = r.w - r.y;
+  float ly0 = LY; LY = 6.; PR(p, c, R2(d, .7854), vec2(lx, ly) / max(lx, ly) * L * .74, r); LY = ly0; return true; }
 void Pup(vec2 p, vec2 a, vec2 d, float len, float w, vec4 r) { vec2 o = p - a; P(vec2(.5 - dot(o, vec2(-d.y, d.x)) / w, 1. - dot(o, d) / len), r); }
 vec2 elb(vec2 a, vec2 b, float A, vec2 side) { vec2 d = b - a; float l = max(length(d), 1e-4), lc = min(l, 2. * A - .002), x = lc * .5, y = sqrt(max(A * A - x * x, 0.));
   vec2 u = d / l, n = vec2(-u.y, u.x); return a + u * x + n * y * clamp(dot(n, side) / (length(side) * .3), -1., 1.) * BK; }
@@ -185,6 +199,7 @@ void arrowsIn(vec2 p, int n, float seed, float spread) {
 }
 void headF(vec2 p, float helm, int bits, vec3 team) {
   if ((bits & 96) != 0) L(sE(p - vec2(0., -.1), vec2(.035, .11)), (bits & 64) != 0 ? GOLD : team * 1.15 + .12);
+  if (SPR && CL == 1 && helm < 1.) { float ly0 = LY; LY = 6.; P(vec2(.5 + p.x / .21, .5 - p.y / .27), dot(cHair, vec3(.33)) > .42 ? HY : HB); LY = ly0; return; }
   if (SPR) { vec4 r = helm >= 1. ? CH[CI] : CH0[CI]; float w = helm >= 1. ? CHS[CI] : CH0S[CI];
     if (r.z > 0. && (helm >= 2. || CL > 1)) { float h = w * (r.w - r.y) / (r.z - r.x); P(vec2(.5 + p.x / w, .5 - p.y / h), r); return; } }
   if (helm >= 2.) { L(sD(p, .118), STEEL * .92); L(max(abs(p.y - .075) - .008, abs(p.x) - .065), DARK); }
@@ -219,14 +234,16 @@ float gaitUp(float f, float sf) { f = fract(f); return f < sf ? 0. : sin((f - sf
 const vec4 PH[5] = vec4[](vec4(-.13, .16, .13, .16), vec4(-.08, .14, .08, .14), vec4(-.13, .27, .13, .27), vec4(-.02, .26, .1, .12), vec4(.0, .0, .0, .0));
 const vec2 PB[5] = vec2[](vec2(.03, 0.), vec2(.07, 1.), vec2(.08, .6), vec2(.07, 1.), vec2(0., 0.));
 
+void setCL(vec4 ka, vec4 kb, bool onHorse) { bool plate = kb.w >= 3.;
+  CL = atlOn < .5 || AA >= .02 ? 0 : ka.y == 5. && plate && kb.y >= 2. && !onHorse ? 1 : ka.y == 8. && plate ? 5 : onHorse ? 0 : ka.w == 1. ? 2 : ka.w == 2. ? 3 : ka.w == 3. ? 4 : 0;
+  SPR = CL > 0; CI = max(CL - 1, 0); LY = float(CI); }
 void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, vec4 ka, vec4 kb, bool onHorse) {
   float t = T + seed * 7.;
   int f2 = X2.x; bool stunned = (X2.y & 1) != 0, carry = (f2 & 32) != 0, pris = st == 7;
   if ((f2 & 8) != 0) p.x = -p.x; // canhoto: espelhado, escudo no braço direito
   bool flee = st == 3, ret = st == 5, frz = st == 2, hes = st == 1, brk = st == 4, fight = (bits & 16) != 0;
   bool legw = (W.y & 1) != 0, armw = (W.y & 2) != 0, plate = kb.w >= 3.;
-  CL = atlOn < .5 || AA >= .02 ? 0 : ka.y == 5. && plate && kb.y >= 2. && !onHorse ? 1 : ka.y == 8. && plate ? 5 : onHorse ? 0 : ka.w == 1. ? 2 : ka.w == 2. ? 3 : ka.w == 3. ? 4 : 0;
-  SPR = CL > 0; CI = max(CL - 1, 0); LY = float(CI);
+  setCL(ka, kb, onHorse);
   float run = onHorse ? 0. : smoothstep(1.9, 2.7, spd);
   float trn = (float(X2.z) - 128.) / 18., acl = (float(X2.w) - 128.) / 15.; vec2 mv = MV;
   if ((f2 & 8) != 0) { mv.x = -mv.x; trn = -trn; }
@@ -417,13 +434,15 @@ void horse(vec2 p, float spd, float seed, int bits, vec4 kc, float rear) {
   arrowsIn(p - vec2(0., -.4), W.z, seed * 1.7, .3);
 }
 void kneel(vec2 p, bool surr, int bits, float seed, vec4 ka, vec4 kb) {
-  float wid = ka.y == 8. ? ka.z : ka.y;
-  if (surr) weapon(p, vec2(-.4, .55), normalize(vec2(1., .2)), WL(wid), wid, 1.); // arma largada à frente
+  float wid = ka.y == 8. ? ka.z : ka.y; setCL(ka, kb, false);
+  bool noHelm = (surr && h1(seed * 2.) > .5) || (X2.x & 2) != 0;
+  if (surr && !(SPR && dropped(p, vec2(-.1, .75), normalize(vec2(1., .2)), wid, 0.))) weapon(p, vec2(-.4, .55), normalize(vec2(1., .2)), WL(wid), wid, 1.); // arma largada à frente
+  if (surr && CL == 1 && noHelm) { LY = 6.; PR(p, vec2(.38, .42), dA(seed * 6.), vec2(.24, .34), HLM); PR(p, vec2(-.42, .3), dA(seed * 9.), vec2(.17, .145), GNT); LY = 0.; } // elmo e manopla entregues no chão
   L(sC(p, vec2(-.1, -.02), vec2(-.12, -.44), .07), BOOT * 1.2); L(sC(p, vec2(.1, -.02), vec2(.12, -.44), .07), (W.y & 1) != 0 ? mix(BOOT, BLOOD, .5) : BOOT * 1.2);
   torso(p, kb.z, float(W.x), seed);
   if (surr) { L(sC(p, vec2(-.2, .02), vec2(-.21, .15), .05), cArm); L(sC(p, vec2(.2, .02), vec2(.21, .15), .05), cArm); L(sD(p - vec2(-.21, .17), .045), cSkin); L(sD(p - vec2(.21, .17), .045), cSkin); }
   else { arm(p, vec2(-.2, .02), vec2(-.24, .36), kb.w >= 3., false); arm(p, vec2(.2, .02), vec2(.24, .36), kb.w >= 3., false); }
-  headF(p - vec2(0., .02), (surr && h1(seed * 2.) > .5) || (X2.x & 2) != 0 ? 0. : kb.y, bits, TC[I.z]);
+  headF(p - vec2(0., .02), noHelm ? 0. : kb.y, bits, TC[I.z]); SPR = false; CL = 0; LY = 0.;
 }
 void lying(vec2 p, bool alive, int bits, float ph, float kind, float seed, vec4 ka, vec4 kb) {
   float t = T + seed * 9., v = h1(seed * 5.7), v2 = h1(seed * 8.3);
@@ -432,7 +451,15 @@ void lying(vec2 p, bool alive, int bits, float ph, float kind, float seed, vec4 
   // consciente: se contorce, puxa os joelhos; inconsciente ou morto: imóvel
   float wr = conscious && !crawl ? sin(t * 1.6) * (.6 + .4 * sin(t * .37)) : 0.;
   float wid = ka.y == 8. ? ka.z : ka.y, wl = WL(wid);
-  if (!crawl && !carried) { vec2 wdir = dA(v * 6.28); weapon(p, vec2(.5 * (v - .5) * 2., .2 + v2 * .5) - wdir * wl * .5, wdir, wl, wid, 1.); }
+  if (atlOn > .5 && AA < .02) { // de perto: arma largada desenhada; homem de armas caído desenhado inteiro
+    if (!crawl && !carried) { vec2 wdir = dA(v * 6.28); if (dropped(p, vec2(.5 * (v - .5) * 2., .2 + v2 * .5), wdir, wid, ka.w > 0. && h1(seed * 3.) > .5 ? ka.w : 0.)) wid = 0.; }
+    if (kb.w >= 3. && kb.y >= 2. && ka.w == 0.) {
+      vec4 r = (!alive || unc) ? (v < .4 ? D1 : v < .75 ? D2 : D3) : carried ? W7 : crawl ? W5 : (alive && (bits & 4) != 0) ? W6 : W4;
+      vec2 S = vec2(r.z - r.x, r.w - r.y) * 7.31, u = dA(wr * .07); LY = 6.; SHD = alive ? 1. : .8;
+      PF(p, vec2(0., -.1 + (crawl ? .06 * sin(t * 3.) : 0.)), u, S, r); LY = 0.; SHD = 1.;
+      if (W.x >= 2) { float m = vn(p * 10. + seed * 23.); L(max(sE(p - vec2(0., .1), vec2(.2, .3)), ((W.x >= 3 ? .4 : .58) - m) * .12), BLOOD); }
+      arrowsIn(p - vec2(0., .1), W.z, seed, .18); return; } }
+  if (!crawl && !carried && wid > 0.) { vec2 wdir = dA(v * 6.28); weapon(p, vec2(.5 * (v - .5) * 2., .2 + v2 * .5) - wdir * wl * .5, wdir, wl, wid, 1.); }
   if (kb.x > 0.) L(sE(R2(p - vec2(-.55, -.1 + v2 * .3), v * 3.), vec2(.24, .15 + kb.x * .04)), cTab * .7);
   float sp = .08 + .15 * v2, kL = max(wr, 0.) * .3, kR = max(-wr, 0.) * .3, drag = crawl ? sin(t * 3.) * .12 : 0.;
   if (crawl) { kL = max(0., sin(t * 3.)) * .45; kR = max(0., -sin(t * 3.)) * .45; drag = 0.; } // rastejando: puxa um joelho, depois o outro
@@ -456,7 +483,8 @@ void lying(vec2 p, bool alive, int bits, float ph, float kind, float seed, vec4 
 void horseDead(vec2 p, float seed, vec4 kc) {
   vec3 c = cHorse; float v = h1(seed * 4.1);
   if (atlOn > .5 && AA < .025) { LY = 5.; // de perto: cavalo caído de lado (cabeça para a frente, patas para +x)
-    PT(vec2(.5 - p.y / 2.8, .5 + (p.x - .22) / 1.38), kc.y > 0. ? HDEADC : HDEAD, cTab * 1.1, cHorse / vec3(.55, .32, .16)); LY = 0.;
+    if (kc.y == 0. && v > .5) { LY = 6.; PT(vec2(.5 - p.y / 2.8, .5 + (p.x - .15) / 1.65), HD2, vec3(1.), cHorse / vec3(.55, .32, .16)); }
+    else PT(vec2(.5 - p.y / 2.8, .5 + (p.x - .22) / 1.38), kc.y > 0. ? HDEADC : HDEAD, cTab * 1.1, cHorse / vec3(.55, .32, .16)); LY = 0.;
     arrowsIn(p, W.z, seed, .35); return; }
   L(sC(p, vec2(.25, .5), vec2(.95, .72), .07), c * .8); L(sC(p, vec2(.25, .32), vec2(.92, .2 + v * .2), .07), c * .8);
   L(sC(p, vec2(.25, -.55), vec2(.97, -.42), .075), c * .8); L(sC(p, vec2(.25, -.72), vec2(.9, -.98), .075), c * .8);
@@ -622,7 +650,7 @@ precision mediump float; uniform vec4 c; out vec4 o; void main() { o = c; }`;
   }
   const SP = prog(VS, FS, ['cam', 'res', 'z', 'dpr', 'al', 'T', 'fdt', 'pass', 'detail', 'corpse', 'KA', 'KB', 'KC', 'TC', 'aa', 'ATL', 'atlOn']);
   // peças desenhadas: uma camada de 1024×1024 por classe (o homem de armas, 1024×512, ocupa a metade de cima da camada 0)
-  const ATLS = ['homem_de_armas', 'arqueiro_ingles', 'arqueiro_frances', 'besteiro', 'cavaleiro', 'cavalo'];
+  const ATLS = ['homem_de_armas', 'arqueiro_ingles', 'arqueiro_frances', 'besteiro', 'cavaleiro', 'cavalo', 'poses'];
   const atl = { tex: gl.createTexture(), ok: 0 }, sang = { tex: gl.createTexture(), ok: 0 };
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, atl.tex); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 11, gl.RGBA8, 1024, 1024, ATLS.length);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
