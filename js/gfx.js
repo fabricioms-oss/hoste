@@ -31,7 +31,7 @@ void main() {
     float p = float(an.z);
     if (p >= 128.) { ph = (p - 128.) / 127.; kind = 1.; } else if (p > 0.) { ph = (p - 1.) / 126.; kind = st == 6 ? 3. : 2.; }
     spd = p0.x > 1e6 ? 0. : length(p1 - p0) / max(fdt, .001);
-    uint wb = an.w; w = ivec4(int(wb & 3u), int((wb >> 2u) & 3u), int((wb >> 4u) & 3u), int(wb >> 6u)); X2 = ivec4(an2); X3 = ivec4(an3); X4 = ivec4(an4); if (an4.w == 1u) spd = float(an4.x) / 20.;
+    uint wb = an.w; w = ivec4(int(wb & 3u), int((wb >> 2u) & 3u), int((wb >> 4u) & 3u), int(wb >> 6u)); X2 = ivec4(an2); X3 = ivec4(an3); X4 = ivec4(an4); if (an4.w >= 1u) spd = float(an4.x) / 20.;
   }
   vec3 tc = TC[team];
   float v1 = hs(seed * 91.7 + 1.3);
@@ -84,7 +84,7 @@ void main() {
   hx += .2; bk += .2; fr += .2;
   lp = vec2(mix(-hx, hx, cr.x), mix(-bk, fr, cr.y));
   vec2 fw = vec2(cos(ang), sin(ang)), rt = vec2(-fw.y, fw.x);
-  if (corpse < .5 && X4.w == 1) { float ma = float(X4.y) / 256. * 6.2831853; vec2 dv = vec2(cos(ma), sin(ma)); MV = vec2(dot(dv, rt), dot(dv, fw)); }
+  if (corpse < .5 && X4.w >= 1) { float ma = float(X4.y) / 256. * 6.2831853; vec2 dv = vec2(cos(ma), sin(ma)); MV = vec2(dot(dv, rt), dot(dv, fw)); }
   else if (corpse < .5 && p0.x < 1e6) { vec2 dm = p1 - p0; float dl = length(dm); if (dl > 1e-4) MV = vec2(dot(dm, rt), dot(dm, fw)) / dl; }
   vec2 sw2 = st >= 6 && st != 7 ? vec2(.06, .08) : ride ? vec2(.28, .36) : vec2(.13, .18);
   SO = vec2(dot(sw2, rt), dot(sw2, fw)); // sombra em coordenadas do corpo
@@ -251,7 +251,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   float walk = onHorse ? 0. : smoothstep(.12, .45, spd);
   float piv = onHorse ? 0. : (1. - walk) * smoothstep(.8, 2.2, abs(trn)); // girando parado: passinhos no lugar
   float stepg = max(walk, piv);
-  float gf = X4.w == 1 ? float(X4.z) / 256. : t * (legw ? 4. : mix(5.7, 8.8, run)) / 6.28318, g = gf * 6.28318, sg = sin(g);
+  float gf = X4.w >= 1 ? float(X4.z) / 256. : t * (legw ? 4. : mix(5.7, 8.8, run)) / 6.28318, g = gf * 6.28318, sg = sin(g);
   float cyc = (1.25 + .35 * min(4., spd)) * (plate ? .88 : 1.);
   // passo com peso: o pé de apoio fica plantado e o corpo passa por cima; o outro volta no ar
   float ex = clamp(cyc * .25, 0., .45) * walk + piv * .07;
@@ -307,26 +307,32 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
     } else {
       bool two = wid == 5. || wid == 7.;
       float th0 = hes ? .55 : brk ? 1.9 : fight ? -.1 : (two ? .2 : -.05), th = th0, up = 0., hit = 0.;
-      // golpe: preparação até 35%, golpe até 60%, volta à guarda
+      // golpe: preparação até 35%, impacto perto de 50% (quando a simulação aplica o dano), volta à guarda até 100%
+      // el = elevação da arma no plano de frente (0 = deitada à frente, 90° = em pé, 180° = deitada para trás); visto de cima o comprimento é wl·cos(el)
+      float el = fight || hes ? .75 : 0.; // guarda: arma erguida na diagonal, não deitada
       if (swingP >= 0.) {
         up = swingP < .35 ? sin(1.5708 * swingP / .35) : swingP < .6 ? cos(1.5708 * (swingP - .35) / .25) : 0.;
         hit = swingP < .35 ? 0. : swingP < .6 ? (swingP - .35) / .25 : 1. - (swingP - .6) / .4;
-        float b = (two ? 2.5 : 1.7) * (swk == 4 ? .75 : 1.);
-        if (swk == 2) th = swingP < .35 ? mix(th0, -b, swingP / .35) : swingP < .6 ? mix(-b, .9, (swingP - .35) / .25) : mix(.9, th0, (swingP - .6) / .4); // de esquerda: revés
-        else if (swk == 1 || swk == 4) th = swingP < .35 ? mix(th0, b, swingP / .35) : swingP < .6 ? mix(b, -.9, (swingP - .35) / .25) : mix(-.9, th0, (swingP - .6) / .4); // de direita, alto ou baixo
-        else th = mix(th0, .08, max(up, hit)); // de cima e estocada: arma à frente
+        float b = (two ? 2.5 : 1.7);
+        float sp0 = smoothstep(0., .35, swingP), sp1 = smoothstep(.35, .55, swingP), sp2 = smoothstep(.6, 1., swingP);
+        if (swk == 2) { th = swingP < .35 ? mix(th0, -b, sp0) : swingP < .6 ? mix(-b, .9, sp1) : mix(.9, th0, sp2); el = mix(el, .1, max(up, hit)); } // da esquerda: revés horizontal
+        else if (swk == 1) { th = swingP < .35 ? mix(th0, b, sp0) : swingP < .6 ? mix(b, -.9, sp1) : mix(-.9, th0, sp2); el = mix(el, .1, max(up, hit)); } // da direita: horizontal
+        else if (swk == 0) { el = swingP < .35 ? mix(el, 2.6, sp0) : swingP < .6 ? mix(2.6, -.15, sp1) : mix(-.15, el, sp2); th = mix(th0, .06, max(up, hit)); } // de cima: sobe por cima da cabeça e desce à frente
+        else if (swk == 4) { el = swingP < .35 ? mix(el, -2.5, sp0) : swingP < .6 ? mix(-2.5, .9, sp1) : mix(.9, el, sp2); th = mix(th0, .35, max(up, hit)); } // de baixo: desce para trás e sobe à frente
+        else { th = mix(th0, .08, max(up, hit)); el = mix(el, 0., max(up, hit)); } // estocada: ponta à frente
       }
       tw = clamp(-(th - th0) * .12, -.3, .3);
       wd = dA(th); HR = SR + .3 * dA(th * .55 + .25);
-      if (swingP >= 0. && swk == 0) HR = mix(HR, vec2(.08, .1 + .22 * hit), max(up, hit)); // de cima: mãos sobre a cabeça, descem à frente
+      float ce = cos(el), se = sin(el);
+      if (swingP >= 0. && swk == 0) HR = mix(HR, vec2(.08, .02 + .3 * max(ce, 0.)), max(up, hit)); // de cima: mãos sobem sobre a cabeça e descem à frente
+      if (swingP >= 0. && swk == 4) HR = mix(HR, vec2(.2, .05 + .25 * ce), max(up, hit)); // de baixo: mãos baixas ao lado, sobem
       if (swingP >= 0. && swk == 3) { HR = vec2(.15, .04 + .4 * hit - .1 * up); wd = normalize(vec2(-.05, 1.)); } // estocada: recua e estende
-      if (two) { HL = HR + wd * .28; wa = HR - wd * .15; leftOnShaft = true; } else wa = HR;
-      wlen = wl;
-      if (swingP >= 0.) {
-        if (swk == 0) { wlen = wl * (1. - .7 * up); wv = swingP < .35 ? 2. : swingP < .6 ? 3. : 1.; } // erguida encurta: subindo de frente, descendo de costas
-        else if (swk == 2) wv = -1.; // revés: a lâmina do outro lado
-        else if (swk == 4) wlen = wl * (1. - .25 * hit); // baixo: arma inclinada para o chão
-      }
+      if (ce < 0.) wd = -wd; // passou da vertical: a cabeça da arma fica atrás
+      if (two) { HL = HR + wd * .28 * max(abs(ce), .3); wa = HR - wd * .15 * abs(ce); leftOnShaft = true; } else wa = HR;
+      wlen = wl * max(abs(ce), .12);
+      wv = abs(ce) > .85 ? 1. : se > .92 ? 4. : (swingP >= 0. && swingP < .35) || (swingP >= 0. && swk == 4 && swingP < .6) ? 2. : 3.; // deitada: lateral; em pé: só a cabeça; subindo: frente; descendo: costas
+      if (swingP < 0. && (fight || hes)) wv = 2.;
+      if (swingP >= 0. && swk == 2) wv = -abs(wv); // revés: a lâmina do outro lado
       if (!fight && swingP < 0. && !brk && !hes) { // em descanso: no ombro, apontando para trás
         HR = vec2(.2, .14); wd = dA(two ? 2.95 : 2.7); wa = HR - wd * .12; wlen = wl * (two ? .55 : .5); HL = vec2(-.24, .18); leftOnShaft = false; }
     }
@@ -336,11 +342,15 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   float crouch = 0., hfw = 0., squeeze = 0.;
   if (mode == 0 && swingP >= 0. && swk == 4 && !onHorse) crouch = .4 * sin(3.14159 * min(swingP / .6, 1.)); // golpe baixo: dobra os joelhos
   bool freeP = mode == 0 && !flee && !ret && !pris && !carry && !stunned && !onHorse;
+  float room = X4.w >= 1 ? float(X4.w - 1) / 80. : 3.; // espaço livre à frente (simulação, m)
   if (mode == 0 && !flee && !ret && !onHorse && wpin > .01) { // espremido: braços junto ao corpo, arma em pé
     float k = wpin; HL = mix(HL, PH[0].xy, k); HR = mix(HR, PH[0].zw, k);
     wd = normalize(mix(wd, vec2(.03, 1.), k)); wa = mix(wa, HR - vec2(0., .3), k); hfw += PB[0].x * k; squeeze = .14 * k;
     wlen *= 1. - .75 * k; if (k > .5) wv = 4.; // em pé: visto de cima encurta; passou da metade, só a cabeça da arma
+    if (room < .5 && !fight) { float q = k * (1. - room / .5); HL = mix(HL, vec2(-.15, .3), q); HR = mix(HR, vec2(.15, .3), q); hfw += .06 * q; leftOnShaft = false; } // empurrando: mãos nas costas de quem está à frente, corpo inclinado
   }
+  { // a arma não entra no corpo de ninguém: para nele ou sobe
+    if (mode == 0 && !flee && !ret && room < 3. && wd.y > .15 && wlen > .1) { float lim = (room - wa.y) / wd.y; if (lim < wlen) { wlen = max(.1, lim); float r = wlen / wl; wv = r < .35 ? 4. : abs(wv) > 1.5 ? wv : 2. * sign(wv); } } }
   if (act == 1 && freeP) { // flechas caindo perto: encolhe, cabeça baixa, escudo ou braços por cima
     float k = actp; crouch = max(crouch, k * PB[1].y); hfw += PB[1].x * k;
     if (hasShield) { phi = mix(phi, -.05, k); HL = mix(HL, PH[3].xy, k); HR = mix(HR, PH[3].zw, k); }
@@ -401,7 +411,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
 }
 void horse(vec2 p, float spd, float seed, int bits, vec4 kc, float rear) {
   float t = T + seed * 5., gait = spd < 2.5 ? 0. : spd < 5. ? 1. : 2.;
-  float om = gait == 0. ? 5.5 : gait == 1. ? 9. : 12., amp = (gait == 0. ? .13 : gait == 1. ? .19 : .3) * smoothstep(.2, 1., spd), g = X4.w == 1 ? float(X4.z) / 256. * 6.28318 : t * om;
+  float om = gait == 0. ? 5.5 : gait == 1. ? 9. : 12., amp = (gait == 0. ? .13 : gait == 1. ? .19 : .3) * smoothstep(.2, 1., spd), g = X4.w >= 1 ? float(X4.z) / 256. * 6.28318 : t * om;
   vec4 ph = gait == 0. ? vec4(0., .5, .25, .75) : gait == 1. ? vec4(0., .5, .5, 0.) : vec4(0., .1, .5, .6);
   vec3 leg = cHorse * .78;
   if (pass > .5 && (bits & 1) != 0) L(abs(sE(p - vec2(0., -.1), vec2(.55, 1.15))) - .03, vec3(.95, .78, .3));

@@ -28,6 +28,7 @@ function createSim(post) {
   let TW = 1, THh = 1, HGT, MUD, FOR, WAT, TSPD, TFAT, HGX, HGY, hmin = 0, hmax = 1;
   let CPX, CCOL, ccount = 0, cSent = 0;
   let FAX, FAY, SWG, DRT, ARS, SWT; // SWT: último golpe (tipo+1) | 8 = arma na outra mão
+  let SWD, PTG, ROOM, HNX, HNY; // duração do golpe em curso; alvo do golpe que ainda não chegou (-1); espaço livre à frente (m)
   // direção do olhar, golpe em curso, gotejar de sangue, flechas cravadas
   // estado do indivíduo além do básico
   let F2, F3, STN, SCR, ATK, LINK, LTIM, LGT, LGC, LGA, LGN, FATE, FBY, DTM, CIDX;
@@ -74,7 +75,7 @@ function createSim(post) {
   const AMAX = 50000;
   const AX0 = new Float32Array(AMAX), AY0 = new Float32Array(AMAX), AX1 = new Float32Array(AMAX), AY1 = new Float32Array(AMAX), AT = new Float32Array(AMAX), ADUR = new Float32Array(AMAX), APK = new Float32Array(AMAX), AE = new Float32Array(AMAX), ADF = new Float32Array(AMAX);
   const AKIND = new Uint8Array(AMAX), ASH = new Int32Array(AMAX);
-  const DBG = { impact: [0, 0], refall: [0, 0], pathMs: 0, pathN: 0, msgNew: 0, msgKill: 0, msgDel: 0, msgT: 0, msgD: 0, msgOv: 0, msgSteps: 0, trip: [0, 0], push: [0, 0], pinned: [0, 0], crush: [0, 0], fired: [0, 0], hit: [0, 0], horse: [0, 0], horseFall: [0, 0], stake: [0, 0], shield: [0, 0], armor: [0, 0], wound: [0, 0], kill: [0, 0], swc: [0, 0, 0, 0, 0], swp: [0, 0, 0, 0, 0], swd: [0, 0, 0, 0, 0], swk: [0, 0, 0, 0, 0], swz: new Array(30).fill(0) };
+  const DBG = { whiff: [0, 0], impact: [0, 0], refall: [0, 0], pathMs: 0, pathN: 0, msgNew: 0, msgKill: 0, msgDel: 0, msgT: 0, msgD: 0, msgOv: 0, msgSteps: 0, trip: [0, 0], push: [0, 0], pinned: [0, 0], crush: [0, 0], fired: [0, 0], hit: [0, 0], horse: [0, 0], horseFall: [0, 0], stake: [0, 0], shield: [0, 0], armor: [0, 0], wound: [0, 0], kill: [0, 0], swc: [0, 0, 0, 0, 0], swp: [0, 0, 0, 0, 0], swd: [0, 0, 0, 0, 0], swk: [0, 0, 0, 0, 0], swz: new Array(30).fill(0) };
   let acount = 0;
   let lost = [[0, 0, 0], [0, 0, 0]], initT = [0, 0];
   const ARMY = [0, 0], ARMYEV = [0, 0];
@@ -90,7 +91,7 @@ function createSim(post) {
     TEAM = U(); ALIVE = U(); KIT = U(); CV = U(); RANK = U(); ORIG = U(); ST = U(); WND = U(); REAR = U(); AMMO = U(); FLAGS = U(); AGE = U();
     UNIT = I(); ROW = I(); COL = I(); CELLI = I(); sorted = I(); BST = I(); TMP = I(); MARK = new Uint32Array(n); SQD = I();
     GX = F(); GY = F(); GVX = F(); GVY = F(); GAX = F(); GAY = F(); GFR = F(); GPK = U(); GST = U(); GSQ = I(); GPR = F();
-    CPX = new Float32Array(n * 4); CCOL = new Uint8Array(n * 8); FAX = F(); FAY = F(); SWG = F(); DRT = F(); ARS = U(); SWT = U();
+    CPX = new Float32Array(n * 4); CCOL = new Uint8Array(n * 8); FAX = F(); FAY = F(); SWG = F(); DRT = F(); ARS = U(); SWT = U(); SWD = F(); HNX = F(); HNY = F(); PTG = new Int32Array(n).fill(-1); ROOM = F().fill(3);
     ASP = F(); BUND = F(); DLD = F(); TRN = F(); ACL = F(); MASS = F(); DUCK = F(); HREAR = F(); SLX = F(); SLY = F(); GMS = F(); AVX = F(); AVY = F(); GPH = F(); WDK = F(); WPN = F(); WBR = F(); CRX = F(); CRY = F(); F2 = U(); F3 = U(); STN = F(); SCR = F(); ATK = U(); LINK = I(); LTIM = F(); FATE = U(); FBY = I(); DTM = F(); CIDX = new Int32Array(n * 2);
     LGT = new Float32Array(n * NLOG); LGC = new Uint32Array(n * NLOG); LGA = new Int32Array(n * NLOG); LGN = new Uint16Array(n);
     pool = { pos: [], col: [] };
@@ -397,7 +398,7 @@ function createSim(post) {
     bev(X[j] - FAY[j] * .6, Y[j] + FAX[j] * .6, 0, 1.5, 2);
   }
   // levantar-se de armadura, exausto e na lama demora (Agincourt: muitos não se levantaram)
-  function fall(s, temp, dx, dy, slide) { if (dx !== undefined) { const l = Math.sqrt(dx * dx + dy * dy); if (l > 1e-6) { FAX[s] = dx / l; FAY[s] = dy / l; if (slide) { SLX[s] = FAX[s] * slide; SLY[s] = FAY[s] * slide; } } } if (BODY !== null && ST[s] !== S_DOWN) { const c = cellOf(X[s], Y[s]); BUND[s] = BODY[c]; BODY[c] += BMAN; DLD[s] = 0; } ST[s] = S_DOWN; VX[s] = VY[s] = 0; LUN[s] = 0; if (temp) { FLAGS[s] |= F_UP; STT[s] = (3 + rnd() * 5) * (1 + KLOAD[KIT[s]] * (1 - STAM[s]) * 2) * (MUD[tcOf(X[s], Y[s])] > 120 ? 1.8 : 1); } else FLAGS[s] &= ~F_UP; terror(X[s], Y[s], TEAM[s], .1); }
+  function fall(s, temp, dx, dy, slide) { if (dx !== undefined) { const l = Math.sqrt(dx * dx + dy * dy); if (l > 1e-6) { FAX[s] = dx / l; FAY[s] = dy / l; if (slide) { SLX[s] = FAX[s] * slide; SLY[s] = FAY[s] * slide; } } } if (BODY !== null && ST[s] !== S_DOWN) { const c = cellOf(X[s], Y[s]); BUND[s] = BODY[c]; BODY[c] += BMAN; DLD[s] = 0; } ST[s] = S_DOWN; VX[s] = VY[s] = 0; LUN[s] = 0; PTG[s] = -1; SWG[s] = 0; if (temp) { FLAGS[s] |= F_UP; STT[s] = (3 + rnd() * 5) * (1 + KLOAD[KIT[s]] * (1 - STAM[s]) * 2) * (MUD[tcOf(X[s], Y[s])] > 120 ? 1.8 : 1); } else FLAGS[s] &= ~F_UP; terror(X[s], Y[s], TEAM[s], .1); }
   function stun(j, t) { if (ST[j] < S_DOWN && ST[j] !== S_SURR) { STN[j] = Math.max(STN[j], Math.min(12, t)); LUN[j] = 0; } }
   function unconscious(j, t) { if (ST[j] !== S_DOWN) fall(j, true); F2[j] |= G_UNC; FLAGS[j] |= F_UP; STT[j] = Math.max(STT[j], t); }
   function unlink(i) { // desfaz arrastar ou escoltar
@@ -513,7 +514,15 @@ function createSim(post) {
     if (FATE[j] === 0) { const st = ST[j]; FATE[j] = st === S_SURR ? 5 : st === S_DOWN ? 6 : 1; FBY[j] = att; logE(j, st === S_DOWN ? 21 : 11, att, loc || 0, side || 0, wpn || 0, 0, gap || 0, dir || 0, xb); }
     die(j, 0); if (att >= 0) EXP[att] = Math.min(1, EXP[att] + .015);
   }
-  function strike(i, j, d, x, y) {
+  // golpe com tempo: preparação (~35%), impacto no meio, volta à guarda; o dano só acontece no impacto, se o alvo ainda estiver ao alcance
+  function windup(i, j, k) {
+    const dis = (F2[i] & G_DIS) !== 0, w0 = dis ? 9 : KLANCE[k] ? KWID2[k] : KWID[k], sw = chooseSwing(i, j, w0, false);
+    let dur = Math.min(1, .55 * KCD[k]) * (sw === SW_TH ? .7 : 1) * (1.15 - .3 * DEX[i]);
+    if (ROOM[i] < .7 && sw !== SW_TH) dur *= .8; // sem espaço: golpe curto
+    dur = Math.min(dur, CD[i] * .9);
+    SWT[i] = (SWT[i] & 8) | (sw + 1); SWG[i] = SWD[i] = dur; PTG[i] = j;
+  }
+  function strike(i, j, d, x, y, psw) {
     const ki = KIT[i], kj = KIT[j], vs = ST[j], vu = UNIT[j];
     const rear = vs !== S_FLEE && ((x - X[j]) * UFX[vu] + (y - Y[j]) * UFY[vu]) < -.35 * d;
     if (rear && REAR[j] < 250) REAR[j]++;
@@ -521,11 +530,11 @@ function createSim(post) {
     if (riding(i) && CH[i] > 1 && !rear && KREACH[kj] >= 2 && vs === S_FORM && !riding(j) && rnd() < .75) {
       CH[i] = 0; LUN[i] = 0; LCD[i] = 2 + rnd() * 2; FEAR[i] += .03; const k = -2.5 / (d || 1); VX[i] = (X[j] - x) * k; VY[i] = (Y[j] - y) * k; return;
     }
-    SWG[i] = .42; if (ATK[j] < 250) ATK[j]++;
+    if (psw === undefined) { SWG[i] = SWD[i] = .42; } if (ATK[j] < 250) ATK[j]++;
     const extra = Math.max(0, ATK[j] / 1.6 - 1); // vários atacantes: só se apara um golpe por vez (Visby)
     const fi = FEAR[i], fj = FEAR[j], dis = (F2[i] & G_DIS) !== 0;
     let charge = riding(i) && CH[i] > 1 && KLANCE[ki] && !(F3[i] & H_LANCE) && !dis;
-    const w0 = dis ? 9 : charge ? 8 : KLANCE[ki] ? KWID2[ki] : KWID[ki], sw = charge ? SW_TH : chooseSwing(i, j, w0, false);
+    const w0 = dis ? 9 : charge ? 8 : KLANCE[ki] ? KWID2[ki] : KWID[ki], sw = charge ? SW_TH : psw !== undefined ? psw : chooseSwing(i, j, w0, false);
     SWT[i] = (SWT[i] & 8) | (sw + 1); DBG.swc[sw]++;
     const di = DEX[i] * (1 - .35 * Math.max(0, fi - .3)) * (BLOOD[i] < .7 ? .7 : 1) * (FLAGS[i] & F_ARMW ? .7 : 1) * (.7 + .3 * STAM[i]) * (SWT[i] & 8 ? .65 : 1);
     // aparar depende de onde vem o golpe e da guarda: o lado da arma e o do escudo seguram; o lado fraco, de lado e por baixo, menos
@@ -642,7 +651,7 @@ function createSim(post) {
     const gx = ((x + W2) / CELL) | 0, gy = ((y + H2) / CELL) | 0;
     const y0 = gy > 0 ? gy - 1 : 0, y1 = gy < GH - 1 ? gy + 1 : gy, x0 = gx > 0 ? gx - 1 : 0, x1 = gx < GW - 1 ? gx + 1 : gx;
     let imp = 0, ix = 0, iy = 0, hx = 0, hy = 0, pr = 0, tb = 0, nb = 0, nn = 0, nf = 0, nfl = 0, nvx = 0, nvy = 0, nsq = 0, bdd = 4, sx = 0, sy = 0, best = -1, bd = E2, bdn = -1, nclose = 0, bfd = -1, bfdd = 4, bsu = -1, bsud = 4;
-    const sq = SQD[i];
+    const sq = SQD[i], fax = FAX[i], fay = FAY[i]; let room = 3;
     for (let cy = y0; cy <= y1; cy++) {
       const s0 = cellStart[cy * GW + x0], e0 = cellStart[cy * GW + x1] + cellCount[cy * GW + x1];
       for (let kk = s0; kk < e0; kk++) {
@@ -650,6 +659,7 @@ function createSim(post) {
         if (d2 >= E2 || sorted[kk] === i) continue;
         const gs = GST[kk], pk = GPK[kk];
         if (gs === S_DOWN) { if ((pk >> 1) !== tm) { if (d2 < bdd) { bdd = d2; bdn = sorted[kk]; } } else if (d2 < bfdd) { bfdd = d2; bfd = sorted[kk]; } continue; }
+        { const ah = -(dx * fax + dy * fay); if (ah > 0 && ah < room) { const la = dx * fay - dy * fax; if (la < .34 && la > -.34) room = ah; } } // corpo à frente, no caminho da arma
         const ms = rs + ((pk & 1) ? .95 : .55);
         if (d2 < ms * ms) {
           if (d2 > 1e-6) { const d = Math.sqrt(d2), p = (ms - d) / d; sx += dx * p; sy += dy * p; const rbs = rb + ((pk & 1) ? .7 : .28); if (d < rbs) { const mk = GMS[kk], o = (rbs - d) / d * 2 * mk / (mi + mk); hx += dx * o; hy += dy * o;
@@ -664,7 +674,7 @@ function createSim(post) {
       }
     }
     if (nn > 0) { NF[i] = nf / nn; NFL[i] = nfl / nn; NVX[i] = nvx / nn; NVY[i] = nvy / nn; } else { NF[i] = FEAR[i]; NFL[i] = 0; NVX[i] = 0; NVY[i] = 0; }
-    rIMP = imp; rIX = ix; rIY = iy; rHX = hx; rHY = hy; rPR = pr + (nb > 0 ? .8 * tb / nb : 0); rSX = sx; rSY = sy; rBest = best; rBD = bd; rBDN = bdn; rClose = nclose; rBFD = bfd; rBSU = bsu;
+    ROOM[i] = room - .22; rIMP = imp; rIX = ix; rIY = iy; rHX = hx; rHY = hy; rPR = pr + (nb > 0 ? .8 * tb / nb : 0); rSX = sx; rSY = sy; rBest = best; rBD = bd; rBDN = bdn; rClose = nclose; rBFD = bfd; rBSU = bsu;
     return nsq;
   }
   function behFlee(i, uid, tm, x, y, fc, en, best, bd, maxSp) {
@@ -682,7 +692,7 @@ function createSim(post) {
     if (LINK[bdn] >= 0) return;
     const cw = KTORSO[k] >= 2 ? 1 : .45, rage = (SQLOSS[SQD[i]] > 2 ? .5 : 0) + (AGR[i] > .6 ? .5 : 0);
     if (gBest < 0 && LINK[i] < 0 && rnd() < cu.resgate * (.08 + .5 * ransomValue(bdn)) * cw * DT * 2) { capture(i, bdn); return; }
-    else if (CD[i] <= 0 && rnd() < cu.brutalidade * (1 + rage) * DT * 3) { CD[i] = KCD[k]; SWG[i] = .42; hitW = KTORSO[KIT[bdn]] >= 2 ? 9 : (F2[i] & G_DIS) ? 9 : KWID[k]; const sw = chooseSwing(i, bdn, hitW, true); SWT[i] = (SWT[i] & 8) | (sw + 1); DBG.swc[sw]++; hitBody(bdn, (KE0[k] + KE1[k]) * .5 * (.65 + .7 * STR[i]), hitW === 9 ? 1 : KDMG[k] === 2 ? 1 : sw === SW_TH ? 1 : KDMG[k], i, true, false, true, sw); }
+    else if (CD[i] <= 0 && rnd() < cu.brutalidade * (1 + rage) * DT * 3) { CD[i] = KCD[k]; SWG[i] = SWD[i] = .42; hitW = KTORSO[KIT[bdn]] >= 2 ? 9 : (F2[i] & G_DIS) ? 9 : KWID[k]; const sw = chooseSwing(i, bdn, hitW, true); SWT[i] = (SWT[i] & 8) | (sw + 1); DBG.swc[sw]++; hitBody(bdn, (KE0[k] + KE1[k]) * .5 * (.65 + .7 * STR[i]), hitW === 9 ? 1 : KDMG[k] === 2 ? 1 : sw === SW_TH ? 1 : KDMG[k], i, true, false, true, sw); }
   }
   function behMelee(i, uid, k, st, target, bd, pace, fear, pin, horse, x, y) {
     const d = Math.sqrt(bd), myR = (F2[i] & G_DIS) ? .8 : KREACH[k], enR = (F2[target] & G_DIS) ? .8 : KREACH[KIT[target]], hes = st === S_HES;
@@ -708,7 +718,8 @@ function createSim(post) {
     else if (d <= myR + .1 && CD[i] <= 0 && STN[i] <= 0) {
       const poke = !lunging && myR >= hold;
       CD[i] = KCD[k] * (1.25 - .5 * DEX[i]) * (1 + fear * .6) * (hes ? 1.6 : 1) * (poke ? 1.5 : 1) * (st === S_BRK ? .7 : 1) * (1 + .25 * WND[i]) * (1.5 - .5 * STAM[i]) * (BLOOD[i] < .7 ? 1.8 : 1) * (.8 + .4 * rnd());
-      strike(i, target, d, x, y);
+      if (riding(i)) strike(i, target, d, x, y);
+      else windup(i, target, k);
       if (lunging) { LUN[i] = Math.min(LUN[i], .5); LCD[i] = 1.5 + rnd() * 3.5 * (1 - AGR[i]); }
     }
     rVX = dvx; rVY = dvy;
@@ -818,6 +829,11 @@ function createSim(post) {
     const p0 = UPACE[uid] * SPF[i], pace = p0 < maxSp ? p0 : maxSp;
     const fear = FEAR[i];
         CD[i] -= DT; LUN[i] -= DT; LCD[i] -= DT; if (SWG[i] > 0) SWG[i] -= DT;
+    if (PTG[i] >= 0 && SWG[i] <= SWD[i] * .5) { // impacto
+      const j = PTG[i]; PTG[i] = -1;
+      if (ALIVE[j] && ST[j] !== S_SURR && STN[i] <= 0) { const ddx = X[j] - x, ddy = Y[j] - y, dj = Math.sqrt(ddx * ddx + ddy * ddy), rr = (F2[i] & G_DIS) ? .8 : KREACH[k];
+        if (dj <= rr + .35) strike(i, j, dj, x, y, (SWT[i] & 7) - 1); else DBG.whiff[TEAM[i]]++; } // saiu do alcance: golpe no vazio
+    }
     rVX = 0; rVY = 0; gBest = best;
     const rdx = 0, rdy = tm ? -1 : 1; // retaguarda do próprio exército
     let lk = LINK[i];
@@ -885,7 +901,7 @@ function createSim(post) {
     const mot = UORD[uid] === 1 || best >= 0 || st === S_FLEE || st === S_BRK || st === S_RET, ys = mot ? .15 : .7, ycap = mot ? .045 : .35;
     const m = Math.sqrt(sx * sx + sy * sy), sk = m * ys > ycap ? ycap / m : ys;
     const brace = UHOLD[uid] === 1 && (st === S_FORM || st === S_HES) && spd < .7 && !horse ? .35 : 1;
-    const hm = Math.sqrt(hx * hx + hy * hy) * brace, hk = hm * .55 > .3 ? .3 / hm * brace : .55 * brace;
+    const hm = Math.sqrt(hx * hx + hy * hy) * brace, hk = hm * .8 > .4 ? .4 / hm * brace : .8 * brace;
     const P = PRESS[i], mud = MUD[tc] > 120;
     if (ST[i] !== S_DOWN) {
       if (P > 1.1 && rnd() < (P - 1.1) * .03 * DT) wound(i, rnd() < .25 ? 2 : 1, TORSO); // costelas e fôlego no aperto
@@ -895,8 +911,13 @@ function createSim(post) {
       else { const cov = BODY[CELLI[i]], rho = STANDC[CELLI[i]] / (CELL * CELL); if (cov > .25 && rnd() < (cov - .25) * (.005 * spd + (P > .15 ? (P - .15) * .1 : 0)) * (horse ? .5 : 1) * (1 + .3 * (rho < 3 ? rho : 3)) * (.5 + KLOAD[k]) * (mud ? 1.6 : 1) * (1.3 - STAM[i]) * DT) { DBG.trip[tm]++; if (horse) { horseDown(i, 2); fall(i, rnd() < .7); } else { fall(i, true, VX[i], VY[i], Math.min(.8, spd * .3)); logE(i, 31, -1, 0, 0, 0, 0, 0, 0); } } }
     }
     // a correção do contato é calculada a cada dois passos: metade agora, metade no passo seguinte (sem solavanco)
-    let cxd = sx * sk + hx * hk, cyd = sy * sk + hy * hk;
-    if (((i + stepN) & 1) === 0) { cxd *= .5; cyd *= .5; CRX[i] = cxd; CRY[i] = cyd; } else { cxd = CRX[i]; cyd = CRY[i]; CRX[i] = CRY[i] = 0; }
+    // o corpo não cede: a sobreposição dura sai inteira no passo em que é medida; só o espaço pessoal se divide em dois passos
+    let cxd = sx * sk, cyd = sy * sk;
+    if (((i + stepN) & 1) === 0) { cxd *= .5; cyd *= .5; CRX[i] = cxd; CRY[i] = cyd; cxd += hx * hk; cyd += hy * hk; } else { cxd = CRX[i]; cyd = CRY[i]; CRX[i] = CRY[i] = 0; }
+    if (((i + stepN) & 1) === 0) { HNX[i] = hx; HNY[i] = hy; }
+    { const hnx = HNX[i], hny = HNY[i], hn = hnx * hnx + hny * hny; // encostado de lado: não anda para dentro do vizinho (de frente, empurra)
+      if (hn > 1e-6) { const l = Math.sqrt(hn), nx = hnx / l, ny = hny / l, vin = VX[i] * nx + VY[i] * ny;
+        if (vin < 0 && Math.abs(nx * FAX[i] + ny * FAY[i]) < .6) { VX[i] -= vin * nx; VY[i] -= vin * ny; } } }
     x += VX[i] * DT + cxd; y += VY[i] * DT + cyd;
     if (MSGK !== null && MSGK[CELLI[i]] > 0) { const mm = messengers[MSGK[CELLI[i]] - 1]; if (mm) { const ex2 = x - mm.x, ey2 = y - mm.y, ed2 = Math.hypot(ex2, ey2); if (ed2 < 1.7 && ed2 > .01) { const pz = Math.min(.25, (1.7 - ed2) * .5); x += ex2 / ed2 * pz; y += ey2 / ed2 * pz; } } }
     if (horse && stk === 0 && STK !== null && ST[i] !== S_DOWN) { // cavalo diante das estacas: não entra; quem chega rápido se empala
@@ -1311,7 +1332,7 @@ function createSim(post) {
       if (g.press !== undefined) { PRESS[i] = g.press; WPN[i] = c01((g.press - .4) / .5); } if (g.stam !== undefined) { STAM[i] = g.stam; WBR[i] = g.stam < .2 ? c01((.2 - g.stam) / .12) : 0; } WDK[i] = g.duck ? 1 : 0; if (g.duck) DUCK[i] = 1.2; if (g.rear) HREAR[i] = 1.2 * (1 - ((gTime * .8) % 1));
       if (g.wnd !== undefined) WND[i] = g.wnd; if (g.flags !== undefined) FLAGS[i] = g.flags; if (g.blood !== undefined) BLOOD[i] = g.blood; if (g.f2 !== undefined) F2[i] = g.f2;
       if (g.vx || g.vy) { const k = m_tread ? 0 : (gTime * 1) % 6; g.x = g.x0 + g.vx * k; g.y = g.y0 + g.vy * k; X[i] = g.x; Y[i] = g.y; VX[i] = g.vx; VY[i] = g.vy; AVX[i] = g.vx; AVY[i] = g.vy; const as = Math.hypot(g.vx, g.vy), cyc = riding(i) ? 1.4 + .38 * as : (1.25 + .35 * Math.min(4, as)) * (1 - .12 * Math.min(1, KLOAD[KIT[i]])); GPH[i] = (GPH[i] + as / 30 / cyc) % 1; } else { AVX[i] = AVY[i] = 0; }
-      BST[i] = g.fight ? 0 : -1; SWG[i] = 0; if (g.sw !== undefined) { BST[i] = 0; SWT[i] = g.sw + 1; SWG[i] = Math.max(.001, .42 * (1 - (g.swp !== undefined ? g.swp : (gTime * .5 + g.sw * .2) % 1))); }
+      BST[i] = g.fight ? 0 : -1; SWG[i] = 0; if (g.sw !== undefined) { BST[i] = 0; SWT[i] = g.sw + 1; SWD[i] = .42; SWG[i] = Math.max(.001, .42 * (1 - (g.swp !== undefined ? g.swp : (gTime * .5 + g.sw * .2) % 1))); }
     }
     gTime += 1 / 30;
   }
@@ -1327,7 +1348,7 @@ function createSim(post) {
       pos[i * 2] = X[i]; pos[i * 2 + 1] = Y[i];
       const st = ST[i], fl = FLAGS[i], k = KIT[i], b = BLOOD[i];
       let ph = 0;
-      if (SWG[i] > 0) ph = 128 + ((1 - SWG[i] / .42) * 127 | 0);
+      if (SWG[i] > 0) ph = 128 + ((1 - SWG[i] / (SWD[i] || .42)) * 127 | 0);
       else if (st === S_DOWN) ph = (fl & F_UP) !== 0 ? Math.max(0, Math.min(127, (1 - STT[i] / 3) * 127)) | 0 : (b > .62 && Math.sin(time * .8 + i * 1.7) > .1 ? 127 : 0);
       else if (KMIS[k] >= 0 && UFIRE[UNIT[i]] >= 0 && AMMO[i] > 0 && BST[i] < 0 && (st === S_FORM || st === S_HES)) ph = 1 + (RL[i] < 2.5 ? (1 - RL[i] / 2.5) * 126 | 0 : 0);
       ani[o] = angB(FAX[i], FAY[i]);
@@ -1339,9 +1360,9 @@ function createSim(post) {
       if (rid && HREAR[i] > 0) { act = 2; ap = (1 - HREAR[i] / 1.2) * 255 | 0; }
       else if (!rid && DUCK[i] > 0 && BST[i] < 0 && (st === S_FORM || st === S_HES || st === S_FRZ)) { act = 1; ap = Math.min(255, DUCK[i] * 160) | 0; }
       if (act !== 2) { act = WDK[i] > .01 ? 1 : 0; ap = Math.min(255, WDK[i] * 255 | 0); }
-      if (act !== 2 && SWG[i] > 0 && (SWT[i] & 7)) { act = 2 + (SWT[i] & 7); ap = (1 - SWG[i] / .42) * 255 | 0; } // 3 de cima, 4 lateral esq., 5 lateral dir., 6 estocada, 7 baixo
+      if (act !== 2 && SWG[i] > 0 && (SWT[i] & 7)) { act = 2 + (SWT[i] & 7); ap = (1 - SWG[i] / (SWD[i] || .42)) * 255 | 0; } // 3 de cima, 4 lateral esq., 5 lateral dir., 6 estocada, 7 baixo
       ani[o + 8] = act; ani[o + 9] = ap; ani[o + 10] = st === S_DOWN ? 0 : Math.min(255, WPN[i] * 255 | 0); ani[o + 11] = Math.min(255, WBR[i] * 255 | 0);
-      { const as = Math.sqrt(AVX[i] * AVX[i] + AVY[i] * AVY[i]); ani[o + 12] = Math.min(255, as * 20 | 0); ani[o + 13] = angB(AVX[i], AVY[i]); ani[o + 14] = (GPH[i] * 256) & 255; ani[o + 15] = 1; }
+      { const as = Math.sqrt(AVX[i] * AVX[i] + AVY[i] * AVY[i]); ani[o + 12] = Math.min(255, as * 20 | 0); ani[o + 13] = angB(AVX[i], AVY[i]); ani[o + 14] = (GPH[i] * 256) & 255; ani[o + 15] = 1 + Math.min(250, Math.max(0, ROOM[i]) * 80 | 0); } // 15: 1 + espaço livre à frente ×80 (m)
     }
     // flechas no ar: posição sobre o chão, direção (inclinada para baixo no fim do voo) e altura
     const arr = new Float32Array(acount * 4);

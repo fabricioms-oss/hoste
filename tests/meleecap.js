@@ -15,6 +15,6 @@ const { chromium } = require('playwright');
   let tx = X, ty = Y;
   if (!tx) { const f = us.filter(u => u[1] === 0).sort((a, b) => (b[4]||0) - (a[4]||0))[0]; tx = f[2]; ty = f[3]; console.log('unidade', JSON.stringify(f)); }
   await pg.evaluate(`(()=>{const c=window.__hoste.cam;c.x=${tx};c.y=${ty};c.z=${Z}})()`);
-  for (let k = 0; k < 1; k++) { await pg.waitForTimeout(90); await pg.screenshot({ path: `out/${tag}_${k}.png` }); }
+  for (let k = 0; k < 4; k++) { await pg.waitForTimeout(150); await pg.screenshot({ path: `out/${tag}_${k}.png` }); }
   console.log(logs.slice(0, 5).join('\n'), 'erros', logs.length); await b.close();
 })();

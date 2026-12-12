@@ -23,7 +23,7 @@ Dono: Fabricio. Responder em português do Brasil, direto, sem introdução nem 
 - `js/eras.js` — facções, kits, ficha da época com fontes. `js/nomes.js` — nomes.
 
 ### Dados por soldado enviados à GPU (16 bytes)
-0 ângulo · 1 bits de estado · 2 fase · 3 ferimentos · 4 flags F2 · 5 atordoado/grito/choque · 6 128+giro·18 · 7 128+aceleração·15 · 8 ação (1 abaixar, 2 cavalo empinando) · 9 progresso/peso do abaixar · 10 peso de espremido · 11 peso de fôlego · 12 velocidade suavizada ×20 · 13 direção do movimento · 14 fase da passada ×256 · 15 flag = 1.
+0 ângulo · 1 bits de estado · 2 fase · 3 ferimentos · 4 flags F2 · 5 atordoado/grito/choque · 6 128+giro·18 · 7 128+aceleração·15 · 8 ação (1 abaixar, 2 cavalo empinando) · 9 progresso/peso do abaixar · 10 peso de espremido · 11 peso de fôlego · 12 velocidade suavizada ×20 · 13 direção do movimento · 14 fase da passada ×256 · 15 1 + espaço livre à frente ×80 (m; a arma para no corpo ou sobe).
 
 ## Rodar
 - Batalha sem tela: `cd tests && STEPS=12000 ./runm.sh TAG 20000 "chuva:1 seco:2"` → uma linha por batalha (vencedor, contato, % mortos, quedas, braços presos, esmagamento). Saída completa em `tests/out/r_*.txt`; causas de morte: `python3 cause.py out/r_*.txt`.
