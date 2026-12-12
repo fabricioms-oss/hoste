@@ -443,19 +443,30 @@ const WACT = ['golpe', 'corte de espada', 'estocada de espada curta', 'estocada 
 const LV = ['', 'leve', 'médio', 'grave'], DIRS = ['de frente', 'pelo lado', 'por trás'];
 function locTxt(loc, side, dir) { const sd = side === 0 ? 'esquerdo' : side === 1 ? 'direito' : ''; const sf = side === 0 ? 'esquerda' : side === 1 ? 'direita' : '';
   return loc === 0 ? (dir === 2 ? 'na nuca' : 'na cabeça') : loc === 1 ? (dir === 2 ? 'nas costas' : 'no tronco') : loc === 2 ? 'no braço ' + (sd || 'direito') : 'na perna ' + (sf || 'esquerda'); }
+// golpe escolhido (bits 22–26 do registro): tipo+1 | 8 armadura de metal na zona | 16 martelo/contundente
+const SWN = ['', 'corte de cima', 'corte lateral pela esquerda', 'corte lateral pela direita', 'estocada', 'golpe baixo'];
+const SWB = ['', 'golpe de cima', 'golpe lateral pela esquerda', 'golpe lateral pela direita', 'estocada', 'golpe baixo'];
+function swTxt(x, w) { const t = x & 7; if (!t) return ''; return ((x & 16) || w === 6 || w === 7 ? SWB : SWN)[t]; }
+function zoneTxt(loc, side, dir, x) { const t = x & 7, met = x & 8;
+  if (loc === 0 && dir !== 2) return t === 4 ? 'no rosto' : t === 2 || t === 3 ? (met ? 'no lado do elmo' : 'no lado da cabeça') : met ? 'no elmo' : 'na cabeça';
+  if (loc === 2 && t === 1) return 'no ombro ' + (side === 0 ? 'esquerdo' : 'direito');
+  if (loc === 1 && dir !== 2 && t === 4) return 'no peito';
+  return locTxt(loc, side, dir); }
 const GAPS = ['', ', pela abertura do rosto', ', na axila, por baixo da armadura', ', na virilha', ', atrás do joelho'];
 function logLine(e) {
-  const [t, c, o] = e, ty = c & 63, loc = (c >> 6) & 7, side = (c >> 9) & 3, w = (c >> 11) & 15, lv = (c >> 15) & 3, gap = (c >> 17) & 7, dir = (c >> 20) & 3;
-  const by = o >= 0 ? nameOf(o).nome : '', of = by ? ` de ${by}` : '';
+  const [t, c, o] = e, ty = c & 63, loc = (c >> 6) & 7, side = (c >> 9) & 3, w = (c >> 11) & 15, lv = (c >> 15) & 3, gap = (c >> 17) & 7, dir = (c >> 20) & 3, x = (c >>> 22) & 31;
+  const by = o >= 0 ? nameOf(o).nome : '', of = by ? ` de ${by}` : '', sw = swTxt(x, w), wn = WPN[w] && w ? ` de ${WPN[w]}` : '';
+  const blow = sw ? `${sw}${wn}${of} ${zoneTxt(loc, side, dir, x)}` : '';
   const txt = {
-    1: `${WACT[w] || 'golpe'}${of} ${locTxt(loc, side, dir)}${GAPS[gap] || ''}, ${DIRS[dir]}: ferimento ${LV[lv]}`,
-    2: `atordoado por ${WACT[w] || 'golpe'} no elmo${of}, ${DIRS[dir]}`, 3: `derrubado${of ? ' por ' + by : ''}`, 4: `desacordado por ${WACT[w] || 'golpe'} na cabeça${of}`,
+    1: `${blow || `${WACT[w] || 'golpe'}${of} ${locTxt(loc, side, dir)}`}${GAPS[gap] || ''}, ${DIRS[dir]}: ferimento ${LV[lv]}`,
+    2: `atordoado por ${blow || `${WACT[w] || 'golpe'} no elmo${of}`}, ${DIRS[dir]}`, 3: `derrubado${of ? ' por ' + by : ''}`, 4: `desacordado por ${blow || `${WACT[w] || 'golpe'} na cabeça${of}`}`,
     7: `o elmo foi arrancado${of ? ' por ' + by : ''}`, 8: w === 8 ? 'a lança partiu-se no choque' : `a arma quebrou; sacou o punhal`, 9: 'rendeu-se', 10: `feito prisioneiro por ${by}, para resgate`,
-    11: `morto${of ? ' por ' + by : ''}: ${WACT[w] || 'golpe'} ${locTxt(loc, side, dir)}${GAPS[gap] || ''}`, 12: 'morreu de hemorragia', 13: 'morreu pisoteado e sem ar no aperto', 14: 'fugiu do campo',
+    11: `morto${of ? ' por ' + by : ''}: ${sw ? `${sw}${wn} ${zoneTxt(loc, side, dir, x)}` : `${WACT[w] || 'golpe'} ${locTxt(loc, side, dir)}`}${GAPS[gap] || ''}`, 12: 'morreu de hemorragia', 13: 'morreu pisoteado e sem ar no aperto', 14: 'fugiu do campo',
     15: `arrastou ${by}, ferido, para a retaguarda`, 16: `arrastado para a retaguarda por ${by}`, 17: 'libertado pelos seus', 18: gap === 1 ? 'o cavalo empalou-se nas estacas' : gap === 2 ? 'o cavalo tropeçou nos corpos e caiu' : 'o cavalo caiu, ferido por flecha',
-    19: 'desmaiou ao ver sangue', 20: 'morto como prisioneiro, por ordem do comando inimigo', 21: `morto no chão${of ? ' por ' + by : ''}: ${WACT[w] || 'golpe'}${GAPS[gap] || ''}`, 22: 'escorregou e caiu na lama',
+    19: 'desmaiou ao ver sangue', 20: 'morto como prisioneiro, por ordem do comando inimigo', 21: `morto no chão${of ? ' por ' + by : ''}: ${sw ? `${sw}${wn} ${zoneTxt(loc, side, dir, x)}` : WACT[w] || 'golpe'}${GAPS[gap] || ''}`, 22: 'escorregou e caiu na lama',
     23: 'perdeu muito sangue: ansioso, coração disparado', 24: 'deixado preso atrás das linhas inimigas', 25: 'confuso pela perda de sangue', 26: 'o braço ferido largou a arma; sacou o punhal', 30: `prendeu ${by} para pedir resgate`,
-    31: 'tropeçou nos caídos e foi ao chão', 32: 'derrubado pelo empurrão da multidão', 33: 'preso sob os corpos, sem conseguir levantar', 34: 'pisoteado no chão', 35: 'espremido no aperto, sem espaço para erguer a arma', 36: 'derrubado pelo choque de quem vinha correndo', 37: 'tentou levantar e caiu de novo'
+    31: 'tropeçou nos caídos e foi ao chão', 32: 'derrubado pelo empurrão da multidão', 33: 'preso sob os corpos, sem conseguir levantar', 34: 'pisoteado no chão', 35: 'espremido no aperto, sem espaço para erguer a arma', 36: 'derrubado pelo choque de quem vinha correndo', 37: 'tentou levantar e caiu de novo',
+    38: `${blow}${GAPS[gap] || ''}, ${x & 8 ? 'desviado' : 'sem ferir'}`, 39: 'braço da arma ferido; passou a arma para a outra mão'
   }[ty] || '';
   return `<li><time>${tm2(t)}</time> ${esc(txt)}</li>`;
 }
@@ -464,7 +475,7 @@ function closeWho() { whoI = -1; follow = -1; if (who) who.hidden = true; }
 function drawWho(s) {
   if (!s || s.i !== whoI) return;
   const n = nameOf(s.i), K = kits[s.kit] || {}, T = teams[s.team], loss = 1 - s.blood;
-  const traits = [s.f2 & 8 ? 'canhoto' : '', s.f3 & 1 ? 'trazido à força' : '', s.f3 & 2 ? 'doente antes da batalha' + (T.doenca ? ' (' + T.doenca + ')' : '') : '', s.f3 & 4 ? 'sensível à visão de sangue' : ''].filter(Boolean);
+  const traits = [(s.f2 & 8 ? 1 : 0) ^ (s.swt & 8 ? 1 : 0) ? 'canhoto' : '', s.swt & 8 ? 'lutando com a outra mão' : '', s.f3 & 1 ? 'trazido à força' : '', s.f3 & 2 ? 'doente antes da batalha' + (T.doenca ? ' (' + T.doenca + ')' : '') : '', s.f3 & 4 ? 'sensível à visão de sangue' : ''].filter(Boolean);
   const shock = loss < .15 ? '' : loss < .3 ? 'choque classe II: ansioso, coração acelerado' : loss < .4 ? 'choque classe III: confuso' : 'choque classe IV: apagado';
   const FATE = ['', 'Morto em combate', 'Morreu sangrando', 'Fugiu do campo', '', 'Morto como prisioneiro', 'Morto no chão', 'Morto no aperto da multidão'];
   let state;
@@ -476,7 +487,7 @@ function drawWho(s) {
     if (s.f2 & 32 && s.link >= 0) p.push('arrastando ' + esc(nameOf(s.link).nome));
     if (s.f2 & 64 && s.link >= 0) p.push('arrastado por ' + esc(nameOf(s.link).nome));
     if (s.f2 & 1) p.push('desacordado'); if (s.stun) p.push('atordoado'); if (s.scream) p.push('gritando de dor');
-    if (s.fighting && s.st < 3) p.push('combatendo');
+    if (s.fighting && s.st < 3) p.push('combatendo' + ((s.swt & 7) ? ', último golpe: ' + SWN[s.swt & 7] : ''));
     state = p.join(' · ');
   }
   const kitDesc = [K.arma, K.tiro].filter(Boolean).join(' e ') + (s.f2 & 4 ? ' (agora só o punhal)' : '');

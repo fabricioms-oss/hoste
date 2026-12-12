@@ -27,7 +27,8 @@ function createSim(post) {
   let STK = null, STKT = null, stakeP = null;
   let TW = 1, THh = 1, HGT, MUD, FOR, WAT, TSPD, TFAT, HGX, HGY, hmin = 0, hmax = 1;
   let CPX, CCOL, ccount = 0, cSent = 0;
-  let FAX, FAY, SWG, DRT, ARS; // direção do olhar, golpe em curso, gotejar de sangue, flechas cravadas
+  let FAX, FAY, SWG, DRT, ARS, SWT; // SWT: último golpe (tipo+1) | 8 = arma na outra mão
+  // direção do olhar, golpe em curso, gotejar de sangue, flechas cravadas
   // estado do indivíduo além do básico
   let F2, F3, STN, SCR, ATK, LINK, LTIM, LGT, LGC, LGA, LGN, FATE, FBY, DTM, CIDX;
   let ASP, BUND, DLD, BODY = null, STANDC = null, TRN, ACL, MSGK = null, MASS, DUCK, HREAR, SLX, SLY, GMS, AVX, AVY, GPH, WDK, WPN, WBR, CRX, CRY; // massa (kg), encolhido, cavalo empinando, deslize da queda
@@ -37,10 +38,35 @@ function createSim(post) {
   const NLOG = 10, WIDMAP = { espada: 1, espada_curta: 2, lanca: 3, machado: 4, acha: 5, maca: 6, malho: 7, lanca_montada: 8 };
   let massacre = [false, false], hitW = 0, msgSeq = 0;
   // histórico de cada soldado: tipo | local<<6 | lado<<9 | arma<<11 | gravidade<<15 | fresta<<17 | direção<<20
-  function logE(i, type, other, loc, side, wpn, lv, gap, dir) {
+  function logE(i, type, other, loc, side, wpn, lv, gap, dir, xb) {
     const k = i * NLOG + (LGN[i] % NLOG); if (LGN[i] < 65000) LGN[i]++;
-    LGT[k] = time; LGA[k] = other; LGC[k] = type | (loc << 6) | (side << 9) | (wpn << 11) | (lv << 15) | (gap << 17) | (dir << 20);
+    LGT[k] = time; LGA[k] = other; LGC[k] = type | (loc << 6) | (side << 9) | (wpn << 11) | (lv << 15) | (gap << 17) | (dir << 20) | ((xb || 0) << 22);
   }
+  // tipos de golpe: de cima (cabeça e ombros), lateral pela esquerda ou pela direita do alvo (braço, tronco, lado da cabeça), estocada (tronco e rosto), baixo (pernas)
+  const SW_TOP = 0, SW_SL = 1, SW_SR = 2, SW_TH = 3, SW_LOW = 4;
+  // peso de cada golpe por arma (de cima, lateral, estocada, baixo), na ordem de WIDMAP; 9 = punhal
+  const SWW = [[1, 1, 1, .3], [1, 1.1, .8, .25], [.4, .4, 2, .15], [.12, .05, 2.4, .06], [1.2, 1, .05, .4], [1, .9, .6, .5], [1.2, 1, 0, .12], [1.3, 1, 0, .06], [0, 0, 1, 0], [.25, .15, 2, 0]];
+  const SWE = [1.1, 1, 1, .85, .85], SWS = [1.15, 1.1, 1.1, .85, .9]; // energia e fôlego por tipo de golpe
+  function plated(j) { const kj = KIT[j]; return KTORSO[kj] >= 3 || (KHEAD[kj] === 2 && (F2[j] & G_HELM) === 0); }
+  // cada soldado escolhe o golpe pela arma, pelo espaço, pelo alvo (caído, armadura, escudo) e pelo cansaço
+  function chooseSwing(i, j, w, downed) {
+    const ww = SWW[w] || SWW[0]; let a = ww[0], b = ww[1], c = ww[2], e = ww[3];
+    if (downed) { b = 0; e = 0; a += .2; c += .3; } // caído: de cima ou estocada para baixo (Towton)
+    else {
+      const q = c01((PRESS[i] - .35) / .8); b *= 1 - .9 * q; e *= 1 - .6 * q; a *= 1 - .35 * q; c *= 1 + .6 * q; // no aperto não cabe golpe largo
+      if (plated(j)) { c *= w === 5 ? 1.4 : 2.2; b *= .5; if (w !== 5 && w !== 6 && w !== 7) a *= .6; } // placa: a ponta nas frestas; acha, maça e malho batem com o martelo
+      const sh = KSHIELD[KIT[j]]; if (sh) { a *= 1.2; e *= 1 + .4 * sh; } // escudo: por cima e por baixo (Visby)
+      const s = STAM[i]; a *= .45 + .55 * s; b *= .55 + .45 * s; e *= .6 + .4 * s; // cansado: golpe curto
+    }
+    let r = rnd() * (a + b + c + e);
+    if ((r -= a) < 0) return SW_TOP; if ((r -= c) < 0) return SW_TH; if ((r -= e) < 0 || b <= 0) return b <= 0 && e <= 0 ? (a > 0 ? SW_TOP : SW_TH) : SW_LOW;
+    // lateral: o destro corta de direita, que cai no lado esquerdo do alvo; procura o lado sem escudo e sem a arma
+    const ljr = (F2[j] & G_LH) !== 0, off = ljr ? 1 : 0, sh = KSHIELD[KIT[j]];
+    let pL = (F2[i] & G_LH) ? .35 : .65;
+    pL += (off === 0 ? 1 : -1) * (sh ? -.18 * sh : .1 * (DEX[i] + EXP[i]));
+    return rnd() < pL ? SW_SL : SW_SR;
+  }
+  function swDmg(w, sw, pl) { return w === 6 || w === 7 ? 2 : w === 5 ? (sw === SW_TH ? 1 : pl && sw !== SW_LOW ? 2 : 0) : w === 3 || w === 8 || w === 9 ? 1 : sw === SW_TH ? 1 : 0; }
   const SAR = new Float32Array(65536 * 3); let sarN = 0, sarSent = 0; // flechas cravadas no chão: x, y, ângulo
   const BEV = new Float32Array(4096 * 5); let bevN = 0, hitDX = 0, hitDY = 1; // eventos de sangue para o chão
   function bev(x, y, a, sz, kind) { if (bevN >= 4096) return; const o = bevN++ * 5; BEV[o] = x; BEV[o + 1] = y; BEV[o + 2] = a; BEV[o + 3] = sz; BEV[o + 4] = kind; }
@@ -48,7 +74,7 @@ function createSim(post) {
   const AMAX = 50000;
   const AX0 = new Float32Array(AMAX), AY0 = new Float32Array(AMAX), AX1 = new Float32Array(AMAX), AY1 = new Float32Array(AMAX), AT = new Float32Array(AMAX), ADUR = new Float32Array(AMAX), APK = new Float32Array(AMAX), AE = new Float32Array(AMAX), ADF = new Float32Array(AMAX);
   const AKIND = new Uint8Array(AMAX), ASH = new Int32Array(AMAX);
-  const DBG = { impact: [0, 0], refall: [0, 0], pathMs: 0, pathN: 0, msgNew: 0, msgKill: 0, msgDel: 0, msgT: 0, msgD: 0, msgOv: 0, msgSteps: 0, trip: [0, 0], push: [0, 0], pinned: [0, 0], crush: [0, 0], fired: [0, 0], hit: [0, 0], horse: [0, 0], horseFall: [0, 0], stake: [0, 0], shield: [0, 0], armor: [0, 0], wound: [0, 0], kill: [0, 0] };
+  const DBG = { impact: [0, 0], refall: [0, 0], pathMs: 0, pathN: 0, msgNew: 0, msgKill: 0, msgDel: 0, msgT: 0, msgD: 0, msgOv: 0, msgSteps: 0, trip: [0, 0], push: [0, 0], pinned: [0, 0], crush: [0, 0], fired: [0, 0], hit: [0, 0], horse: [0, 0], horseFall: [0, 0], stake: [0, 0], shield: [0, 0], armor: [0, 0], wound: [0, 0], kill: [0, 0], swc: [0, 0, 0, 0, 0], swp: [0, 0, 0, 0, 0], swd: [0, 0, 0, 0, 0], swk: [0, 0, 0, 0, 0], swz: new Array(30).fill(0) };
   let acount = 0;
   let lost = [[0, 0, 0], [0, 0, 0]], initT = [0, 0];
   const ARMY = [0, 0], ARMYEV = [0, 0];
@@ -64,7 +90,7 @@ function createSim(post) {
     TEAM = U(); ALIVE = U(); KIT = U(); CV = U(); RANK = U(); ORIG = U(); ST = U(); WND = U(); REAR = U(); AMMO = U(); FLAGS = U(); AGE = U();
     UNIT = I(); ROW = I(); COL = I(); CELLI = I(); sorted = I(); BST = I(); TMP = I(); MARK = new Uint32Array(n); SQD = I();
     GX = F(); GY = F(); GVX = F(); GVY = F(); GAX = F(); GAY = F(); GFR = F(); GPK = U(); GST = U(); GSQ = I(); GPR = F();
-    CPX = new Float32Array(n * 4); CCOL = new Uint8Array(n * 8); FAX = F(); FAY = F(); SWG = F(); DRT = F(); ARS = U();
+    CPX = new Float32Array(n * 4); CCOL = new Uint8Array(n * 8); FAX = F(); FAY = F(); SWG = F(); DRT = F(); ARS = U(); SWT = U();
     ASP = F(); BUND = F(); DLD = F(); TRN = F(); ACL = F(); MASS = F(); DUCK = F(); HREAR = F(); SLX = F(); SLY = F(); GMS = F(); AVX = F(); AVY = F(); GPH = F(); WDK = F(); WPN = F(); WBR = F(); CRX = F(); CRY = F(); F2 = U(); F3 = U(); STN = F(); SCR = F(); ATK = U(); LINK = I(); LTIM = F(); FATE = U(); FBY = I(); DTM = F(); CIDX = new Int32Array(n * 2);
     LGT = new Float32Array(n * NLOG); LGC = new Uint32Array(n * NLOG); LGA = new Int32Array(n * NLOG); LGN = new Uint16Array(n);
     pool = { pos: [], col: [] };
@@ -396,14 +422,14 @@ function createSim(post) {
     if (lv === 3 && ST[j] !== S_DOWN && ST[j] !== S_SURR) { if (rnd() < .45) fall(j, false); else if (ST[j] !== S_BRK && ST[j] !== S_FLEE) ST[j] = S_RET; }
   }
   // Energia contra armadura por região (Williams 2003). Locais: com escudo mais pernas; sem elmo, cabeça (Visby, Towton)
-  function hitBody(j, E, dmg, att, frontal, missile, downed) {
-    const kj = KIT[j], sh = KSHIELD[kj], wpn = hitW;
+  function hitBody(j, E, dmg, att, frontal, missile, downed, sw) {
+    const kj = KIT[j], sh = KSHIELD[kj], wpn = hitW; if (sw === undefined || missile) sw = -1;
     if (att >= 0 && !missile) { hitDX = X[j] - X[att]; hitDY = Y[j] - Y[att]; }
     // de onde veio o golpe para quem o recebe: frente, lado ou costas; e qual lado do corpo
     const hl = Math.sqrt(hitDX * hitDX + hitDY * hitDY) || 1, fdot = -(hitDX * FAX[j] + hitDY * FAY[j]) / hl;
     const dir = downed ? 0 : fdot > .45 ? 0 : fdot < -.35 ? 2 : 1, lh = (F2[j] & G_LH) !== 0;
     // de frente, um destro acerta mais o lado esquerdo de quem enfrenta
-    const side = dir === 1 ? ((hitDX * FAY[j] - hitDY * FAX[j]) > 0 ? 1 : 0) : dir === 2 ? 2 : ((att >= 0 && (F2[att] & G_LH)) ? (rnd() < .65 ? 1 : 0) : (rnd() < .65 ? 0 : 1));
+    let side = dir === 1 ? ((hitDX * FAY[j] - hitDY * FAX[j]) > 0 ? 1 : 0) : dir === 2 ? 2 : ((att >= 0 && (F2[att] & G_LH)) ? (rnd() < .65 ? 1 : 0) : (rnd() < .65 ? 0 : 1));
     let r = rnd(), loc;
     if (KHORSE[kj] && (FLAGS[j] & F_DISM) === 0 && missile && r < .6) { // flecha no cavalo: o alvo maior (Agincourt, Crécy)
       const hthr = D.armaduras[KHARM[kj] ? 1 : 0].flecha;
@@ -419,16 +445,30 @@ function createSim(post) {
     }
     r = rnd();
     const shOn = sh > 0 && (dir === 0 && frontal || (dir === 1 && side === (lh ? 1 : 0)));
-    if (dir === 2) loc = r < .22 ? HEAD : r < .55 ? TORSO : r < .65 ? ARM : LEG; // nuca, costas, pernas de quem foge
+    let ls = side === 2 ? (rnd() < .5 ? 0 : 1) : side; // lado do membro atingido
+    if (sw >= 0) { // zona pelo tipo de golpe
+      if (dir !== 1) ls = sw === SW_SL ? 0 : sw === SW_SR ? 1 : sw === SW_TOP ? ls : (rnd() < .5 ? 0 : 1);
+      if (sw === SW_TOP) loc = r < .55 ? HEAD : r < .85 ? ARM : TORSO;
+      else if (sw === SW_TH) loc = r < .6 ? TORSO : r < .92 ? HEAD : ARM;
+      else if (sw === SW_LOW) loc = r < .88 ? LEG : TORSO;
+      else loc = r < .4 ? ARM : r < .75 ? TORSO : HEAD;
+      // o escudo cobre tronco e o braço dele; o golpe desliza para a cabeça ou as pernas (Visby)
+      if (shOn && (loc === TORSO || ((loc === ARM || (sh === 2 && loc === LEG)) && ls === (lh ? 1 : 0))) && rnd() < .3 * sh) loc = sw === SW_LOW || sw === SW_TH ? LEG : HEAD;
+    }
+    else if (dir === 2) loc = r < .22 ? HEAD : r < .55 ? TORSO : r < .65 ? ARM : LEG; // nuca, costas, pernas de quem foge
     else if (shOn && sh === 2) loc = r < .25 ? HEAD : r < .4 ? TORSO : r < .65 ? ARM : LEG; // escudo grande: sobram cabeça e pernas (Visby)
     else if (shOn) loc = r < .25 ? HEAD : r < .55 ? TORSO : r < .75 ? ARM : LEG;
     else if (dir === 1) loc = r < .2 ? HEAD : r < .48 ? TORSO : r < .78 ? ARM : LEG;
     else loc = r < .22 ? HEAD : r < .62 ? TORSO : r < .8 ? ARM : LEG;
+    if (loc === ARM || loc === LEG) side = ls;
     const hk = (F2[j] & G_HELM) ? 0 : KHEAD[kj];
     let a = loc === HEAD ? (hk === 2 ? 3 : hk === 1 ? 2 : 0) : loc === TORSO ? KTORSO[kj] : KLIMB[kj], gap = 0;
+    const met = a >= 2;
     if (loc === HEAD && hk === 1 && rnd() < .3) { a = 0; gap = 1; } // rosto desprotegido no elmo aberto
-    if (a >= 2) { const gp = downed ? .5 : missile ? .04 : (.06 + .14 * (att >= 0 ? DEX[att] : .5)) * (dmg === 1 ? 1.6 : dmg === 0 ? .5 : 1);
-      if (rnd() < gp) { a = 1; gap = loc === HEAD ? 1 : loc === TORSO ? (rnd() < .5 ? 2 : 3) : loc === ARM ? 2 : 4; } } // viseira, axila, virilha, atrás do joelho
+    if (a >= 2) { const gp = downed ? .5 : missile ? .04 : (.06 + .14 * (att >= 0 ? DEX[att] : .5)) * (sw === SW_TH && a >= 3 ? 2.2 : dmg === 1 ? 1.6 : dmg === 0 ? .5 : 1); // a estocada mira as frestas da placa
+      if (rnd() < gp) { a = 1; gap = loc === HEAD ? 1 : loc === TORSO ? (sw === SW_LOW ? 3 : sw === SW_TH ? (rnd() < .75 ? 2 : 3) : rnd() < .5 ? 2 : 3) : loc === ARM ? 2 : 4; } } // viseira, axila, virilha, atrás do joelho
+    const xb = sw >= 0 ? (sw + 1) | (met ? 8 : 0) | (dmg === 2 ? 16 : 0) : 0;
+    if (sw >= 0) DBG.swz[sw * 6 + (loc === HEAD ? 0 : loc === TORSO ? 1 : loc === ARM ? 2 + ls : 4 + ls)]++;
     const T = D.armaduras[a];
     const q = .8 + .4 * QA[j];
     let ex;
@@ -436,34 +476,41 @@ function createSim(post) {
     else { const thr = (missile ? T.flecha : dmg === 0 ? T.corte : T.ponta) * q; ex = (E - thr) / 40; }
     if (ex <= 0) {
       const tr = E * (1 - T.absorve);
-      FEAR[j] += .02;
+      FEAR[j] += .02; if (sw >= 0) DBG.swd[sw]++;
       if (loc === HEAD && !missile && tr > 28 && ST[j] !== S_DOWN) {
         // pancada no elmo: concussão sem sangue; atordoa, derruba ou apaga (Towton: muitos golpes na cabeça)
-        if (hk > 0 && tr > 45 && rnd() < .07) { F2[j] |= G_HELM; logE(j, 7, att, loc, side, wpn, 0, 0, dir); }
-        if (tr > 60 && rnd() < .22) { unconscious(j, 15 + rnd() * 75); logE(j, 4, att, loc, side, wpn, 0, 0, dir); return; }
-        stun(j, 1 + tr / 22 * (dir === 2 && hk === 2 ? 1.5 : 1)); logE(j, 2, att, loc, side, wpn, 0, 0, dir);
+        if (hk > 0 && tr > 45 && rnd() < .07) { F2[j] |= G_HELM; logE(j, 7, att, loc, side, wpn, 0, 0, dir, xb); }
+        if (tr > 60 && rnd() < .22) { unconscious(j, 15 + rnd() * 75); logE(j, 4, att, loc, side, wpn, 0, 0, dir, xb); return; }
+        stun(j, 1 + tr / 22 * (dir === 2 && hk === 2 ? 1.5 : 1)); logE(j, 2, att, loc, side, wpn, 0, 0, dir, xb);
         if (rnd() < .2) { fall(j, true); logE(j, 3, att, loc, side, wpn, 0, 0, dir); }
         return;
       }
+      if (sw >= 0) logE(j, 38, att, loc, side, wpn, 0, gap, dir, xb); // desviado pela armadura
       // golpe aguentado pela armadura ainda desequilibra; exausto e na lama, o homem de armadura cai (Agincourt)
       if (!missile && ST[j] !== S_DOWN && rnd() < tr / 150 * (1.15 - STAM[j]) * (MUD[tcOf(X[j], Y[j])] > 120 ? 1.6 : 1) * (.3 + KLOAD[kj]) * .5) { if (att >= 0) fall(j, true, X[j] - X[att], Y[j] - Y[att], .4); else fall(j, true); logE(j, 3, att, loc, side, wpn, 0, 0, dir); }
       return;
     }
     let lv = ex < .6 ? 1 : ex < 1.6 ? 2 : 3;
-    if (loc === HEAD) { if (ex > 1.2 && rnd() < .5) { killBy(j, att, loc, side, wpn, gap, dir); return; } lv = Math.min(3, lv + 1); }
-    if (loc === TORSO && ex > 2.2 && rnd() < .35) { killBy(j, att, loc, side, wpn, gap, dir); return; }
+    if (loc === HEAD) { if (ex > 1.2 && rnd() < .5) { if (sw >= 0) DBG.swk[sw]++; killBy(j, att, loc, side, wpn, gap, dir, xb); return; } lv = Math.min(3, lv + 1); }
+    if (loc === TORSO && ex > 2.2 && rnd() < .35) { if (sw >= 0) DBG.swk[sw]++; killBy(j, att, loc, side, wpn, gap, dir, xb); return; }
     if (loc === ARM || loc === LEG) lv = Math.max(1, lv - (rnd() < .4 ? 1 : 0));
-    logE(j, 1, att, loc, side, wpn, lv, gap, dir);
+    logE(j, 1, att, loc, side, wpn, lv, gap, dir, xb);
     wound(j, lv, loc);
-    if (!ALIVE[j]) return;
+    if (!ALIVE[j]) { if (sw >= 0) DBG.swk[sw]++; return; }
     if (lv >= 2) SCR[j] = 2 + rnd() * 3; // grito de dor
-    if (loc === HEAD && lv >= 2 && ST[j] !== S_DOWN) { if (rnd() < .25) { unconscious(j, 15 + rnd() * 60); logE(j, 4, att, loc, side, wpn, 0, 0, dir); } else stun(j, 2 + rnd() * 5); }
-    // braço da arma ferido: a arma cai, sobra o punhal
-    if (loc === ARM && lv >= 2 && side === (lh ? 0 : 1) && (F2[j] & G_DIS) === 0 && rnd() < .5) { F2[j] |= G_DIS; logE(j, 26, -1, 0, 0, 0, 0, 0, 0); }
+    if (loc === HEAD && lv >= 2 && ST[j] !== S_DOWN) { if (rnd() < .25) { unconscious(j, 15 + rnd() * 60); logE(j, 4, att, loc, side, wpn, 0, 0, dir, xb); } else stun(j, 2 + rnd() * 5); }
+    // braço da arma ferido: a arma cai (sobra o punhal) ou passa para a outra mão
+    if (loc === ARM && side === (lh ? 0 : 1) && (F2[j] & G_DIS) === 0) {
+      const rr = rnd();
+      if (lv >= 2 && rr < .4) { F2[j] |= G_DIS; logE(j, 26, -1, 0, 0, 0, 0, 0, 0); }
+      else if ((SWT[j] & 8) === 0 && rr < (lv >= 2 ? .8 : .12)) { SWT[j] |= 8; F2[j] ^= G_LH; logE(j, 39, -1, 0, 0, 0, 0, 0, 0); }
+    }
+    // perna ferida: manca ou cai
+    if (loc === LEG && ST[j] !== S_DOWN && ST[j] !== S_SURR && rnd() < (lv >= 2 ? .3 : .06)) { fall(j, true); logE(j, 3, att, loc, side, wpn, 0, 0, dir); }
   }
   function riding(i) { return KHORSE[KIT[i]] === 1 && (FLAGS[i] & F_DISM) === 0; }
-  function killBy(j, att, loc, side, wpn, gap, dir) {
-    if (FATE[j] === 0) { const st = ST[j]; FATE[j] = st === S_SURR ? 5 : st === S_DOWN ? 6 : 1; FBY[j] = att; logE(j, st === S_DOWN ? 21 : 11, att, loc || 0, side || 0, wpn || 0, 0, gap || 0, dir || 0); }
+  function killBy(j, att, loc, side, wpn, gap, dir, xb) {
+    if (FATE[j] === 0) { const st = ST[j]; FATE[j] = st === S_SURR ? 5 : st === S_DOWN ? 6 : 1; FBY[j] = att; logE(j, st === S_DOWN ? 21 : 11, att, loc || 0, side || 0, wpn || 0, 0, gap || 0, dir || 0, xb); }
     die(j, 0); if (att >= 0) EXP[att] = Math.min(1, EXP[att] + .015);
   }
   function strike(i, j, d, x, y) {
@@ -476,24 +523,32 @@ function createSim(post) {
     }
     SWG[i] = .42; if (ATK[j] < 250) ATK[j]++;
     const extra = Math.max(0, ATK[j] / 1.6 - 1); // vários atacantes: só se apara um golpe por vez (Visby)
-    const fi = FEAR[i], fj = FEAR[j];
-    const di = DEX[i] * (1 - .35 * Math.max(0, fi - .3)) * (BLOOD[i] < .7 ? .7 : 1) * (FLAGS[i] & F_ARMW ? .7 : 1) * (.7 + .3 * STAM[i]);
-    const dj = DEX[j] * (1 - .35 * Math.max(0, fj - .3)) * (BLOOD[j] < .7 ? .7 : 1) * (.55 + .45 * STAM[j]) * (1 - .6 * c01((PRESS[j] - .35) / .8));
-    let p = .45 + .3 * (di / (1 + .35 * extra * (STN[j] > 0 ? 2 : 1)) - dj * (STN[j] > 0 ? .4 : 1)) + .1 * extra + (STN[j] > 0 ? .2 : 0) - (BLOOD[i] < .7 ? .1 : 0) + (rear ? .2 : 0) + (vs === S_FRZ || vs === S_FLEE || vs === S_RET || vs === S_DOWN || vs === S_SURR ? .35 : 0) + (LUN[j] > 0 ? .08 : 0);
-    if (!rear && KSHIELD[kj] && vs !== S_FLEE && vs !== S_DOWN) p -= .08 * KSHIELD[kj];
-    STAM[i] -= .012 * (1 + .5 * KLOAD[ki]);
-    if (rnd() > p) { FEAR[j] += .008; return; }
-    const dis = (F2[i] & G_DIS) !== 0;
+    const fi = FEAR[i], fj = FEAR[j], dis = (F2[i] & G_DIS) !== 0;
     let charge = riding(i) && CH[i] > 1 && KLANCE[ki] && !(F3[i] & H_LANCE) && !dis;
-    let e0 = charge ? KE0[ki] : KLANCE[ki] ? KE20[ki] : KE0[ki], e1 = charge ? KE1[ki] : KLANCE[ki] ? KE21[ki] : KE1[ki], dmg = charge ? 1 : KLANCE[ki] ? KDMG2[ki] : KDMG[ki];
-    if (dis) { e0 = 30; e1 = 60; dmg = 1; } // punhal
-    hitW = dis ? 9 : charge ? 8 : KLANCE[ki] ? KWID2[ki] : KWID[ki];
+    const w0 = dis ? 9 : charge ? 8 : KLANCE[ki] ? KWID2[ki] : KWID[ki], sw = charge ? SW_TH : chooseSwing(i, j, w0, false);
+    SWT[i] = (SWT[i] & 8) | (sw + 1); DBG.swc[sw]++;
+    const di = DEX[i] * (1 - .35 * Math.max(0, fi - .3)) * (BLOOD[i] < .7 ? .7 : 1) * (FLAGS[i] & F_ARMW ? .7 : 1) * (.7 + .3 * STAM[i]) * (SWT[i] & 8 ? .65 : 1);
+    // aparar depende de onde vem o golpe e da guarda: o lado da arma e o do escudo seguram; o lado fraco, de lado e por baixo, menos
+    const shj = KSHIELD[kj], offj = (F2[j] & G_LH) ? 1 : 0, hxl = Math.sqrt((X[j] - x) * (X[j] - x) + (Y[j] - y) * (Y[j] - y)) || 1;
+    const fdj = ((x - X[j]) * FAX[j] + (y - Y[j]) * FAY[j]) / hxl;
+    let g = sw === SW_TOP ? .95 : sw === SW_TH ? .85 : sw === SW_LOW ? (shj === 2 ? .9 : .7) : ((sw === SW_SL ? 0 : 1) === offj ? (shj ? 1 + .15 * shj : .6) : 1.05);
+    if (fdj < .45) g *= fdj < -.35 ? .15 : .6; // de lado não se vê o golpe; por trás, quase nada
+    g *= 1 - .9 * c01((PRESS[j] - .45) / .55); // braços presos no aperto: não apara
+    const dj = DEX[j] * (1 - .35 * Math.max(0, fj - .3)) * (BLOOD[j] < .7 ? .7 : 1) * (.55 + .45 * STAM[j]) * g * (SWT[j] & 8 ? .7 : 1);
+    let p = .45 + .3 * (di / (1 + .35 * extra * (STN[j] > 0 ? 2 : 1)) - dj * (STN[j] > 0 ? .4 : 1)) + .1 * extra + (STN[j] > 0 ? .2 : 0) - (BLOOD[i] < .7 ? .1 : 0) + (rear ? .2 : 0) + (vs === S_FRZ || vs === S_FLEE || vs === S_RET || vs === S_DOWN || vs === S_SURR ? .35 : 0) + (LUN[j] > 0 ? .08 : 0);
+    if (!rear && shj && vs !== S_FLEE && vs !== S_DOWN) p -= (sw === SW_TOP || sw === SW_TH || (sw === SW_SL ? 0 : 1) === offj ? .12 : .04) * shj; // o golpe que vem para o lado do escudo para nele
+    STAM[i] -= .012 * (1 + .5 * KLOAD[ki]) * SWS[sw];
+    if (rnd() > p) { FEAR[j] += .008; DBG.swp[sw]++; return; }
+    let e0 = charge ? KE0[ki] : KLANCE[ki] ? KE20[ki] : KE0[ki], e1 = charge ? KE1[ki] : KLANCE[ki] ? KE21[ki] : KE1[ki];
+    const dmg = charge || dis ? 1 : swDmg(w0, sw, plated(j));
+    if (dis) { e0 = 30; e1 = 60; } // punhal
+    hitW = w0;
     if (charge && rnd() < .45) { F3[i] |= H_LANCE; logE(i, 8, -1, 0, 0, 8, 0, 0, 0); } // a lança parte-se no choque
     else if (!dis && !charge && rnd() < .003) { F2[i] |= G_DIS; logE(i, 8, -1, 0, 0, hitW, 0, 0, 0); hitW = 9; } // arma quebrada: sobra o punhal
-    let E = (e0 + (e1 - e0) * rnd()) * (.65 + .7 * STR[i]) * (.8 + .4 * QW[i]) * (.6 + .4 * STAM[i]);
+    let E = (e0 + (e1 - e0) * rnd()) * (.65 + .7 * STR[i]) * (.8 + .4 * QW[i]) * (.6 + .4 * STAM[i]) * (charge ? 1 : SWE[sw]);
     const dh = HGT[tcOf(x, y)] - HGT[tcOf(X[j], Y[j])]; E *= 1 + Math.max(-.2, Math.min(.2, dh * .08));
     if (riding(i) && CH[i] > 1) { CH[i] = 0; const k = .9 / (d || 1); X[j] -= (x - X[j]) * k; Y[j] -= (y - Y[j]) * k; FEAR[j] += .25; terror(X[j], Y[j], TEAM[j], .25); if (!riding(j) && rnd() < .25) fall(j, true); }
-    hitBody(j, E, dmg, i, !rear, false);
+    hitBody(j, E, dmg, i, !rear, false, false, sw);
   }
   function fire(i, e) {
     if (acount >= AMAX || !e.n || AMMO[i] === 0) return;
@@ -627,7 +682,7 @@ function createSim(post) {
     if (LINK[bdn] >= 0) return;
     const cw = KTORSO[k] >= 2 ? 1 : .45, rage = (SQLOSS[SQD[i]] > 2 ? .5 : 0) + (AGR[i] > .6 ? .5 : 0);
     if (gBest < 0 && LINK[i] < 0 && rnd() < cu.resgate * (.08 + .5 * ransomValue(bdn)) * cw * DT * 2) { capture(i, bdn); return; }
-    else if (CD[i] <= 0 && rnd() < cu.brutalidade * (1 + rage) * DT * 3) { CD[i] = KCD[k]; SWG[i] = .42; hitW = KTORSO[KIT[bdn]] >= 2 ? 9 : (F2[i] & G_DIS) ? 9 : KWID[k]; hitBody(bdn, (KE0[k] + KE1[k]) * .5 * (.65 + .7 * STR[i]), KDMG[k] === 2 ? 1 : KDMG[k], i, true, false, true); }
+    else if (CD[i] <= 0 && rnd() < cu.brutalidade * (1 + rage) * DT * 3) { CD[i] = KCD[k]; SWG[i] = .42; hitW = KTORSO[KIT[bdn]] >= 2 ? 9 : (F2[i] & G_DIS) ? 9 : KWID[k]; const sw = chooseSwing(i, bdn, hitW, true); SWT[i] = (SWT[i] & 8) | (sw + 1); DBG.swc[sw]++; hitBody(bdn, (KE0[k] + KE1[k]) * .5 * (.65 + .7 * STR[i]), hitW === 9 ? 1 : KDMG[k] === 2 ? 1 : sw === SW_TH ? 1 : KDMG[k], i, true, false, true, sw); }
   }
   function behMelee(i, uid, k, st, target, bd, pace, fear, pin, horse, x, y) {
     const d = Math.sqrt(bd), myR = (F2[i] & G_DIS) ? .8 : KREACH[k], enR = (F2[target] & G_DIS) ? .8 : KREACH[KIT[target]], hes = st === S_HES;
@@ -1284,6 +1339,7 @@ function createSim(post) {
       if (rid && HREAR[i] > 0) { act = 2; ap = (1 - HREAR[i] / 1.2) * 255 | 0; }
       else if (!rid && DUCK[i] > 0 && BST[i] < 0 && (st === S_FORM || st === S_HES || st === S_FRZ)) { act = 1; ap = Math.min(255, DUCK[i] * 160) | 0; }
       if (act !== 2) { act = WDK[i] > .01 ? 1 : 0; ap = Math.min(255, WDK[i] * 255 | 0); }
+      if (act !== 2 && SWG[i] > 0 && (SWT[i] & 7)) { act = 2 + (SWT[i] & 7); ap = (1 - SWG[i] / .42) * 255 | 0; } // 3 de cima, 4 lateral esq., 5 lateral dir., 6 estocada, 7 baixo
       ani[o + 8] = act; ani[o + 9] = ap; ani[o + 10] = st === S_DOWN ? 0 : Math.min(255, WPN[i] * 255 | 0); ani[o + 11] = Math.min(255, WBR[i] * 255 | 0);
       { const as = Math.sqrt(AVX[i] * AVX[i] + AVY[i] * AVY[i]); ani[o + 12] = Math.min(255, as * 20 | 0); ani[o + 13] = angB(AVX[i], AVY[i]); ani[o + 14] = (GPH[i] * 256) & 255; ani[o + 15] = 1; }
     }
@@ -1303,7 +1359,7 @@ function createSim(post) {
     const u = units[UNIT[i]], K = kits[KIT[i]];
     return { i, team: TEAM[i], uid: u.id, nm: u.nm, num: u.num, rank: RANK[i], orig: teams[TEAM[i]].f.origens[ORIG[i]].nome, age: AGE[i], str: STR[i], dex: DEX[i], exp: EXP[i], qw: QW[i], qa: QA[i],
       mor: MOR[i], fear: Math.min(1, FEAR[i]), disc: DISC[i], stam: STAM[i], st: ST[i], fighting: BST[i] >= 0, wnd: WND[i], blood: BLOOD[i], bleeding: BLEED[i] > .0004, art: !!(FLAGS[i] & F_ART),
-      legw: !!(FLAGS[i] & F_LEGW), armw: !!(FLAGS[i] & F_ARMW), std: !!(FLAGS[i] & F_STD), gen: !!(FLAGS[i] & F_GEN), ammo: AMMO[i], ammoMax: K.mis ? K.mis.municao : 0, proj: K.mis ? K.mis.proj : '', arma: K.arma.nome, tiro: K.mis ? K.mis.nome : '', lanceBroken: !!(F3[i] & H_LANCE),
+      legw: !!(FLAGS[i] & F_LEGW), armw: !!(FLAGS[i] & F_ARMW), std: !!(FLAGS[i] & F_STD), gen: !!(FLAGS[i] & F_GEN), ammo: AMMO[i], ammoMax: K.mis ? K.mis.municao : 0, proj: K.mis ? K.mis.proj : '', arma: K.arma.nome, tiro: K.mis ? K.mis.nome : '', lanceBroken: !!(F3[i] & H_LANCE), swt: SWT[i],
       mao: (F2[i] & G_DIS) ? 'punhal' : KLANCE[KIT[i]] && ((FLAGS[i] & F_DISM) || (F3[i] & H_LANCE)) ? K.arma2.nome : K.arma.nome, agr: AGR[i], x: X[i], y: Y[i],
       alive: !!ALIVE[i], f2: F2[i], f3: F3[i], stun: STN[i] > 0, scream: SCR[i] > 0, link: LINK[i], fate: FATE[i], by: FBY[i], dtime: DTM[i], ars: ARS[i], kit: KIT[i], origIdx: ORIG[i],
       cap: u.off.length ? u.off[0] : -1, horse: KHORSE[KIT[i]] === 1, dism: !!(FLAGS[i] & F_DISM), log: logOf(i) };
