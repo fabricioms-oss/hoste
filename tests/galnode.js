@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await pg.goto('http://localhost:8765/index.html'); await pg.waitForTimeout(600);
   await pg.selectOption('#size', '10000'); await pg.click('#goDeploy'); await pg.waitForTimeout(2500);
   await pg.evaluate("document.querySelector('#helpX').click()"); await pg.evaluate("document.querySelector('#start').click()"); await pg.waitForTimeout(800);
-  await pg.evaluate("window.__hoste.post({t:'gallery', x:0, y:240})"); await pg.waitForTimeout(700);
+  await pg.evaluate(`window.__hoste.post({t:"gallery", x:0, y:240, team:${+(process.env.TEAM||0)}})`); await pg.waitForTimeout(700);
   await pg.evaluate(`(()=>{const c=window.__hoste.cam;c.x=${X};c.y=${Y};c.z=${Z}})()`); await pg.waitForTimeout(400);
   await pg.screenshot({ path: `out/${tag}.png` }); console.log(logs.slice(0, 5).join('\n'), 'erros', logs.length); await b.close();
 })();

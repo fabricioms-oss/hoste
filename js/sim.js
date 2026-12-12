@@ -1456,7 +1456,7 @@ function createSim(post) {
       case 'pause': paused = m.v; break;
       case 'gallery': {
         paused = true; gallery = []; m_tread = !!m.tread; const pick = (team, kitType, n) => { const r = []; for (let i = 0; i < N && r.length < n; i++) if (ALIVE[i] && TEAM[i] === team && KTYPE[KIT[i]] === kitType && !(F_GEN & FLAGS[i])) r.push(i); return r; };
-        const foot = pick(0, 0, 40).filter(i => KMIS[KIT[i]] < 0), arch = pick(0, 1, 6), cav = pick(1, 2, 4), x0 = m.x, y0 = m.y, R = 2.2;
+        const foot = pick(m.team || 0, 0, 40).filter(i => KMIS[KIT[i]] < 0), arch = pick(0, 1, 6), cav = pick(1, 2, 4), x0 = m.x, y0 = m.y, R = 2.2;
         const F = FLAGS, base = { fx: 0, fy: -1, st: S_FORM, press: 0, stam: .9, wnd: 0, blood: 1, f2: 0 };
         const add = (i, o) => { const g = Object.assign({ i }, base, o); g.x0 = g.x; g.y0 = g.y; g.flags = (o.flags !== undefined ? o.flags : F[i] & ~(F_LEGW | F_ARMW | F_UP)); gallery.push(g); };
         let q = 0;
