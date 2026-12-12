@@ -23,7 +23,7 @@ button.on{background:#6a5428}a{color:#d9b870}
 <script>
 'use strict';
 // controles: [chave, rótulo, min, max, passo, reinicia?]
-const CTRL=[['porFileira','homens por fileira',2,40,1,1],['fileiras','fileiras',1,5,1,1],['espaco','espaço entre homens (m)',.6,1.6,.05,1],
+const CTRL=[['porFileira','homens por fileira',2,100,1,1],['fileiras','fileiras',1,5,1,1],['espaco','espaço entre homens (m)',.6,1.6,.05,1],
  ['forca','força dos braços (N·m)',40,200,5,0],['massa','peso da cabeça da acha (kg)',1,5,.25,0],['coragem','coragem',0,1,.05,0],['pressao','pressão das fileiras de trás',0,1,.05,0],['folego','fôlego',.3,3,.1,0],['tempo','velocidade do tempo',.05,1,.05,0]];
 const sl=document.getElementById('sl');
 sl.innerHTML=CTRL.map(([k,l,a,b,s])=>`<label>${l}: <span id="v_${k}">${P[k]}</span><input type="range" id="s_${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></label>`).join('');
@@ -56,6 +56,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=Math.max(2,Math.min(
 let bones=new Float32Array(0);
 function fill(){const n=men.length;if(bones.length<n*NB*12)bones=new Float32Array(n*NB*12);visN=aliveVis=0;let q=0;
  for(let pass=0;pass<2;pass++)for(let i=0;i<n;i++){const m=men[i];if(m.down!==(pass===1))continue;
+  {const qx=m.x-camE[0],qy=.9-camE[1],qz=m.z-camE[2];if(Math.abs(qx*camR[0]+qy*camR[1]+qz*camR[2])>halfW+2.5||Math.abs(qx*camU[0]+qy*camU[1]+qz*camU[2])>halfH+2.5)continue}   // fora da tela: nem calcula a pose
   const r=bake(poseDe(m));for(let b=0;b<NB;b++){const M=r.rel[b];for(let k=0;k<3;k++){const o=((i*NB+b)*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
   const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team;inst[o+4]=i;inst[o+5]=i;inst[o+6]=m.flash>0?1:0;inst[o+7]=m.down&&m.fall>=1?1:0;q++;
   if(pass===0)aliveVis=q}
@@ -68,12 +69,12 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   const pe=[0,0];for(const m of men)if(!m.down&&!m.flee)pe[m.team]++;
   hud.textContent=`FPS ${fps.toFixed(0)}   soldados ${men.length}   tempo ${simT.toFixed(1)} s
 de pé e lutando: vermelhos ${pe[0]}  azuis ${pe[1]}   caídos ${S.caidos}   fugindo agora ${men.filter(m=>m.flee&&!m.down).length} (total ${S.fuga})   encurralados ${men.filter(m=>m.encurr&&!m.down).length}
-golpes pelas costas ${S.costas}   aparos ${S.aparos}   golpes segurados p/ não pegar amigo ${S.segurou||0}
+golpes pelas costas ${S.costas}   aparos ${S.aparos}   golpes segurados p/ não pegar amigo ${S.segurou||0}   tropeços ${S.tropecos||0}
 fazendo agora: ${Object.entries(men.filter(m=>!m.down).reduce((a,m)=>(a[m.obj||'?']=(a[m.obj||'?']||0)+1,a),{})).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ')}
 fôlego médio ${(fo/(n||1)*100).toFixed(0)}%   medo médio ${(me/(n||1)*100).toFixed(0)}%
 golpes ${S.golpes}   sem espaço p/ golpear ${S.semEspaco}   acertos no inimigo ${S.acertos}   amigos atingidos ${S.amigos}
 acha travada: em corpo ${S.corpo}   em outra arma ${S.arma}   no chão ${S.chao}
-golpes escolhidos: ${Object.entries(S.porTipo).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ')}`+(sel&&!sel.down?`\nescolhido (${PAPEIS[sel.papel]}, agora: ${sel.obj||''}): fôlego ${(sel.stam*100)|0}%  medo ${(sel.fear*100)|0}%  ferido ${(sel.wounds*100)|0}%  ${sel.congela>0?'congelado de medo':sel.st}${sel.plan&&sel.st!=='guarda'?' ('+sel.plan.nome+')':''}`:'')}
+golpes escolhidos: ${Object.entries(S.porTipo).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ')}`+(sel&&!sel.down?`\nescolhido (${PAPEIS[sel.papel]}, agora: ${sel.obj||''}): cadeia ${(sel.cadeia*100)|0}% (pernas ${(sel.pernas*100)|0}%, giro ${(sel.tronco*100)|0}%)  equilíbrio ${(Math.max(0,sel.equil)*100)|0}%${sel.tropeco>0?' TROPEÇANDO':''}  fôlego ${(sel.stam*100)|0}%  medo ${(sel.fear*100)|0}%  ferido ${(sel.wounds*100)|0}%  ${sel.congela>0?'congelado de medo':sel.st}${sel.plan&&sel.st!=='guarda'?' ('+sel.plan.nome+')':''}`:'')}
  requestAnimationFrame(loop)}
 resize();resetCaixa();cam.zoom=5;cam.x=0;cam.z=0;requestAnimationFrame(loop);
 </script></body></html>
