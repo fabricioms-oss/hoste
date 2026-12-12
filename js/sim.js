@@ -1311,7 +1311,7 @@ function createSim(post) {
       if (g.press !== undefined) { PRESS[i] = g.press; WPN[i] = c01((g.press - .4) / .5); } if (g.stam !== undefined) { STAM[i] = g.stam; WBR[i] = g.stam < .2 ? c01((.2 - g.stam) / .12) : 0; } WDK[i] = g.duck ? 1 : 0; if (g.duck) DUCK[i] = 1.2; if (g.rear) HREAR[i] = 1.2 * (1 - ((gTime * .8) % 1));
       if (g.wnd !== undefined) WND[i] = g.wnd; if (g.flags !== undefined) FLAGS[i] = g.flags; if (g.blood !== undefined) BLOOD[i] = g.blood; if (g.f2 !== undefined) F2[i] = g.f2;
       if (g.vx || g.vy) { const k = m_tread ? 0 : (gTime * 1) % 6; g.x = g.x0 + g.vx * k; g.y = g.y0 + g.vy * k; X[i] = g.x; Y[i] = g.y; VX[i] = g.vx; VY[i] = g.vy; AVX[i] = g.vx; AVY[i] = g.vy; const as = Math.hypot(g.vx, g.vy), cyc = riding(i) ? 1.4 + .38 * as : (1.25 + .35 * Math.min(4, as)) * (1 - .12 * Math.min(1, KLOAD[KIT[i]])); GPH[i] = (GPH[i] + as / 30 / cyc) % 1; } else { AVX[i] = AVY[i] = 0; }
-      BST[i] = g.fight ? 0 : -1; SWG[i] = 0;
+      BST[i] = g.fight ? 0 : -1; SWG[i] = 0; if (g.sw !== undefined) { BST[i] = 0; SWT[i] = g.sw + 1; SWG[i] = Math.max(.001, .42 * (1 - (g.swp !== undefined ? g.swp : (gTime * .5 + g.sw * .2) % 1))); }
     }
     gTime += 1 / 30;
   }
@@ -1444,6 +1444,7 @@ function createSim(post) {
         [{ vx: 0, vy: -5.5 }, { vx: 0, vy: -1.4 }].forEach((o, c) => add(arch[c], Object.assign({ x: x0 + (4 + c) * R * 1.4, y: y0 + 4 }, o)));
         [{ st: S_DOWN, fx: 0, fy: -1, blood: .5 }, { st: S_DOWN, fx: 0, fy: 1, blood: .5 }, { st: S_DOWN, fx: 1, fy: 0, blood: .5 }, { st: S_DOWN, fx: 0, fy: -1, blood: .9 }, { st: S_DOWN, fx: -.7, fy: -.7, blood: .9, flags: F_UP }].forEach((o, c) => add(foot[q++], Object.assign({ x: x0 + c * R * 1.2, y: y0 + 8.5 }, o)));
         [{ fy: 1 }, { fy: 1, rear: true }, { fy: 1, vx: 0, vy: 9 }].forEach((o, c) => add(cav[c], Object.assign({ x: x0 + c * 4, y: y0 + 13, f2: 0 }, o)));
+        for (let c = 0; c < 10; c++) add(foot[q++], { x: x0 + (c % 5) * R * 1.3, y: y0 + 17 + (c >= 5 ? 3 : 0), sw: c % 5, swp: c >= 5 ? .5 : .25 }); // golpes: preparação e golpe
         for (const g of gallery) if (g.flags & F_UP) STT[g.i] = 1.5;
         break;
       }

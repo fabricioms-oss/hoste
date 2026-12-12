@@ -250,6 +250,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   float tw = 0., phi = hes || frz ? -.05 : fight ? -.45 : -.8;
   vec2 SR = vec2(.21, .02), SL = vec2(-.21, .02), HR = vec2(.24, .2), HL = vec2(-.24, .18), wa = vec2(0.), wd = vec2(0., 1.);
   float wlen = 0., wv = 1., swingP = kind == 1. ? ph : -1.;
+  int swk = X3.x >= 3 && X3.x <= 7 ? X3.x - 3 : 1; // golpe vindo da simulação (byte 8): 0 de cima, 1 lateral esq., 2 lateral dir., 3 estocada, 4 baixo; sem tipo, lateral
   int mode = 0; bool leftOnShaft = false;
   if (bowUp) { mode = mis == 3. ? 3 : 1; tw = mis == 3. ? -.2 : -.85; }
   else if (mis > 0. && !fight && !flee && !ret) mode = 2;
@@ -267,16 +268,27 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
       else { HR = vec2(.19, .06 + o2 + back); HL = vec2(.07, .36 + o2 + back); wd = normalize(vec2(-.04, 1.)); wa = HR - wd * .55; wlen = wl; leftOnShaft = true; }
     } else {
       bool two = wid == 5. || wid == 7.;
-      float th0 = hes ? .55 : brk ? 1.9 : fight ? -.1 : (two ? .2 : -.05), th = th0;
-      // golpe: arma vai para trás, desce cortando, volta à guarda
-      if (swingP >= 0.) th = swingP < .35 ? mix(th0, two ? 2.5 : 1.7, swingP / .35) : swingP < .6 ? mix(two ? 2.5 : 1.7, -.9, (swingP - .35) / .25) : mix(-.9, th0, (swingP - .6) / .4);
+      float th0 = hes ? .55 : brk ? 1.9 : fight ? -.1 : (two ? .2 : -.05), th = th0, up = 0., hit = 0.;
+      // golpe: preparação até 35%, golpe até 60%, volta à guarda
+      if (swingP >= 0.) {
+        up = swingP < .35 ? sin(1.5708 * swingP / .35) : swingP < .6 ? cos(1.5708 * (swingP - .35) / .25) : 0.;
+        hit = swingP < .35 ? 0. : swingP < .6 ? (swingP - .35) / .25 : 1. - (swingP - .6) / .4;
+        float b = (two ? 2.5 : 1.7) * (swk == 4 ? .75 : 1.);
+        if (swk == 2) th = swingP < .35 ? mix(th0, -b, swingP / .35) : swingP < .6 ? mix(-b, .9, (swingP - .35) / .25) : mix(.9, th0, (swingP - .6) / .4); // de esquerda: revés
+        else if (swk == 1 || swk == 4) th = swingP < .35 ? mix(th0, b, swingP / .35) : swingP < .6 ? mix(b, -.9, (swingP - .35) / .25) : mix(-.9, th0, (swingP - .6) / .4); // de direita, alto ou baixo
+        else th = mix(th0, .08, max(up, hit)); // de cima e estocada: arma à frente
+      }
       tw = clamp(-(th - th0) * .12, -.3, .3);
       wd = dA(th); HR = SR + .3 * dA(th * .55 + .25);
+      if (swingP >= 0. && swk == 0) HR = mix(HR, vec2(.08, .1 + .22 * hit), max(up, hit)); // de cima: mãos sobre a cabeça, descem à frente
+      if (swingP >= 0. && swk == 3) { HR = vec2(.15, .04 + .4 * hit - .1 * up); wd = normalize(vec2(-.05, 1.)); } // estocada: recua e estende
       if (two) { HL = HR + wd * .28; wa = HR - wd * .15; leftOnShaft = true; } else wa = HR;
       wlen = wl;
-      if (swingP >= 0. && wid == 5.) { // acha: sobe por cima da cabeça (encurta, fio para cima) e desce cortando (martelo para cima)
-        float up = swingP < .35 ? sin(1.5708 * swingP / .35) : swingP < .6 ? cos(1.5708 * (swingP - .35) / .25) : 0.;
-        wlen = wl * (1. - .7 * up); wv = swingP < .35 ? 2. : swingP < .6 ? 3. : 1.; }
+      if (swingP >= 0.) {
+        if (swk == 0) { wlen = wl * (1. - .7 * up); wv = swingP < .35 ? 2. : swingP < .6 ? 3. : 1.; } // erguida encurta: subindo de frente, descendo de costas
+        else if (swk == 2) wv = -1.; // revés: a lâmina do outro lado
+        else if (swk == 4) wlen = wl * (1. - .25 * hit); // baixo: arma inclinada para o chão
+      }
       if (!fight && swingP < 0. && !brk && !hes) { // em descanso: no ombro, apontando para trás
         HR = vec2(.2, .14); wd = dA(two ? 2.95 : 2.7); wa = HR - wd * .12; wlen = wl * (two ? .55 : .5); HL = vec2(-.24, .18); leftOnShaft = false; }
     }
@@ -284,6 +296,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   } else if (mode == 2) { HL = vec2(-.29, .05); HR = vec2(.2, .08); }
   int act = X3.x; float actp = float(X3.y) / 255., wpin = float(X3.z) / 255., wbr = float(X3.w) / 255.; // pesos já suavizados na simulação
   float crouch = 0., hfw = 0., squeeze = 0.;
+  if (mode == 0 && swingP >= 0. && swk == 4 && !onHorse) crouch = .4 * sin(3.14159 * min(swingP / .6, 1.)); // golpe baixo: dobra os joelhos
   bool freeP = mode == 0 && !flee && !ret && !pris && !carry && !stunned && !onHorse;
   if (mode == 0 && !flee && !ret && !onHorse && wpin > .01) { // espremido: braços junto ao corpo, arma em pé
     float k = wpin; HL = mix(HL, PH[0].xy, k); HR = mix(HR, PH[0].zw, k);
