@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
   await pg.click('#goDeploy'); await pg.waitForTimeout(2500);
   await pg.evaluate("document.querySelector('#helpX').click()");
   await pg.evaluate("document.querySelector('#start').click()"); await pg.waitForTimeout(800);
-  await pg.evaluate(`window.__hoste.post({t:'test',steps:${+T*15},aiBoth:true})`); await pg.waitForFunction(()=>window.__hoste.units().some(u=>u.fightFrac>.2),null,{timeout:300000,polling:2000}); await pg.waitForTimeout(500);
+  if (+T > 0) await pg.evaluate(`window.__hoste.post({t:'test',steps:${+T*15},aiBoth:true})`); if (+T > 0) await pg.waitForFunction(()=>window.__hoste.units().some(u=>u.fightFrac>.2),null,{timeout:300000,polling:2000}); await pg.waitForTimeout(500);
   const us = await pg.evaluate("window.__hoste.units().map(u=>[u.id,u.team,+u.cx.toFixed(0),+u.cy.toFixed(0),+u.fightFrac.toFixed(2),u.able])");
   let tx = X, ty = Y;
   if (!tx) { const f = us.filter(u => u[1] === 0).sort((a, b) => (b[4]||0) - (a[4]||0))[0]; tx = f[2]; ty = f[3]; console.log('unidade', JSON.stringify(f)); }
