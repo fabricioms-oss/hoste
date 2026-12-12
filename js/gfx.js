@@ -10,7 +10,7 @@ uniform vec4 KA[16], KB[16], KC[16]; uniform vec3 TC[2];
 out vec2 lp; flat out ivec4 I; flat out vec4 F; flat out ivec4 W;
 flat out vec3 cTab, cArm, cSkin, cHair, cHorse, cDot; flat out vec2 SO; flat out ivec4 X2; flat out ivec4 X3; flat out ivec4 X4; flat out vec2 MV;
 float hs(float n) { return fract(sin(n) * 43758.5453); }
-float WL(float id) { return id == 1. ? .95 : id == 2. ? .7 : id == 3. ? 2.5 : id == 4. ? .8 : id == 5. ? 1.7 : id == 6. ? .75 : id == 7. ? .95 : id == 8. ? 3.4 : .8; }
+float WL(float id) { return id == 1. ? 1. : id == 2. ? .6 : id == 3. ? 2.5 : id == 4. ? .8 : id == 5. ? 1.7 : id == 6. ? .75 : id == 7. ? .95 : id == 8. ? 3.7 : .8; }
 void main() {
   vec2 cr = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)); MV = vec2(0., 1.); X3 = ivec4(0, 0, 0, 255); X4 = ivec4(0);
   vec2 pos; int st, kit, team, bits = 0; float ang, ph = 0., kind = 0., spd = 0., seed; ivec4 w = ivec4(0);
@@ -112,7 +112,7 @@ vec2 dA(float t) { return vec2(sin(t), cos(t)); }
 float h1(float n) { return fract(sin(n) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float n = i.x + i.y * 57.;
   return mix(mix(h1(n), h1(n + 1.), f.x), mix(h1(n + 57.), h1(n + 58.), f.x), f.y); }
-float WL(float id) { return id == 1. ? .95 : id == 2. ? .7 : id == 3. ? 2.5 : id == 4. ? .8 : id == 5. ? 1.7 : id == 6. ? .75 : id == 7. ? .95 : id == 8. ? 3.4 : id == 9. ? .32 : .8; }
+float WL(float id) { return id == 1. ? 1. : id == 2. ? .6 : id == 3. ? 2.5 : id == 4. ? .8 : id == 5. ? 1.7 : id == 6. ? .75 : id == 7. ? .95 : id == 8. ? 3.7 : id == 9. ? .32 : .8; }
 
 // peças desenhadas (atlas, alfa pré-multiplicado). q de 0 a 1 dentro do retângulo r; topo da imagem = q.y 0
 const vec4 RB = vec4(0.00000, 0.00000, 0.25000, 0.10156), RH = vec4(0.00000, 0.10938, 0.12500, 0.23438), RU = vec4(0.13281, 0.10938, 0.25781, 0.16601), RF = vec4(0.13281, 0.17383, 0.25781, 0.22071), RP = vec4(0.26562, 0.10938, 0.31055, 0.23438), RL = vec4(0.32812, 0.00000, 0.37891, 0.14160),
@@ -149,7 +149,7 @@ void PF(vec2 p, vec2 cc, vec2 u, vec2 S, vec4 r) { vec2 o = p - cc; vec2 q = vec
 // arma largada no chão (desenho na diagonal); falso se não há peça
 bool dropped(vec2 p, vec2 c, vec2 d, float wid, float mis) {
   vec4 r = mis == 3. ? IXB : (mis == 1. || mis == 2.) ? IBW : wid == 5. ? IAX : wid == 1. ? ISW : (wid == 2. || wid == 9.) ? ISS : (wid == 8. || wid == 3.) ? ILA : vec4(0.);
-  if (r.z == 0.) return false; float L = mis == 3. ? .85 : mis > 0. ? (mis == 1. ? 1.7 : 1.25) : min(WL(wid), 2.6), lx = r.z - r.x, ly = r.w - r.y;
+  if (r.z == 0.) return false; float L = mis == 3. ? .9 : mis > 0. ? (mis == 1. ? 1.8 : 1.2) : min(WL(wid) + .12, 2.6), lx = r.z - r.x, ly = r.w - r.y;
   float ly0 = LY; LY = 6.; PR(p, c, R2(d, .7854), vec2(lx, ly) / max(lx, ly) * L * .74, r); LY = ly0; return true; }
 void Pup(vec2 p, vec2 a, vec2 d, float len, float w, vec4 r) { vec2 o = p - a; P(vec2(.5 - dot(o, vec2(-d.y, d.x)) / w, 1. - dot(o, d) / len), r); }
 vec2 elb(vec2 a, vec2 b, float A, vec2 side) { vec2 d = b - a; float l = max(length(d), 1e-4), lc = min(l, 2. * A - .002), x = lc * .5, y = sqrt(max(A * A - x * x, 0.));
@@ -158,16 +158,16 @@ vec2 elb(vec2 a, vec2 b, float A, vec2 side) { vec2 d = b - a; float l = max(len
 // A inclinação vem do encurtamento len/WL: abaixo de .35 é topo; acima de .85 (deitada) é lateral; a vista só muda quando a inclinação passa do limite.
 void weapon(vec2 p, vec2 a, vec2 d, float len, float id, float wv) {
   if (len <= 0.) return;
-  if (SPR && (id == 1. || id == 2.) && CL >= 3) { LY = 3.; Pup(p, a + d * len, -d, len + .12, .27 * (len + .12) / .82, XSW); LY = float(CI); return; } // espada nua
-  if (SPR && id == 7. && CL == 2) { Pup(p, a - d * .08, d, len + .08, .4, EMAL); return; } // malho
-  if (SPR && id == 8. && CL == 5) { Pseg(p, a, a + d * len, 0., 1., .3, KLAN); return; } // lança: deitada em riste; em pé encurta
+  if (SPR && (id == 1. || id == 2.) && CL >= 3) { LY = 3.; Pup(p, a + d * len, -d, len + .12, .2 * (len + .12) / .72, XSW); LY = float(CI); return; } // espada nua
+  if (SPR && id == 7. && CL == 2) { Pup(p, a - d * .08, d, len + .08, .28, EMAL); return; } // malho
+  if (SPR && id == 8. && CL == 5) { Pseg(p, a, a + d * len, 0., 1., .22, KLAN); return; } // lança: deitada em riste; em pé encurta
   if (SPR && id == 5. && CL == 1) {
     float r = len / WL(id), v = abs(wv), sd = wv < 0. ? -1. : 1., L2 = len + .12;
     v = (v > 3.5 || r < .35) ? 4. : (r > .85 || v < 1.5) ? 1. : v;
-    if (v == 4.) { vec2 o = p - (a + d * .77 * L2); P(vec2(.5 - dot(o, vec2(-d.y, d.x)) / (.515 * sd), .5 - dot(o, d) / .132), RWT); }
+    if (v == 4.) { vec2 o = p - (a + d * .77 * L2); P(vec2(.5 - dot(o, vec2(-d.y, d.x)) / (.37 * sd), .5 - dot(o, d) / .132), RWT); }
     else if (v == 2.) Pup(p, a, d, L2 * .9707, .142 * sd, RWF);
     else if (v == 3.) Pup(p, a, d, L2 * .9707, .139 * sd, RWB);
-    else Pup(p, a, d, L2, .505 * sd, RW);
+    else Pup(p, a, d, L2, .36 * sd, RW);
     return; }
   vec2 b = a + d * len, n = vec2(-d.y, d.x); float th = atan(d.x, d.y);
   if (id == 1. || id == 2. || id == 9.) {
@@ -303,7 +303,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
     else if (thr) {
       float o2 = swingP >= 0. ? .5 * sin(3.14159 * swingP) : 0., back = hes ? -.15 : 0.;
       if (wid == 2. || wid == 9.) { HR = vec2(.2, .22 + o2 + back); wa = HR; wd = normalize(vec2(-.08, 1.)); wlen = wl; }
-      else if (wid == 8.) { bool couch = spd > 4.; HR = vec2(.24, couch ? .05 + o2 : .1); wd = couch ? dA(-.05) : normalize(vec2(.06, 1.)); wa = HR - (couch ? wd * 1.2 : vec2(0., .2)); wlen = couch ? 3.4 : .7; }
+      else if (wid == 8.) { bool couch = spd > 4.; HR = vec2(.24, couch ? .05 + o2 : .1); wd = couch ? dA(-.05) : normalize(vec2(.06, 1.)); wa = HR - (couch ? wd * 1.2 : vec2(0., .2)); wlen = couch ? 3.7 : .7; }
       else { HR = vec2(.19, .06 + o2 + back); HL = vec2(.07, .36 + o2 + back); wd = normalize(vec2(-.04, 1.)); wa = HR - wd * .55; wlen = wl; leftOnShaft = true; }
     } else {
       bool two = wid == 5. || wid == 7.;
@@ -380,15 +380,15 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   if (nb) torso(pt * vec2(1. + squeeze, 1.), kb.z, float(W.x), seed);
   if (na && (mode < 1 || mode >= 4 || mode == 2)) { BK = hangL ? .3 : bkA(sl, HL); arm(p, sl, HL, plate, false); BK = bkA(sr, HR); arm(p, sr, HR, plate, armw); BK = 1.; }
   if (mode == 0 || mode == 5) weapon(p, wa, wd, wlen, wid, wv);
-  else if (mode == 2) { if (CL == 2 || CL == 3) { float bl = CL == 2 ? 1.05 : .82; Pup(p, vec2(-.31, -.42), normalize(vec2(.03, 1.)), bl, bl * (CL == 2 ? .092 : .099), CL == 2 ? EBOWS : FBOWS); }
-    else if (CL == 4) Pup(p, vec2(-.2, .25), dA(3.), .62, .59, XU); else L(sC(p, vec2(-.3, -.25), vec2(-.28, .38), .024), WOOD); }
+  else if (mode == 2) { if (CL == 2 || CL == 3) { float bl = CL == 2 ? 1.8 : 1.2; Pup(p, vec2(-.31, -.42), normalize(vec2(.03, 1.)), bl, bl * (CL == 2 ? .092 : .099), CL == 2 ? EBOWS : FBOWS); }
+    else if (CL == 4) Pup(p, vec2(-.2, .35), dA(3.), .86, .82, XU); else L(sC(p, vec2(-.3, -.25), vec2(-.28, .38), .024), WOOD); }
   else if (mode == 1) { // arco: braço esquerdo estendido, corda puxada até o rosto
-    float R0 = mis == 1. ? .8 : .6, Rb = R0 * (1. - .22 * ph);
+    float R0 = mis == 1. ? 1.45 : .95, Rb = R0 * (1. - .22 * ph);
     vec2 G = vec2(-.03, .62), C = G - vec2(0., Rb);
     float an = atan(p.x - C.x, p.y - C.y), spn = .65;
     vec2 T1 = C + Rb * dA(spn), T2 = C + Rb * dA(-spn), Nk = G - vec2(0., .1 + .48 * ph);
     if (CL == 2 || CL == 3) { // arco desenhado: verga sem corda; puxar encurta a corda e curva mais
-      float W0 = CL == 2 ? 1.05 : .8, Wb = W0 * (1. - .1 * ph), Hb = W0 * (CL == 2 ? .105 : .156) * (1. + .9 * ph), top = G.y + .03;
+      float W0 = CL == 2 ? 1.75 : 1.15, Wb = W0 * (1. - .1 * ph), Hb = W0 * (CL == 2 ? .105 : .156) * (1. + .9 * ph), top = G.y + .03;
       T1 = vec2(G.x + Wb * .48, top - Hb * .85); T2 = vec2(G.x - Wb * .48, top - Hb * .85);
       L(sC(p, T1, Nk, .007), vec3(.85, .82, .72)); L(sC(p, T2, Nk, .007), vec3(.85, .82, .72));
       P(vec2(.5 + (p.x - G.x) / Wb, (top - p.y) / Hb), CL == 2 ? EBOW : FBOW);
