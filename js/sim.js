@@ -16,7 +16,7 @@ function createSim(post) {
 
   // ---------- estado ----------
   let N = 0, NS = 0, MARKS = 0, phase = 'idle', paused = false, speed = 1, over = false, time = 0, stepN = 0, aiBoth = false, wantFear = false;
-  let X, Y, VX, VY, IX, IY, CD, RL, CH, JX, JY, KEY, STR, DEX, EXP, QW, QA, BMOR, MOR, DISC, SPF, FEAR, BLOOD, BLEED, STT, DEC, NF, NFL, NVX, NVY, STAM, SMAX, AGR, LUN, LCD, PRESS;
+  let X, Y, VX, VY, IX, IY, CD, RL, CH, JX, JY, KEY, STR, DEX, EXP, QW, QA, BMOR, MOR, DISC, SPF, FEAR, BLOOD, BLEED, STT, DEC, NF, NFL, NVX, NVY, STAM, SMAX, AGR, LUN, LCD, PRESS, DNT;
   let TEAM, ALIVE, KIT, CV, RANK, ORIG, ST, WND, REAR, AMMO, FLAGS, AGE;
   let UNIT, ROW, COL, CELLI, sorted, BST, TMP, MARK, SQD, GX, GY, GVX, GVY, GAX, GAY, GFR, GPK, GST, GSQ, GPR, SQLOSS;
   let units = [], kits = [], teams = [], generals = [-1, -1];
@@ -87,7 +87,7 @@ function createSim(post) {
     const F = () => new Float32Array(n), U = () => new Uint8Array(n), I = () => new Int32Array(n);
     X = F(); Y = F(); VX = F(); VY = F(); IX = F(); IY = F(); CD = F(); RL = F(); CH = F(); JX = F(); JY = F(); KEY = F();
     STR = F(); DEX = F(); EXP = F(); QW = F(); QA = F(); BMOR = F(); MOR = F(); DISC = F(); SPF = F(); FEAR = F(); BLOOD = F(); BLEED = F();
-    STT = F(); DEC = F(); NF = F(); NFL = F(); NVX = F(); NVY = F(); STAM = F(); SMAX = F(); AGR = F(); LUN = F(); LCD = F(); PRESS = F();
+    STT = F(); DEC = F(); NF = F(); NFL = F(); NVX = F(); NVY = F(); STAM = F(); SMAX = F(); AGR = F(); LUN = F(); LCD = F(); PRESS = F(); DNT = F(); // DNT: hora em que caiu (só para a animação da queda)
     TEAM = U(); ALIVE = U(); KIT = U(); CV = U(); RANK = U(); ORIG = U(); ST = U(); WND = U(); REAR = U(); AMMO = U(); FLAGS = U(); AGE = U();
     UNIT = I(); ROW = I(); COL = I(); CELLI = I(); sorted = I(); BST = I(); TMP = I(); MARK = new Uint32Array(n); SQD = I();
     GX = F(); GY = F(); GVX = F(); GVY = F(); GAX = F(); GAY = F(); GFR = F(); GPK = U(); GST = U(); GSQ = I(); GPR = F();
@@ -382,7 +382,7 @@ function createSim(post) {
     if (kind === 2) return;
     terror(X[s], Y[s], TEAM[s], RANK[s] >= 3 ? 1.5 : kind === 0 ? .35 : .12);
     CIDX[ccount] = s;
-    corpse(X[s], Y[s], TEAM[s] | (kind === 1 ? 2 : 0) | ((F2[s] & G_HELM) ? 8 : 0) | (Math.min(3, ARS[s]) << 4), KIT[s], angB(FAX[s], FAY[s]) + ((rnd() - .5) * 60 | 0));
+    corpse(X[s], Y[s], TEAM[s] | (kind === 1 ? 2 : 0) | ((F2[s] & G_HELM) ? 8 : 0) | (Math.min(3, ARS[s]) << 4) | (ST[s] === S_DOWN && time - DNT[s] > .8 ? 64 : 0), KIT[s], angB(FAX[s], FAY[s]) + ((rnd() - .5) * 60 | 0));
     bev(X[s], Y[s], 0, kind === 1 ? 1 : .75, 2);
   }
   // mortos: [time | sangrou<<1 | cavalo<<2 | flechas<<4, kit, ângulo, semente]
@@ -398,7 +398,7 @@ function createSim(post) {
     bev(X[j] - FAY[j] * .6, Y[j] + FAX[j] * .6, 0, 1.5, 2);
   }
   // levantar-se de armadura, exausto e na lama demora (Agincourt: muitos não se levantaram)
-  function fall(s, temp, dx, dy, slide) { if (dx !== undefined) { const l = Math.sqrt(dx * dx + dy * dy); if (l > 1e-6) { FAX[s] = dx / l; FAY[s] = dy / l; if (slide) { SLX[s] = FAX[s] * slide; SLY[s] = FAY[s] * slide; } } } if (BODY !== null && ST[s] !== S_DOWN) { const c = cellOf(X[s], Y[s]); BUND[s] = BODY[c]; BODY[c] += BMAN; DLD[s] = 0; } ST[s] = S_DOWN; VX[s] = VY[s] = 0; LUN[s] = 0; PTG[s] = -1; SWG[s] = 0; if (temp) { FLAGS[s] |= F_UP; STT[s] = (3 + rnd() * 5) * (1 + KLOAD[KIT[s]] * (1 - STAM[s]) * 2) * (MUD[tcOf(X[s], Y[s])] > 120 ? 1.8 : 1); } else FLAGS[s] &= ~F_UP; terror(X[s], Y[s], TEAM[s], .1); }
+  function fall(s, temp, dx, dy, slide) { if (dx !== undefined) { const l = Math.sqrt(dx * dx + dy * dy); if (l > 1e-6) { FAX[s] = dx / l; FAY[s] = dy / l; if (slide) { SLX[s] = FAX[s] * slide; SLY[s] = FAY[s] * slide; } } } if (ST[s] !== S_DOWN) DNT[s] = time; if (BODY !== null && ST[s] !== S_DOWN) { const c = cellOf(X[s], Y[s]); BUND[s] = BODY[c]; BODY[c] += BMAN; DLD[s] = 0; } ST[s] = S_DOWN; VX[s] = VY[s] = 0; LUN[s] = 0; PTG[s] = -1; SWG[s] = 0; if (temp) { FLAGS[s] |= F_UP; STT[s] = (3 + rnd() * 5) * (1 + KLOAD[KIT[s]] * (1 - STAM[s]) * 2) * (MUD[tcOf(X[s], Y[s])] > 120 ? 1.8 : 1); } else FLAGS[s] &= ~F_UP; terror(X[s], Y[s], TEAM[s], .1); }
   function stun(j, t) { if (ST[j] < S_DOWN && ST[j] !== S_SURR) { STN[j] = Math.max(STN[j], Math.min(12, t)); LUN[j] = 0; } }
   function unconscious(j, t) { if (ST[j] !== S_DOWN) fall(j, true); F2[j] |= G_UNC; FLAGS[j] |= F_UP; STT[j] = Math.max(STT[j], t); }
   function unlink(i) { // desfaz arrastar ou escoltar
@@ -1332,6 +1332,7 @@ function createSim(post) {
       if (g.press !== undefined) { PRESS[i] = g.press; WPN[i] = c01((g.press - .4) / .5); } if (g.stam !== undefined) { STAM[i] = g.stam; WBR[i] = g.stam < .2 ? c01((.2 - g.stam) / .12) : 0; } WDK[i] = g.duck ? 1 : 0; if (g.duck) DUCK[i] = 1.2; if (g.rear) HREAR[i] = 1.2 * (1 - ((gTime * .8) % 1));
       if (g.wnd !== undefined) WND[i] = g.wnd; if (g.flags !== undefined) FLAGS[i] = g.flags; if (g.blood !== undefined) BLOOD[i] = g.blood; if (g.f2 !== undefined) F2[i] = g.f2;
       if (g.vx || g.vy) { const k = m_tread ? 0 : (gTime * 1) % 6; g.x = g.x0 + g.vx * k; g.y = g.y0 + g.vy * k; X[i] = g.x; Y[i] = g.y; VX[i] = g.vx; VY[i] = g.vy; AVX[i] = g.vx; AVY[i] = g.vy; const as = Math.hypot(g.vx, g.vy), cyc = riding(i) ? 1.4 + .38 * as : (1.25 + .35 * Math.min(4, as)) * (1 - .12 * Math.min(1, KLOAD[KIT[i]])); GPH[i] = (GPH[i] + as / 30 / cyc) % 1; } else { AVX[i] = AVY[i] = 0; }
+      if (g.st === S_DOWN && !(g.flags & F_UP)) DNT[i] = time - ((gTime * .5 + g.x * .07) % 1.6); // galeria: a queda se repete
       BST[i] = g.fight ? 0 : -1; SWG[i] = 0; if (g.sw !== undefined) { BST[i] = 0; SWT[i] = g.sw + 1; SWD[i] = .42; SWG[i] = Math.max(.001, .42 * (1 - (g.swp !== undefined ? g.swp : (gTime * .5 + g.sw * .2) % 1))); }
     }
     gTime += 1 / 30;
@@ -1355,7 +1356,7 @@ function createSim(post) {
       ani[o + 1] = st | (USEL[UNIT[i]] ? 8 : 0) | (riding(i) ? 16 : 0) | ((fl & F_UP) ? 32 : 0) | (BLEED[i] > .0004 ? 64 : 0) | (BST[i] >= 0 && st < 3 ? 128 : 0);
       ani[o + 2] = ph;
       ani[o + 3] = Math.min(3, WND[i]) | ((fl & F_LEGW) ? 4 : 0) | ((fl & F_ARMW) ? 8 : 0) | (Math.min(3, ARS[i]) << 4) | ((b > .9 ? 0 : b > .75 ? 1 : b > .62 ? 2 : 3) << 6);
-      ani[o + 4] = F2[i]; ani[o + 5] = (STN[i] > 0 ? 1 : 0) | (SCR[i] > 0 ? 2 : 0) | (b < .85 ? 4 : 0) | (b < .7 ? 8 : 0); ani[o + 6] = 128 + Math.max(-127, Math.min(127, TRN[i] * 18 | 0)); ani[o + 7] = 128 + Math.max(-127, Math.min(127, ACL[i] * 15 | 0));
+      ani[o + 4] = F2[i]; ani[o + 5] = (STN[i] > 0 ? 1 : 0) | (SCR[i] > 0 ? 2 : 0) | (b < .85 ? 4 : 0) | (b < .7 ? 8 : 0); ani[o + 6] = st === S_DOWN ? Math.min(255, (time - DNT[i]) * 100 | 0) : 128 + Math.max(-127, Math.min(127, TRN[i] * 18 | 0)); // caído: centésimos de segundo desde a queda ani[o + 7] = 128 + Math.max(-127, Math.min(127, ACL[i] * 15 | 0));
       const rid = (fl & 0) === 0 && riding(i); let act = 0, ap = 0;
       if (rid && HREAR[i] > 0) { act = 2; ap = (1 - HREAR[i] / 1.2) * 255 | 0; }
       else if (!rid && DUCK[i] > 0 && BST[i] < 0 && (st === S_FORM || st === S_HES || st === S_FRZ)) { act = 1; ap = Math.min(255, DUCK[i] * 160) | 0; }
