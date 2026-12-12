@@ -128,14 +128,15 @@ const vec4 CP[5] = vec4[](vec4(0.26562, 0.10938, 0.31055, 0.23438), vec4(0.23145
 // tamanho visto de cima em metros: elmo (largura) e cabeça sem elmo; o alto sai da proporção da peça
 const float CHS[5] = float[](.27, .3, .34, .33, .27), CH0S[5] = float[](0., .21, .22, .21, 0.);
 const vec4 EBOW = vec4(0.00000, 0.29980, 0.41016, 0.34277), EBOWS = vec4(0.00000, 0.00000, 0.02734, 0.29688), EMAL = vec4(0.03027, 0.00000, 0.10449, 0.17773), FBOW = vec4(0.00000, 0.25977, 0.29395, 0.30566), FBOWS = vec4(0.00000, 0.00000, 0.02539, 0.25684), XA = vec4(0.00000, 0.00000, 0.17578, 0.18457), XU = vec4(0.17871, 0.00000, 0.35352, 0.18457), XSW = vec4(0.46289, 0.00000, 0.51758, 0.16504), KLL = vec4(0.00000, 0.00000, 0.09375, 0.19922), KLR = vec4(0.09668, 0.00000, 0.19043, 0.19922), KLAN = vec4(0.00000, 0.20215, 0.42773, 0.26270);
-// poses (camada 6): caídos inteiros (tabardo gravado em magenta, PF pinta com a cor do lado), cabeças sem elmo, elmo e manopla largados, armas largadas (na diagonal), cavalo morto 2
-const vec4 W5 = vec4(0.00000, 0.00000, 0.12305, 0.26855), D1 = vec4(0.12598, 0.00000, 0.35254, 0.25586), W6 = vec4(0.35547, 0.00000, 0.49121, 0.24902), D2 = vec4(0.49414, 0.00000, 0.64551, 0.24512), HD2 = vec4(0.00000, 0.27148, 0.40430, 0.50977), W7 = vec4(0.40723, 0.27148, 0.67090, 0.50781), IPV = vec4(0.67383, 0.27148, 0.79785, 0.48535), IBW = vec4(0.80078, 0.27148, 0.98438, 0.48438), D3 = vec4(0.00000, 0.51270, 0.12109, 0.71582), W4 = vec4(0.12402, 0.51270, 0.31445, 0.71289), ILA = vec4(0.31738, 0.51270, 0.50391, 0.70508), IAX = vec4(0.50684, 0.51270, 0.68555, 0.69043), ISW = vec4(0.68848, 0.51270, 0.85645, 0.68652), IXB = vec4(0.00000, 0.71875, 0.16992, 0.88086), ISS = vec4(0.17285, 0.71875, 0.30078, 0.85059), ILB = vec4(0.30371, 0.71875, 0.42676, 0.84570), HLM = vec4(0.42969, 0.71875, 0.49512, 0.81250), HB = vec4(0.49805, 0.71875, 0.56934, 0.80957), HY = vec4(0.57227, 0.71875, 0.64355, 0.80859), GNT = vec4(0.64648, 0.71875, 0.72949, 0.78906);
+// poses (camada 6): caídos inteiros (tabardo gravado em magenta, PF pinta com a cor do lado), cabeças sem elmo, elmo e manopla largados, armas largadas (na diagonal), cavalo morto 2, gibões inteiros (TE inglês, TFR francês, TX besteiro) para os caídos das outras classes
+const vec4 W5 = vec4(0.00000, 0.00000, 0.12305, 0.26855), D1 = vec4(0.12598, 0.00000, 0.35254, 0.25586), W6 = vec4(0.35547, 0.00000, 0.49121, 0.24902), D2 = vec4(0.49414, 0.00000, 0.64551, 0.24512), HD2 = vec4(0.00000, 0.27148, 0.40430, 0.50977), W7 = vec4(0.40723, 0.27148, 0.67090, 0.50781), IPV = vec4(0.67383, 0.27148, 0.79785, 0.48535), IBW = vec4(0.80078, 0.27148, 0.98438, 0.48438), D3 = vec4(0.00000, 0.51270, 0.12109, 0.71582), TFR = vec4(0.12402, 0.51270, 0.27246, 0.71484), W4 = vec4(0.27539, 0.51270, 0.46582, 0.71289), ILA = vec4(0.46875, 0.51270, 0.65527, 0.70508), TE = vec4(0.65820, 0.51270, 0.79199, 0.69434), IAX = vec4(0.79492, 0.51270, 0.97363, 0.69043), ISW = vec4(0.00000, 0.71875, 0.16797, 0.89258), IXB = vec4(0.17090, 0.71875, 0.34082, 0.88086), TX = vec4(0.34375, 0.71875, 0.50195, 0.86133), ISS = vec4(0.50488, 0.71875, 0.63281, 0.85059), ILB = vec4(0.63574, 0.71875, 0.75879, 0.84570), HLM = vec4(0.76172, 0.71875, 0.82715, 0.81250), HB = vec4(0.83008, 0.71875, 0.90137, 0.80957), HY = vec4(0.90430, 0.71875, 0.97559, 0.80859), GNT = vec4(0.00000, 0.89551, 0.08301, 0.96582);
 const vec4 HCAP = vec4(0.00000, 0.00000, 0.19043, 0.39941), HBODY = vec4(0.19336, 0.00000, 0.36523, 0.37793), HDEADC = vec4(0.36816, 0.00000, 0.96289, 0.29395), HDEAD = vec4(0.00000, 0.40234, 0.59473, 0.69434), HNECK = vec4(0.59766, 0.40234, 0.75195, 0.64355), HTAIL = vec4(0.75488, 0.40234, 0.82617, 0.60645), HCAPN = vec4(0.82910, 0.40234, 0.99902, 0.60645), HHEAD = vec4(0.00000, 0.69727, 0.10449, 0.88965), HCHAN = vec4(0.10742, 0.69727, 0.20703, 0.87695), HSAD = vec4(0.20996, 0.69727, 0.49219, 0.86914), HTAIL2 = vec4(0.49512, 0.69727, 0.62109, 0.86621);
 void P(vec2 q, vec4 r) { if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return; vec4 c = texture(ATL, vec3(mix(r.xy, r.zw, q), LY)); acc = c + acc * (1. - c.a); }
 // peça com tinta: o cinza claro (pano sem brasão) leva a cor tc; o resto (couro, ouro) fica; k multiplica tudo (pelagem do cavalo)
 void PT(vec2 q, vec4 r, vec3 tc, vec3 k) { if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return; vec4 c = texture(ATL, vec3(mix(r.xy, r.zw, q), LY));
   vec3 u = c.rgb / max(c.a, 1e-3); float g = (1. - smoothstep(.06, .16, max(u.r, max(u.g, u.b)) - min(u.r, min(u.g, u.b)))) * smoothstep(.45, .7, u.g);
-  c.rgb = mix(min(c.rgb * k, vec3(c.a)), c.rgb * tc, g); acc = c + acc * (1. - c.a); }
+  vec3 b = k.x < 0. ? vec3(dot(c.rgb, vec3(.3, .59, .11))) * -k / .371 : c.rgb * k; // k negativo: pelagem (recolore pela luminância)
+  c.rgb = mix(min(b, vec3(c.a)), c.rgb * tc, g); acc = c + acc * (1. - c.a); }
 // peça deitada ao longo de a→b; a cai em u0 e b em u1 da largura da peça; w = espessura em metros
 void Pseg(vec2 p, vec2 a, vec2 b, float u0, float u1, float w, vec4 r) { vec2 d = b - a; float l = max(length(d), 1e-4); d /= l; vec2 o = p - a; P(vec2(u0 + dot(o, d) / (l / (u1 - u0)), .5 - dot(o, vec2(-d.y, d.x)) / w), r); }
 // peça em pé (ponta no topo da imagem) de a até a + d*len
@@ -427,7 +428,7 @@ void horse(vec2 p, float spd, float seed, int bits, vec4 kc, float rear) {
   L(sC(p, vec2(.17, -.7), vec2(.2, -.7 + amp * sin(g + 6.283 * ph.w)), .07), leg);
   float bob = (gait == 2. ? .05 : .02) * sin(g * 2.);
   if (atlOn > .5 && AA < .025) { // de perto: peças desenhadas (castanho do atlas recolorido pela pelagem)
-    LY = 5.; vec3 k = cHorse / vec3(.55, .32, .16); bool cap = kc.y > 0.;
+    LY = 5.; vec3 k = -cHorse; bool cap = kc.y > 0.;
     vec2 tip = vec2(.12 * sin(t * 2.3) * (1. + spd * .1), -1.42 - .04 * min(spd, 5.)); vec2 td = normalize(vec2(0., -.86) - tip);
     Pup(p, tip, td, length(vec2(0., -.86) - tip), spd > 3. ? .33 : .2, spd > 3. ? HTAIL2 : HTAIL);
     if (cap) PT(vec2(.5 + p.x / .84, .5 - (p.y + .1) / 1.76), HCAP, cTab * 1.2, k); else PT(vec2(.5 + p.x / .74, .5 - (p.y + .1) / 1.63), HBODY, vec3(1.), k);
@@ -470,19 +471,29 @@ void lying(vec2 p, bool alive, int bits, float ph, float kind, float seed, vec4 
     if (!crawl && !carried) { vec2 wdir = dA(v * 6.28); if (dropped(p, vec2(.5 * (v - .5) * 2., .2 + v2 * .5), wdir, wid, ka.w > 0. && h1(seed * 3.) > .5 ? ka.w : 0.)) wid = 0.; }
     if (kb.w >= 3. && kb.y >= 2. && ka.w == 0.) {
       vec4 r = (!alive || unc) ? (v < .4 ? D1 : v < .75 ? D2 : D3) : carried ? W7 : crawl ? W5 : (alive && (bits & 4) != 0) ? W6 : W4;
-      vec2 S = vec2(r.z - r.x, r.w - r.y) * 7.31, u = dA(wr * .07); LY = 6.; SHD = alive ? 1. : .8;
-      PF(p, vec2(0., -.1 + (crawl ? .06 * sin(t * 3.) : 0.)), u, S, r); LY = 0.; SHD = 1.;
+      // mesma escala do homem em pé (ombros ~.6 m, corpo ~1,6 m); de costas = caiu para trás: cabeça para trás, pés onde estava; de bruços = caiu para a frente
+      bool back = r == D1 || r == W4; vec2 S = vec2(r.z - r.x, r.w - r.y) * 6.2, u = dA(wr * .07) * (back ? -1. : 1.); LY = 6.; SHD = alive ? 1. : .8;
+      PF(p, vec2(0., (back ? -.3 : r == D3 ? 0. : .25) + (crawl ? .06 * sin(t * 3.) : 0.)), u, S, r); LY = 0.; SHD = 1.;
       if (W.x >= 2) { float m = vn(p * 10. + seed * 23.); L(max(sE(p - vec2(0., .1), vec2(.2, .3)), ((W.x >= 3 ? .4 : .58) - m) * .12), BLOOD); }
-      arrowsIn(p - vec2(0., .1), W.z, seed, .18); return; } }
+      arrowsIn(p - vec2(0., .1), W.z, seed, .18); return; }
+    setCL(ka, kb, false); if (CL == 1 || CL == 5) { SPR = false; CL = 0; } } // outras classes: caído montado com as peças da própria classe
+  bool cls = SPR && CL >= 2 && CL <= 4;
   if (!crawl && !carried && wid > 0.) { vec2 wdir = dA(v * 6.28); weapon(p, vec2(.5 * (v - .5) * 2., .2 + v2 * .5) - wdir * wl * .5, wdir, wl, wid, 1.); }
   if (kb.x > 0.) L(sE(R2(p - vec2(-.55, -.1 + v2 * .3), v * 3.), vec2(.24, .15 + kb.x * .04)), cTab * .7);
   float sp = .08 + .15 * v2, kL = max(wr, 0.) * .3, kR = max(-wr, 0.) * .3, drag = crawl ? sin(t * 3.) * .12 : 0.;
   if (crawl) { kL = max(0., sin(t * 3.)) * .45; kR = max(0., -sin(t * 3.)) * .45; drag = 0.; } // rastejando: puxa um joelho, depois o outro
-  vec3 leg = BOOT * 1.2;
-  limb2(p, vec2(-.1, -.15), vec2(-.12 - sp + kL * .4, -.9 + kL + drag), .4, .07, vec2(-1., 0.), leg);
-  limb2(p, vec2(.1, -.15), vec2(.12 + sp - kR * .4, -.9 + kR - drag), .4, .07, vec2(1., 0.), (W.y & 1) != 0 ? mix(leg, BLOOD, .55) : leg);
+  vec3 leg = cls ? mix(cTab, BOOT, .55) : BOOT * 1.2; vec2 fL = vec2(-.12 - sp + kL * .4, -.9 + kL + drag), fR = vec2(.12 + sp - kR * .4, -.9 + kR - drag);
+  limb2(p, vec2(-.1, -.15), fL, .4, .07, vec2(-1., 0.), leg);
+  limb2(p, vec2(.1, -.15), fR, .4, .07, vec2(1., 0.), (W.y & 1) != 0 ? mix(leg, BLOOD, .55) : leg);
+  if (cls) { // botas, gibão inteiro da classe (o cinza pega a cor do lado)
+    vec2 dl = normalize(fL - vec2(-.1, -.15)), dr = normalize(fR - vec2(.1, -.15));
+    Pup(p, fL - dl * .07, dl, .27, .1, CP[CI]); Pup(p, fR - dr * .07, dr, .27, .1, CP[CI]);
+    L(sE(p - vec2(0., .1), vec2(.15, .27)), cTab);
+    vec4 r = CL == 2 ? TE : CL == 3 ? TFR : TX; float tw = .5, th = tw * (r.w - r.y) / (r.z - r.x);
+    LY = 6.; PT(vec2(.5 + p.x / tw, .5 - (p.y - .13) / th), r, cTab * 1.25, vec3(alive ? 1. : .8)); LY = float(CI);
+  } else {
   L(sE(p - vec2(0., .12), vec2(.23, .35)), cArm);
-  L(sE(p - vec2(0., .1), vec2(.15, .27)), cTab);
+  L(sE(p - vec2(0., .1), vec2(.15, .27)), cTab); }
   if (W.x >= 2) { float m = vn(p * 10. + seed * 23.); L(max(sE(p - vec2(0., .1), vec2(.22, .34)), ((W.x >= 3 ? .4 : .58) - m) * .12), BLOOD); }
   vec2 hl, hr;
   if (crawl) { float c = sin(t * 3.); hl = vec2(-.28, .55 + .35 * max(0., c)); hr = vec2(.28, .55 + .35 * max(0., -c)); }
@@ -493,13 +504,13 @@ void lying(vec2 p, bool alive, int bits, float ph, float kind, float seed, vec4 
   if (carried) { hl = vec2(-.13, .98); hr = vec2(.13, .98); } // puxado pelos braços
   arm(p, vec2(-.2, .36), hl, kb.w >= 3., false); arm(p, vec2(.2, .36), hr, kb.w >= 3., (W.y & 2) != 0);
   headF(p - vec2(0., .6 + .03 * wr), (X2.x & 2) != 0 ? 0. : kb.y, bits & 96, TC[I.z]);
-  arrowsIn(p - vec2(0., .1), W.z, seed, .18);
+  arrowsIn(p - vec2(0., .1), W.z, seed, .18); SPR = false; CL = 0; LY = 0.;
 }
 void horseDead(vec2 p, float seed, vec4 kc) {
   vec3 c = cHorse; float v = h1(seed * 4.1);
   if (atlOn > .5 && AA < .025) { LY = 5.; // de perto: cavalo caído de lado (cabeça para a frente, patas para +x)
-    if (kc.y == 0. && v > .5) { LY = 6.; PT(vec2(.5 - p.y / 2.8, .5 + (p.x - .15) / 1.65), HD2, vec3(1.), cHorse / vec3(.55, .32, .16)); }
-    else PT(vec2(.5 - p.y / 2.8, .5 + (p.x - .22) / 1.38), kc.y > 0. ? HDEADC : HDEAD, cTab * 1.1, cHorse / vec3(.55, .32, .16)); LY = 0.;
+    if (kc.y == 0. && v > .5) { LY = 6.; PT(vec2(.5 - p.y / 2.5, .5 + (p.x - .15) / 1.47), HD2, vec3(1.), -cHorse); }
+    else PT(vec2(.5 - p.y / 2.5, .5 + (p.x - .22) / 1.23), kc.y > 0. ? HDEADC : HDEAD, cTab * 1.1, -cHorse); LY = 0.;
     arrowsIn(p, W.z, seed, .35); return; }
   L(sC(p, vec2(.25, .5), vec2(.95, .72), .07), c * .8); L(sC(p, vec2(.25, .32), vec2(.92, .2 + v * .2), .07), c * .8);
   L(sC(p, vec2(.25, -.55), vec2(.97, -.42), .075), c * .8); L(sC(p, vec2(.25, -.72), vec2(.9, -.98), .075), c * .8);
