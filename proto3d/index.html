@@ -19,11 +19,12 @@ button.on{background:#6a5428}a{color:#d9b870}
 <script src="corpo.js"></script>
 <script src="render.js"></script>
 <script src="caixa.js"></script>
+<script src="medir.js"></script>
 <script>
 'use strict';
 // controles: [chave, rótulo, min, max, passo, reinicia?]
 const CTRL=[['porFileira','homens por fileira',2,40,1,1],['fileiras','fileiras',1,5,1,1],['espaco','espaço entre homens (m)',.6,1.6,.05,1],
- ['forca','força dos braços (N·m)',50,260,5,0],['massa','peso da cabeça da acha (kg)',1,5,.25,0],['coragem','coragem',0,1,.05,0],['folego','fôlego',.3,3,.1,0],['tempo','velocidade do tempo',.05,1,.05,0]];
+ ['forca','força dos braços (N·m)',50,260,5,0],['massa','peso da cabeça da acha (kg)',1,5,.25,0],['coragem','coragem',0,1,.05,0],['pressao','pressão das fileiras de trás',0,1,.05,0],['folego','fôlego',.3,3,.1,0],['tempo','velocidade do tempo',.05,1,.05,0]];
 const sl=document.getElementById('sl');
 sl.innerHTML=CTRL.map(([k,l,a,b,s])=>`<label>${l}: <span id="v_${k}">${P[k]}</span><input type="range" id="s_${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></label>`).join('');
 for(const[k,,,,,re]of CTRL){const el=document.getElementById('s_'+k);el.oninput=()=>{P[k]=+el.value;document.getElementById('v_'+k).textContent=el.value;if(re)resetCaixa()}}
