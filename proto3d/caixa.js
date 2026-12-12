@@ -14,9 +14,17 @@ const ARM={placa:{corte:.08,impacto:.35,furo:.18,conc:.6},malha:{corte:.3,impact
 const PARTE={cabeca:1.4,tronco:1,pernas:.6};
 let men=[],stats,simT=0,eventos=[],sel=null;
 const inercia=()=>P.massa*1.4*1.4+M_HASTE*.6;           // kg·m² em volta das mãos
+const I_BRACOS=2.0,W_MAX=20;                              // braços também têm massa; músculo perde força com a velocidade
+// humor do momento → ritmo e amplitude. Medo: curto, apressado, tremido. Confiança: cheio. Cansaço: lento e menor. Fúria: rápido e largo.
+function humor(m){const f=m.fear,fat=1-m.stam,cor=Math.max(0,Math.min(1,P.coragem+m.cdev)),fu=m.encurr?1:0;
+ return{amp:(.55+.45*(1-f))*(1-.3*fat)*(.85+.3*cor)*(fu?1.2:1),
+  forca:m.temp*(1-.25*f)*(fu?1.3:1),
+  kp:m.temp*(1+1.2*f)*(fu?1.4:1),kd:Math.max(.35,1-.55*f-.3*fu),
+  vel:m.temp*(1-.35*fat)*(1-.3*f)*(fu?1.15:1),
+  giro:(3+3*f+2*fu)*(1-.4*fat)*m.temp}}
 const gTorq=()=>(P.massa*1.4+M_HASTE*.5)*9.8/inercia();  // aceleração angular da gravidade (rad/s²)
 function novo(team,x,z,yaw,rank){return{team,x,z,vx:0,vz:0,yaw,rank,az:0,el:OMBRO,ext:0,waz:0,wel:0,vext:0,tAz:0,tEl:OMBRO,tExt:0,
- st:'marcha',t:0,plan:null,urg:0,aperto:0,cdev:(Math.random()-.5)*.5,duel:Math.random()<.2,encurr:false,apara:null,hitThis:false,cool:Math.random()*.8,wounds:0,stun:0,fear:0,stam:1,down:false,fall:0,flash:0,wph:Math.random(),flee:false,tgt:null,press:0,nb:[],cands:[]}}
+ st:'marcha',t:0,plan:null,urg:0,temp:.85+Math.random()*.3,yv:0,congela:0,trem:[0,0],aperto:0,cdev:(Math.random()-.5)*.5,duel:Math.random()<.2,encurr:false,apara:null,hitThis:false,cool:Math.random()*.8,wounds:0,stun:0,fear:0,stam:1,down:false,fall:0,flash:0,wph:Math.random(),flee:false,tgt:null,press:0,nb:[],cands:[]}}
 function resetCaixa(){men=[];eventos=[];stats={golpes:0,acertos:0,amigos:0,corpo:0,arma:0,chao:0,caidos:0,fuga:0,costas:0,aparos:0,semEspaco:0,porTipo:{}};simT=0;
  for(let t=0;t<2;t++)for(let r=0;r<P.fileiras;r++)for(let c=0;c<P.porFileira;c++){
   const x=(c-(P.porFileira-1)/2)*P.espaco+(Math.random()-.5)*.1,z=(t?1:-1)*(3+r*P.espaco);men.push(novo(t,x,z,t?Math.PI:0,r))}
@@ -85,7 +93,7 @@ function planejar(m,o){const tb=toB(m,[o.x,1.45,o.z]),bx=tb[0]-PIV[0],bz=tb[2]-P
   // energia esperada = trabalho da força ao longo da distância de aceleração (+ queda da acha, a favor da gravidade)
   let E=0;if(hit)E=linear?P.forca*2*acel:tau*fator*acel+Math.max(0,start[1]-prev[1])*gTorq()*inercia()*.5;
   E*=Math.pow(.7,armas);cands.push({nome,pts,hit,E,armas,bloq:bloq?bloq.tipo:null,ini:start,fim,linear})};
- for(const[deg,nome,f]of DIRS){const t=deg*Math.PI/180,A=1.7,B=.7;
+ for(const[deg,nome,f]of DIRS){const t=deg*Math.PI/180,H=humor(m),A=1.7*H.amp,B=.7;
   testa(nome,[azT+A*Math.sin(t),Math.min(2.5,elT+A*Math.cos(t)),0],[azT-B*Math.sin(t),Math.max(-1,elT-B*Math.cos(t)),0],f,false)}
  testa('estocada',[azT,elT,-.2],[azT,elT,.5],1,true);
  m.cands=cands;let best=null;for(const c of cands){c.E*=.85+Math.random()*.3;if(c.hit&&(!best||c.E>best.E))best=c}
@@ -121,7 +129,9 @@ function decide(m,dt){const o=m.tgt=acharAlvo(m);const dist=o?Math.hypot(o.x-m.x
  const saida=temSaida(m,o);m.encurr=!saida&&inim>0&&m.fear>.5;   // encurralado com medo: luta com mais força
  if(!m.flee&&m.fear>.75&&saida){m.flee=true;stats.fuga++;m.st='marcha'}
  if(m.flee&&m.fear<.3)m.flee=false;                                    // reagrupa se o medo passa
- if(m.flee||m.stun>0)return;
+ m.trem=[(Math.random()-.5)*.14*m.fear,(Math.random()-.5)*.14*m.fear];
+ if(m.congela>0){m.congela-=dt}else if(m.fear>.6&&!m.flee&&!m.encurr&&Math.random()<dt*.4){m.congela=.6+Math.random()*1.2}   // medo pode travar o corpo
+ if(m.flee||m.stun>0||m.congela>0)return;
  if(m.st==='marcha'||m.st==='guarda'){m.st=o&&dist<4?'guarda':'marcha';
   if(m.st==='guarda'&&dist<2.6&&(m.cool<=0||m===sel)){const pl=planejar(m,o);
    m.urg+=dt*(m.encurr?3:1);
@@ -136,6 +146,8 @@ function alvoAngulos(m){
   const a=m.st==='guarda'?ameaca(m):null;if(a){const h=toB(m,pontoW(a,a.az,a.el,a.ext,1.4)),bx=h[0]-PIV[0],bz=h[2]-PIV[2];
    m.tAz=Math.max(-1.3,Math.min(1.3,Math.atan2(bx,bz)));m.tEl=Math.max(.2,Math.min(1.6,Math.atan2(h[1]-PIV[1],Math.hypot(bx,bz))+.2));m.apara=a}else m.apara=null}
  else{const q=m.st==='preparo'?m.plan.ini:m.plan.fim;m.tAz=q[0];m.tEl=q[1];m.tExt=q[2]}
+ if(m.congela>0&&!m.flee){m.tAz=0;m.tEl=1.35;m.tExt=0}
+ if(m.fear>.45){m.tAz+=m.trem[0];m.tEl+=m.trem[1]}
  if(m.stun>0){m.tEl=-.3;m.tExt=0}}
 
 function evento(p,txt,cor){eventos.push({p:[p[0],p[1],p[2]],txt,cor,t:0});if(eventos.length>40)eventos.shift()}
@@ -162,9 +174,12 @@ function subpasso(dt){const I=inercia(),gt=gTorq();
  for(const m of men){if(m.down)continue;m.seg=shaft(m,m.az,m.el,m.ext)}
  for(const m of men){if(m.down)continue;
   // controlador PD com torque limitado (força × fôlego ÷ inércia); gravidade puxa a acha para baixo
-  const fs=.35+.65*m.stam,amax=P.forca*fs*(m.encurr?1.3:1)/I,kp=m.st==='golpe'?140:60,kd=m.st==='golpe'?8:15;
-  let ax=kp*wrap(m.tAz-m.az)-kd*m.waz,ae=kp*(m.tEl-m.el)-kd*m.wel;const am=Math.hypot(ax,ae);if(am>amax){ax*=amax/am;ae*=amax/am}
-  ae-=gt*Math.cos(m.el);m.waz+=ax*dt;m.wel+=ae*dt;
+  const H=m.h||humor(m),fs=.35+.65*m.stam,It=I+I_BRACOS,kp=(m.st==='golpe'?140:60)*H.kp,kd=(m.st==='golpe'?8:15)*H.kd;
+  let ax=kp*wrap(m.tAz-m.az)-kd*m.waz,ae=kp*(m.tEl-m.el)-kd*m.wel;
+  // músculo: no arranque a força cai com a velocidade (curva de Hill); para frear, o músculo aguenta mais (excêntrico)
+  const wv=Math.hypot(m.waz*Math.cos(m.el),m.wel),acel=ax*m.waz+ae*m.wel>0,amax=P.forca*fs*H.forca/It*(acel?Math.max(.15,1-wv/W_MAX):1.3);
+  const am=Math.hypot(ax,ae);if(am>amax){ax*=amax/am;ae*=amax/am}
+  ae-=gt*I/It*Math.cos(m.el);m.waz+=ax*dt;m.wel+=ae*dt;
   const lmax=P.forca*2*fs/(P.massa+M_HASTE+6);m.vext+=Math.max(-lmax,Math.min(lmax,kp*(m.tExt-m.ext)-kd*m.vext))*dt;
   const naz=m.az+m.waz*dt,nel=Math.min(2.6,Math.max(-1.2,m.el+m.wel*dt)),nex=Math.min(.5,Math.max(-.25,m.ext+m.vext*dt));
   const ns=Math.max(1,Math.ceil(Math.max(Math.abs(wrap(naz-m.az))*Math.cos(m.el),Math.abs(nel-m.el))*W1/.03+Math.abs(nex-m.ext)/.03));let c=null;
@@ -180,7 +195,7 @@ function passoCorpos(dt){
  for(let i=0;i<men.length;i++){const a=men[i];a.idx=i;for(let j=i+1;j<men.length;j++){const b=men[j];const dx=b.x-a.x,dz=b.z-a.z;if(dx*dx+dz*dz<16){a.nb.push(b);b.nb.push(a)}}}
  for(const m of men){if(m.flash>0)m.flash-=dt;
   if(m.down){m.fall=Math.min(1,m.fall+dt/1.0);m.vx*=.9;m.vz*=.9;m.x+=m.vx*dt;m.z+=m.vz*dt;continue}
-  m.t+=dt;m.cool-=dt;if(m.stun>0){m.stun-=dt;if(m.st!=='marcha')m.st='guarda'}
+  m.h=humor(m);m.t+=dt;m.cool-=dt;if(m.stun>0){m.stun-=dt;if(m.st!=='marcha')m.st='guarda'}
   const err=Math.hypot(wrap(m.tAz-m.az),m.tEl-m.el)+Math.abs(m.tExt-m.ext)*2;
   if(m.st==='preparo'&&(m.t>.75||err<.25)){m.st='golpe';m.t=0}
   else if(m.st==='golpe'&&(m.t>.55||err<.2)){m.st='volta';m.t=0}
@@ -189,7 +204,7 @@ function passoCorpos(dt){
   alvoAngulos(m);
   const fw=m.team?-1:1;let dvx=0,dvz=fw*1.2;const o=m.tgt;
   if(m.flee){let ex=0,ez=0;for(const f of m.nb)if(f.team!==m.team&&!f.down){const dx=m.x-f.x,dz=m.z-f.z,d2=dx*dx+dz*dz+.1;ex+=dx/d2;ez+=dz/d2}
-   const en=Math.hypot(ex,ez);if(en>1e-3){dvx=ex/en*2.2;dvz=ez/en*2.2}else{dvx=0;dvz=-fw*2.2}}
+   const en=Math.hypot(ex,ez);if(en>1e-3){const vf=2.2*(.85+.5*m.fear)*(1-.35*(1-m.stam));dvx=ex/en*vf;dvz=ez/en*vf}else{dvx=0;dvz=-fw*2.2}}
   else if(o){let tx=o.x,tz=o.z;const d0=Math.hypot(o.x-m.x,o.z-m.z);
    // oportunista longe do alvo: mira o lado/costas dele, não a frente
    if(!m.duel&&d0>2&&d0<3.5&&o.tgt&&o.tgt!==m){   // só contorna quem está ocupado com outro
@@ -205,6 +220,7 @@ function passoCorpos(dt){
    if(ne>=2&&Math.hypot(ux,uz)/ne<.5&&nf>0&&!m.encurr){const gx=cx/nf-m.x,gz=cz/nf-m.z,gl=Math.hypot(gx,gz)||1;tx=m.x+gx/gl;tz=m.z+gz/gl;want=.9;m.recolhe=true}else m.recolhe=false
    if(m.stam<.3&&!m.encurr&&dd<2.2)want=-.5;          // sem fôlego: recua para respirar (as pausas da luta nascem daqui)
    if(m.recolhe){const rx=tx-m.x,rz=tz-m.z,rl=Math.hypot(rx,rz)||1;dvx=rx/rl*want;dvz=rz/rl*want}else{dvx=dx/d*want;dvz=dz/d*want}}
+  if(!m.flee){dvx*=m.h.vel;dvz*=m.h.vel}if(m.congela>0){dvx*=.1;dvz*=.1}
   if(m.aperto>0)m.aperto-=dt;
   // amigo logo à frente no caminho: não empurra às cegas, só com a pressão ajustável (o esmagamento continua possível)
   const vd=Math.hypot(dvx,dvz);if(vd>.3&&!m.flee){for(const f of m.nb){if(f.team!==m.team||f.down)continue;const fx=f.x-m.x,fz=f.z-m.z,fd=Math.hypot(fx,fz);
@@ -214,7 +230,7 @@ function passoCorpos(dt){
   if(m.stun>0){dvx*=.2;dvz*=.2}
   let ax=dvx-m.vx,az=dvz-m.vz;const am=Math.hypot(ax,az),lim=3*dt;if(am>lim){ax*=lim/am;az*=lim/am}m.vx+=ax;m.vz+=az;
   const face=m.flee?Math.atan2(0,-fw):o?Math.atan2(o.x-m.x,o.z-m.z):Math.atan2(m.vx,m.vz||fw);
-  const tr=(m.st==='golpe'?1:3.5)*dt;m.yaw+=Math.max(-tr,Math.min(tr,wrap(face-m.yaw)));
+  const gmax=(m.st==='golpe'?1.2:m.h.giro),yt=Math.max(-gmax,Math.min(gmax,wrap(face-m.yaw)*6));m.yv+=Math.max(-14*dt,Math.min(14*dt,yt-m.yv));m.yaw+=m.yv*dt;
   m.ox=m.x;m.oz=m.z;m.x+=m.vx*dt;m.z+=m.vz*dt;m.press=0}
  // contato duro entre corpos (o aperto nasce daqui)
  for(let it=0;it<4;it++){contatoCaidos();for(const a of men){if(a.down&&a.fall>.5)continue;for(const b of a.nb){if(b.idx<a.idx||b.down&&b.fall>.5)continue;
@@ -238,7 +254,7 @@ function passoCaixa(dtReal){const dt=dtReal*P.tempo;if(dt<=0)return;simT+=dt;
 // pose desenhada a partir do estado físico
 function poseDe(m){if(m.down)return sample(CLIPS.fall,m.fall);
  const sp=Math.hypot(m.vx,m.vz),a=m.wph*Math.PI*2,s=Math.sin(a),c=Math.cos(a),k=Math.min(1,sp/.6);
- const ty=Math.max(-.7,Math.min(.7,.45*m.az)),tp=m.st==='golpe'?.12*(1-Math.sin(m.el)):m.flee?-.1:m.stun>0?.25:0,py=-.045*Math.abs(s)*k;
+ const ty=Math.max(-.7,Math.min(.7,.45*m.az+.03*m.waz)),tp=Math.max(-.3,Math.min(.4,(m.st==='golpe'?.12*(1-Math.sin(m.el)):m.flee?.15:m.stun>0?.25:m.congela>0?-.12:0)-.035*m.wel)),py=-.045*Math.abs(s)*k;
  const tor=M4.mul(M4.T(0,1+py,0),M4.mul(M4.RY(ty),M4.RX(tp))),ti=M4.inv(tor);
  const[g,d]=wgeo(m.az,m.el,m.ext),d2=wgeo(m.az+m.waz*.02,m.el+m.wel*.02,m.ext)[1];let e=sub(d2,d);if(len(e)<.01)e=[0,0,1];
  return Object.assign(pose({}),{py,ty,tp,hp:m.stun>0?.4:0,rs:.45*s*k-.08*(1-k),ls:-.45*s*k+.08*(1-k),rk:.12+.75*Math.max(0,c)*k,lk:.12+.75*Math.max(0,-c)*k,
