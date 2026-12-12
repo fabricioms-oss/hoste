@@ -6,16 +6,16 @@
 html,body{margin:0;height:100%;background:#111;overflow:hidden;font:12px monospace;color:#ddd}
 canvas{display:block;image-rendering:pixelated;cursor:grab}
 #hud{position:fixed;left:8px;top:8px;background:rgba(0,0,0,.65);padding:6px 8px;white-space:pre;pointer-events:none;line-height:1.4}
-#pan{position:fixed;right:8px;top:8px;background:rgba(0,0,0,.7);padding:8px 10px;width:230px;line-height:1.5}
+#pan{position:fixed;right:8px;top:8px;max-height:calc(100% - 16px);overflow:auto;background:rgba(0,0,0,.7);padding:8px 10px;width:230px;line-height:1.5}
 #pan label{display:block;margin-top:4px}#pan input{width:100%}
 button{font:12px monospace;background:#2a2a2a;color:#ddd;border:1px solid #555;padding:5px 9px;cursor:pointer;margin:4px 4px 0 0}
 button.on{background:#6a5428}a{color:#d9b870}
 </style></head><body>
-<canvas id="c"></canvas><div id="hud"></div>
+<canvas id="c"></canvas><canvas id="ov" style="position:fixed;left:0;top:0;pointer-events:none"></canvas><div id="hud"></div>
 <div id="pan"><b>Caixa de areia</b>
-<div id="sl"></div>
+<div id="sl"></div><label>armadura vermelhos <select id="a0"></select></label><label>armadura azuis <select id="a1"></select></label><label><input type="checkbox" id="cArc" checked style="width:auto"> mostrar arcos testados</label>
 <button id="bRe">reiniciar</button><button id="bPa">pausa</button><button id="bPx">pixel 3</button>
-<div style="margin-top:8px;opacity:.8">arrastar: mover · roda: zoom · Q/E: girar<br><a href="massa.html">teste de massa (20 mil)</a></div></div>
+<div style="margin-top:8px;opacity:.8">clique num soldado para ver os arcos que ele testa (verde = livre até o alvo, laranja = chega sem espaço para acelerar, vermelho = travado, amarelo = escolhido); as pancadas perto dele aparecem com a energia<br>arrastar: mover · roda: zoom · Q/E: girar<br><a href="massa.html">teste de massa (20 mil)</a></div></div>
 <script src="corpo.js"></script>
 <script src="render.js"></script>
 <script src="caixa.js"></script>
@@ -23,18 +23,32 @@ button.on{background:#6a5428}a{color:#d9b870}
 'use strict';
 // controles: [chave, rótulo, min, max, passo, reinicia?]
 const CTRL=[['porFileira','homens por fileira',2,40,1,1],['fileiras','fileiras',1,5,1,1],['espaco','espaço entre homens (m)',.6,1.6,.05,1],
- ['forca','força dos braços',50,260,5,0],['coragem','coragem',0,1,.05,0],['folego','fôlego',.3,3,.1,0],['tempo','velocidade do tempo',.05,1,.05,0]];
+ ['forca','força dos braços (N·m)',50,260,5,0],['massa','peso da cabeça da acha (kg)',1,5,.25,0],['coragem','coragem',0,1,.05,0],['folego','fôlego',.3,3,.1,0],['tempo','velocidade do tempo',.05,1,.05,0]];
 const sl=document.getElementById('sl');
 sl.innerHTML=CTRL.map(([k,l,a,b,s])=>`<label>${l}: <span id="v_${k}">${P[k]}</span><input type="range" id="s_${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></label>`).join('');
 for(const[k,,,,,re]of CTRL){const el=document.getElementById('s_'+k);el.oninput=()=>{P[k]=+el.value;document.getElementById('v_'+k).textContent=el.value;if(re)resetCaixa()}}
+for(const t of[0,1]){const el=document.getElementById('a'+t);el.innerHTML=Object.keys(ARM).map(k=>`<option${k===P.arm[t]?' selected':''}>${k}</option>`).join('');el.onchange=()=>P.arm[t]=el.value}
+document.getElementById('cArc').onchange=e=>P.arcos=e.target.checked;
 let paused=false;
 document.getElementById('bRe').onclick=resetCaixa;
 document.getElementById('bPa').onclick=e=>{paused=!paused;e.target.classList.toggle('on',paused)};
 document.getElementById('bPx').onclick=e=>{pix=pix>=6?2:pix+1;e.target.textContent='pixel '+pix;resize()};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='q')cam.yaw-=Math.PI/8;else if(k==='e')cam.yaw+=Math.PI/8;else if(k===' ')document.getElementById('bPa').click()});
 function pan(dx,dy){const k=2*cam.zoom/innerHeight,g=nrm([camF[0],0,camF[2]]);cam.x-=camR[0]*dx*k-g[0]*dy*k/Math.sin(cam.pitch);cam.z-=camR[2]*dx*k-g[2]*dy*k/Math.sin(cam.pitch)}
-let drag=null;cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(!drag)return;pan(e.clientX-drag[0],e.clientY-drag[1]);drag=[e.clientX,e.clientY]};cv.onpointerup=()=>drag=null;
+let drag=null,down0=null;cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];down0=drag;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag)return;pan(e.clientX-drag[0],e.clientY-drag[1]);drag=[e.clientX,e.clientY]};cv.onpointerup=e=>{drag=null;if(down0&&Math.hypot(e.clientX-down0[0],e.clientY-down0[1])<5){let b=null,bd=40;
+ for(const m of men){const q=proj([m.x,1,m.z]),d=Math.hypot(q[0]-e.clientX,q[1]-e.clientY);if(d<bd){bd=d;b=m}}if(b)sel=b}};
+// sobreposição 2D: arcos testados pelo soldado escolhido e energia das pancadas
+const ov=document.getElementById('ov'),ox2=ov.getContext('2d');
+function proj(p){const v=VP,x=v[0]*p[0]+v[4]*p[1]+v[8]*p[2]+v[12],y=v[1]*p[0]+v[5]*p[1]+v[9]*p[2]+v[13];return[(x*.5+.5)*cv.width,(.5-y*.5)*cv.height]}
+function overlay(){if(ov.width!==cv.width||ov.height!==cv.height){ov.width=cv.width;ov.height=cv.height}ox2.clearRect(0,0,ov.width,ov.height);
+ ox2.font='12px monospace';ox2.lineWidth=2;
+ if(sel&&!sel.down){const q=proj([sel.x,0,sel.z]);ox2.strokeStyle='#fff';ox2.beginPath();ox2.ellipse(q[0],q[1],14,7,0,0,7);ox2.stroke();
+  if(P.arcos)for(const c of sel.cands){ox2.strokeStyle=c.escolhido?'#ffd84a':c.hit&&c.E>25?'rgba(90,230,120,.8)':c.hit?'rgba(240,170,60,.7)':'rgba(240,80,70,.7)';ox2.lineWidth=c.escolhido?3:1.5;ox2.beginPath();
+   c.pts.forEach((pt,i)=>{const s=proj(cabecaW(sel,pt));i?ox2.lineTo(s[0],s[1]):ox2.moveTo(s[0],s[1])});ox2.stroke();
+   if(c.hit&&c.E>25){const s=proj(cabecaW(sel,c.pts[c.pts.length-1]));ox2.fillStyle=ox2.strokeStyle;ox2.fillText(`${c.nome} ${c.E|0} J`,s[0]+4,s[1])}}}
+ for(const e of eventos){if(sel&&Math.hypot(e.p[0]-sel.x,e.p[2]-sel.z)>4)continue;const s=proj(e.p);ox2.globalAlpha=Math.max(0,1-e.t/3);ox2.fillStyle='#000';ox2.fillText(e.txt,s[0]+1,s[1]-e.t*12+1);ox2.fillStyle=e.cor;ox2.fillText(e.txt,s[0],s[1]-e.t*12)}
+ ox2.globalAlpha=1}
 cv.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=Math.max(2,Math.min(40,cam.zoom*Math.exp(e.deltaY*.0012)))},{passive:false});
 
 // uma linha da textura de ossos por soldado, refeita a cada quadro a partir da física
@@ -48,14 +62,15 @@ function fill(){const n=men.length;if(bones.length<n*NB*12)bones=new Float32Arra
 
 const hud=document.getElementById('hud');let last=performance.now(),fr=0,ft=0,fps=0;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
- if(!paused)passoCaixa(dt);render(1);
+ if(!paused)passoCaixa(dt);render(1);overlay();
  fr++;ft+=dt;if(ft>.5){fps=fr/ft;fr=ft=0;const S=stats;let fo=0,fe=0,me=0,n=0;for(const m of men)if(!m.down){fo+=m.stam;me+=m.fear;n++}
   const pe=[0,0];for(const m of men)if(!m.down&&!m.flee)pe[m.team]++;
   hud.textContent=`FPS ${fps.toFixed(0)}   soldados ${men.length}   tempo ${simT.toFixed(1)} s
 de pé e lutando: vermelhos ${pe[0]}  azuis ${pe[1]}   caídos ${S.caidos}   fugindo ${S.fuga}
 fôlego médio ${(fo/(n||1)*100).toFixed(0)}%   medo médio ${(me/(n||1)*100).toFixed(0)}%
-golpes ${S.golpes}   acertos no inimigo ${S.acertos}   amigos atingidos ${S.amigos}
-acha travada: em corpo ${S.corpo}   em outra arma ${S.arma}   no chão ${S.chao}`}
+golpes ${S.golpes}   sem espaço p/ golpear ${S.semEspaco}   acertos no inimigo ${S.acertos}   amigos atingidos ${S.amigos}
+acha travada: em corpo ${S.corpo}   em outra arma ${S.arma}   no chão ${S.chao}
+golpes escolhidos: ${Object.entries(S.porTipo).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ')}`+(sel&&!sel.down?`\nescolhido: fôlego ${(sel.stam*100)|0}%  medo ${(sel.fear*100)|0}%  ferido ${(sel.wounds*100)|0}%  ${sel.st}${sel.plan&&sel.st!=='guarda'?' ('+sel.plan.nome+')':''}`:'')}
  requestAnimationFrame(loop)}
 resize();resetCaixa();cam.zoom=5;cam.x=0;cam.z=0;requestAnimationFrame(loop);
 </script></body></html>
