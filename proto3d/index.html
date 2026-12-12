@@ -66,11 +66,12 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  fr++;ft+=dt;if(ft>.5){fps=fr/ft;fr=ft=0;const S=stats;let fo=0,fe=0,me=0,n=0;for(const m of men)if(!m.down){fo+=m.stam;me+=m.fear;n++}
   const pe=[0,0];for(const m of men)if(!m.down&&!m.flee)pe[m.team]++;
   hud.textContent=`FPS ${fps.toFixed(0)}   soldados ${men.length}   tempo ${simT.toFixed(1)} s
-de pé e lutando: vermelhos ${pe[0]}  azuis ${pe[1]}   caídos ${S.caidos}   fugindo ${S.fuga}
+de pé e lutando: vermelhos ${pe[0]}  azuis ${pe[1]}   caídos ${S.caidos}   fugindo agora ${men.filter(m=>m.flee&&!m.down).length} (total ${S.fuga})   encurralados ${men.filter(m=>m.encurr&&!m.down).length}
+golpes pelas costas ${S.costas}   aparos ${S.aparos}
 fôlego médio ${(fo/(n||1)*100).toFixed(0)}%   medo médio ${(me/(n||1)*100).toFixed(0)}%
 golpes ${S.golpes}   sem espaço p/ golpear ${S.semEspaco}   acertos no inimigo ${S.acertos}   amigos atingidos ${S.amigos}
 acha travada: em corpo ${S.corpo}   em outra arma ${S.arma}   no chão ${S.chao}
-golpes escolhidos: ${Object.entries(S.porTipo).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ')}`+(sel&&!sel.down?`\nescolhido: fôlego ${(sel.stam*100)|0}%  medo ${(sel.fear*100)|0}%  ferido ${(sel.wounds*100)|0}%  ${sel.st}${sel.plan&&sel.st!=='guarda'?' ('+sel.plan.nome+')':''}`:'')}
+golpes escolhidos: ${Object.entries(S.porTipo).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ')}`+(sel&&!sel.down?`\nescolhido (${sel.duel?'duelista':'oportunista'}): fôlego ${(sel.stam*100)|0}%  medo ${(sel.fear*100)|0}%  ferido ${(sel.wounds*100)|0}%  ${sel.st}${sel.plan&&sel.st!=='guarda'?' ('+sel.plan.nome+')':''}`:'')}
  requestAnimationFrame(loop)}
 resize();resetCaixa();cam.zoom=5;cam.x=0;cam.z=0;requestAnimationFrame(loop);
 </script></body></html>
