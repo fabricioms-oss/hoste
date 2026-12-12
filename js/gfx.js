@@ -299,6 +299,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
     bool thr = wid == 3. || wid == 8. || wid == 2. || wid == 9.;
     if (flee || ret) { HR = vec2(.22, .05 + .2 * sg); HL = ret ? vec2(-.09, .1) : vec2(-.22, .05 - .2 * sg); wd = dA(2.7); wa = HR; wlen = dropW ? 0. : wl * .8; }
     else if (frz) { HR = vec2(.09, .2); HL = vec2(-.09, .2); wa = HR - vec2(0., .05); wd = normalize(vec2(.05, 1.)); wlen = min(wl, .3); wv = 4.; }
+    else if (thr && !fight && swingP < 0. && !hes && !(wid == 8. && onHorse)) { HR = vec2(.27, .02); wd = vec2(0., 1.); wlen = wl * .1; wa = HR - wd * wlen; wv = 4.; } // lança em descanso: em pé, ponta para o céu
     else if (thr) {
       float o2 = swingP >= 0. ? .5 * sin(3.14159 * swingP) : 0., back = hes ? -.15 : 0.;
       if (wid == 2. || wid == 9.) { HR = vec2(.2, .22 + o2 + back); wa = HR; wd = normalize(vec2(-.08, 1.)); wlen = wl; }
@@ -309,7 +310,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
       float th0 = hes ? .55 : brk ? 1.9 : fight ? -.1 : (two ? .2 : -.05), th = th0, up = 0., hit = 0.;
       // golpe: preparação até 35%, impacto perto de 50% (quando a simulação aplica o dano), volta à guarda até 100%
       // el = elevação da arma no plano de frente (0 = deitada à frente, 90° = em pé, 180° = deitada para trás); visto de cima o comprimento é wl·cos(el)
-      float el = fight || hes ? .75 : 0.; // guarda: arma erguida na diagonal, não deitada
+      float el = fight || hes ? 1.05 : 0.; // guarda: arma erguida na diagonal, não deitada
       if (swingP >= 0.) {
         up = swingP < .35 ? sin(1.5708 * swingP / .35) : swingP < .6 ? cos(1.5708 * (swingP - .35) / .25) : 0.;
         hit = swingP < .35 ? 0. : swingP < .6 ? (swingP - .35) / .25 : 1. - (swingP - .6) / .4;
@@ -333,8 +334,10 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
       wv = abs(ce) > .85 ? 1. : se > .92 ? 4. : (swingP >= 0. && swingP < .35) || (swingP >= 0. && swk == 4 && swingP < .6) ? 2. : 3.; // deitada: lateral; em pé: só a cabeça; subindo: frente; descendo: costas
       if (swingP < 0. && (fight || hes)) wv = 2.;
       if (swingP >= 0. && swk == 2) wv = -abs(wv); // revés: a lâmina do outro lado
-      if (!fight && swingP < 0. && !brk && !hes) { // em descanso: no ombro, apontando para trás
-        HR = vec2(.2, .14); wd = dA(two ? 2.95 : 2.7); wa = HR - wd * .12; wlen = wl * (two ? .55 : .5); HL = vec2(-.24, .18); leftOnShaft = false; }
+      if (!fight && swingP < 0. && !brk && !hes) { // em descanso: parado, arma em pé ao lado (de cima só a cabeça); andando, no ombro inclinada para trás
+        if (walk < .5) { HR = vec2(.27, .02); wd = vec2(0., 1.); wlen = wl * .12; wa = HR - wd * .77 * (wlen + .12); wv = 4.; } // cabeça da arma na mão, ao lado do corpo
+        else { HR = vec2(.2, .1); wd = dA(3.); wa = HR - wd * .1; wlen = wl * .45; wv = 3.; }
+        HL = vec2(-.24, .18); leftOnShaft = false; }
     }
     if (hasShield && !(flee || ret)) HL = .26 * dA(phi);
   } else if (mode == 2) { HL = vec2(-.29, .05); HR = vec2(.2, .08); }
