@@ -114,7 +114,9 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); f
 float WL(float id) { return id == 1. ? .95 : id == 2. ? .7 : id == 3. ? 2.5 : id == 4. ? .8 : id == 5. ? 1.7 : id == 6. ? .75 : id == 7. ? .95 : id == 8. ? 3.4 : id == 9. ? .32 : .8; }
 
 // peças desenhadas (atlas, alfa pré-multiplicado). q de 0 a 1 dentro do retângulo r; topo da imagem = q.y 0
-const vec4 RB = vec4(0.0, 0.0, 0.25, 0.20312), RH = vec4(0.0, 0.21875, 0.125, 0.46875), RU = vec4(0.13281, 0.21875, 0.25781, 0.33203), RF = vec4(0.13281, 0.34766, 0.25781, 0.44141), RP = vec4(0.26562, 0.21875, 0.31055, 0.46875), RW = vec4(0.5, 0.0, 0.60254, 1.0);
+const vec4 RB = vec4(0.0, 0.0, 0.25, 0.20312), RH = vec4(0.0, 0.21875, 0.125, 0.46875), RU = vec4(0.13281, 0.21875, 0.25781, 0.33203), RF = vec4(0.13281, 0.34766, 0.25781, 0.44141), RP = vec4(0.26562, 0.21875, 0.31055, 0.46875), RL = vec4(0.32812, 0.0, 0.37891, 0.28320),
+  RW = vec4(0.38672, 0.0, 0.52539, 1.0), RWF = vec4(0.53320, 0.02930, 0.57227, 1.0), RWB = vec4(0.58008, 0.02930, 0.61816, 1.0), RWT = vec4(0.62598, 0.0, 0.76758, 0.07227);
+// acha no atlas: 281 px por metro nas 4 vistas (lateral 512 px = WL + .12; frente/costas 497 px; topo 145×37 px; encaixe a 23% do topo da lateral)
 void P(vec2 q, vec4 r) { if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return; vec4 c = texture(ATL, mix(r.xy, r.zw, q)); acc = c + acc * (1. - c.a); }
 // peça deitada ao longo de a→b; a cai em u0 e b em u1 da largura da peça; w = espessura em metros
 void Pseg(vec2 p, vec2 a, vec2 b, float u0, float u1, float w, vec4 r) { vec2 d = b - a; float l = max(length(d), 1e-4); d /= l; vec2 o = p - a; P(vec2(u0 + dot(o, d) / (l / (u1 - u0)), .5 - dot(o, vec2(-d.y, d.x)) / w), r); }
@@ -122,9 +124,18 @@ void Pseg(vec2 p, vec2 a, vec2 b, float u0, float u1, float w, vec4 r) { vec2 d 
 void Pup(vec2 p, vec2 a, vec2 d, float len, float w, vec4 r) { vec2 o = p - a; P(vec2(.5 - dot(o, vec2(-d.y, d.x)) / w, 1. - dot(o, d) / len), r); }
 vec2 elb(vec2 a, vec2 b, float A, vec2 side) { vec2 d = b - a; float l = max(length(d), 1e-4), lc = min(l, 2. * A - .002), x = lc * .5, y = sqrt(max(A * A - x * x, 0.));
   vec2 u = d / l, n = vec2(-u.y, u.x); return a + u * x + n * y * clamp(dot(n, side) / (length(side) * .3), -1., 1.) * BK; }
-void weapon(vec2 p, vec2 a, vec2 d, float len, float id) {
+// wv: vista definida pela pose. 1 lateral, 2 subindo (frente, fio para cima), 3 descendo (costas, martelo para cima), 4 em pé (topo); negativo = lâmina do outro lado.
+// A inclinação vem do encurtamento len/WL: abaixo de .35 é topo; acima de .85 (deitada) é lateral; a vista só muda quando a inclinação passa do limite.
+void weapon(vec2 p, vec2 a, vec2 d, float len, float id, float wv) {
   if (len <= 0.) return;
-  if (SPR && id == 5.) { Pup(p, a, d, len + .12, .37, RW); return; }
+  if (SPR && id == 5.) {
+    float r = len / WL(id), v = abs(wv), sd = wv < 0. ? -1. : 1., L2 = len + .12;
+    v = (v > 3.5 || r < .35) ? 4. : (r > .85 || v < 1.5) ? 1. : v;
+    if (v == 4.) { vec2 o = p - (a + d * .77 * L2); P(vec2(.5 - dot(o, vec2(-d.y, d.x)) / (.515 * sd), .5 - dot(o, d) / .132), RWT); }
+    else if (v == 2.) Pup(p, a, d, L2 * .9707, .142 * sd, RWF);
+    else if (v == 3.) Pup(p, a, d, L2 * .9707, .139 * sd, RWB);
+    else Pup(p, a, d, L2, .505 * sd, RW);
+    return; }
   vec2 b = a + d * len, n = vec2(-d.y, d.x); float th = atan(d.x, d.y);
   if (id == 1. || id == 2. || id == 9.) {
     L(sC(p, a - d * .1, a + d * .08, .022), DARK);
@@ -222,7 +233,12 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
     vec3 lc = plate ? cArm * .82 : mix(cTab, BOOT, .55); // perna do quadril ao pé: o passo não fica solto do corpo
     if (SPR) { float lL = .27 * (1. + .15 * uL), lR = .27 * (1. + .15 * uR); P(vec2(.5 + (p - fL).x / (lL * .36), .45 - (p - fL).y / lL), RP); P(vec2(.5 + (p - fR).x / (lR * .36), .45 - (p - fR).y / lR), RP); }
     else { L(sE(p - fL, vec2(.07, .12) * (1. + .15 * uL)), BOOT); L(sE(p - fR, vec2(.07, .12) * (1. + .15 * uR)), legw ? mix(BOOT, BLOOD, .55) : BOOT); }
-    L(sC(p, vec2(-.1, -.02) + bo * .5, fL, .058), lc); L(sC(p, vec2(.1, -.02) + bo * .5, fR, .058), legw ? mix(lc, BLOOD, .45) : lc);
+    vec2 hL = vec2(-.1, -.02) + bo * .5, hR = vec2(.1, -.02) + bo * .5;
+    if (SPR) { // perna desenhada (greva com joelheira) esticada do pé ao quadril; asa da joelheira para fora
+      vec2 dl = hL - fL, dr = hR - fR; float ll = length(dl), lr = length(dr);
+      if (ll > .005) { dl /= ll; Pup(p, fL, dl, ll, -.11 * sign(dl.y + 1e-4), RL); }
+      if (lr > .005) { dr /= lr; Pup(p, fR, dr, lr, .11 * sign(dr.y + 1e-4), RL); } }
+    else { L(sC(p, hL, fL, .058), lc); L(sC(p, hR, fR, .058), legw ? mix(lc, BLOOD, .45) : lc); }
   }
   float wid = ka.y, mis = ka.w;
   if (wid == 8. && (!onHorse || (spd < 3.5 && fight))) wid = ka.z; // a lança fica; espada no corpo a corpo ou a pé
@@ -233,7 +249,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   bool dropW = flee && h1(seed * 3.3) > .45;
   float tw = 0., phi = hes || frz ? -.05 : fight ? -.45 : -.8;
   vec2 SR = vec2(.21, .02), SL = vec2(-.21, .02), HR = vec2(.24, .2), HL = vec2(-.24, .18), wa = vec2(0.), wd = vec2(0., 1.);
-  float wlen = 0., swingP = kind == 1. ? ph : -1.;
+  float wlen = 0., wv = 1., swingP = kind == 1. ? ph : -1.;
   int mode = 0; bool leftOnShaft = false;
   if (bowUp) { mode = mis == 3. ? 3 : 1; tw = mis == 3. ? -.2 : -.85; }
   else if (mis > 0. && !fight && !flee && !ret) mode = 2;
@@ -243,7 +259,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   if (mode == 0) {
     bool thr = wid == 3. || wid == 8. || wid == 2. || wid == 9.;
     if (flee || ret) { HR = vec2(.22, .05 + .2 * sg); HL = ret ? vec2(-.09, .1) : vec2(-.22, .05 - .2 * sg); wd = dA(2.7); wa = HR; wlen = dropW ? 0. : wl * .8; }
-    else if (frz) { HR = vec2(.09, .2); HL = vec2(-.09, .2); wa = HR - vec2(0., .05); wd = normalize(vec2(.05, 1.)); wlen = min(wl, .3); }
+    else if (frz) { HR = vec2(.09, .2); HL = vec2(-.09, .2); wa = HR - vec2(0., .05); wd = normalize(vec2(.05, 1.)); wlen = min(wl, .3); wv = 4.; }
     else if (thr) {
       float o2 = swingP >= 0. ? .5 * sin(3.14159 * swingP) : 0., back = hes ? -.15 : 0.;
       if (wid == 2. || wid == 9.) { HR = vec2(.2, .22 + o2 + back); wa = HR; wd = normalize(vec2(-.08, 1.)); wlen = wl; }
@@ -258,6 +274,9 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
       wd = dA(th); HR = SR + .3 * dA(th * .55 + .25);
       if (two) { HL = HR + wd * .28; wa = HR - wd * .15; leftOnShaft = true; } else wa = HR;
       wlen = wl;
+      if (swingP >= 0. && wid == 5.) { // acha: sobe por cima da cabeça (encurta, fio para cima) e desce cortando (martelo para cima)
+        float up = swingP < .35 ? sin(1.5708 * swingP / .35) : swingP < .6 ? cos(1.5708 * (swingP - .35) / .25) : 0.;
+        wlen = wl * (1. - .7 * up); wv = swingP < .35 ? 2. : swingP < .6 ? 3. : 1.; }
       if (!fight && swingP < 0. && !brk && !hes) { // em descanso: no ombro, apontando para trás
         HR = vec2(.2, .14); wd = dA(two ? 2.95 : 2.7); wa = HR - wd * .12; wlen = wl * (two ? .55 : .5); HL = vec2(-.24, .18); leftOnShaft = false; }
     }
@@ -269,6 +288,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   if (mode == 0 && !flee && !ret && !onHorse && wpin > .01) { // espremido: braços junto ao corpo, arma em pé
     float k = wpin; HL = mix(HL, PH[0].xy, k); HR = mix(HR, PH[0].zw, k);
     wd = normalize(mix(wd, vec2(.03, 1.), k)); wa = mix(wa, HR - vec2(0., .3), k); hfw += PB[0].x * k; squeeze = .14 * k;
+    wlen *= 1. - .75 * k; if (k > .5) wv = 4.; // em pé: visto de cima encurta; passou da metade, só a cabeça da arma
   }
   if (act == 1 && freeP) { // flechas caindo perto: encolhe, cabeça baixa, escudo ou braços por cima
     float k = actp; crouch = max(crouch, k * PB[1].y); hfw += PB[1].x * k;
@@ -296,7 +316,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   if (mode == 2 && nb) { L(sE(p - vec2(.22, -.2), vec2(.06, .1)), vec3(.35, .25, .15)); L(sD(p - vec2(.22, -.12), .035), vec3(.9, .88, .8)); }
   if (nb) torso(pt * vec2(1. + squeeze, 1.), kb.z, float(W.x), seed);
   if (na && (mode < 1 || mode >= 4 || mode == 2)) { BK = hangL ? .3 : bkA(sl, HL); arm(p, sl, HL, plate, false); BK = bkA(sr, HR); arm(p, sr, HR, plate, armw); BK = 1.; }
-  if (mode == 0 || mode == 5) weapon(p, wa, wd, wlen, wid);
+  if (mode == 0 || mode == 5) weapon(p, wa, wd, wlen, wid, wv);
   else if (mode == 2) L(sC(p, vec2(-.3, -.25), vec2(-.28, .38), .024), WOOD);
   else if (mode == 1) { // arco: braço esquerdo estendido, corda puxada até o rosto
     float R0 = mis == 1. ? .8 : .6, Rb = R0 * (1. - .22 * ph);
@@ -346,7 +366,7 @@ void horse(vec2 p, float spd, float seed, int bits, vec4 kc, float rear) {
 }
 void kneel(vec2 p, bool surr, int bits, float seed, vec4 ka, vec4 kb) {
   float wid = ka.y == 8. ? ka.z : ka.y;
-  if (surr) weapon(p, vec2(-.4, .55), normalize(vec2(1., .2)), WL(wid), wid); // arma largada à frente
+  if (surr) weapon(p, vec2(-.4, .55), normalize(vec2(1., .2)), WL(wid), wid, 1.); // arma largada à frente
   L(sC(p, vec2(-.1, -.02), vec2(-.12, -.44), .07), BOOT * 1.2); L(sC(p, vec2(.1, -.02), vec2(.12, -.44), .07), (W.y & 1) != 0 ? mix(BOOT, BLOOD, .5) : BOOT * 1.2);
   torso(p, kb.z, float(W.x), seed);
   if (surr) { L(sC(p, vec2(-.2, .02), vec2(-.21, .15), .05), cArm); L(sC(p, vec2(.2, .02), vec2(.21, .15), .05), cArm); L(sD(p - vec2(-.21, .17), .045), cSkin); L(sD(p - vec2(.21, .17), .045), cSkin); }
@@ -360,7 +380,7 @@ void lying(vec2 p, bool alive, int bits, float ph, float kind, float seed, vec4 
   // consciente: se contorce, puxa os joelhos; inconsciente ou morto: imóvel
   float wr = conscious && !crawl ? sin(t * 1.6) * (.6 + .4 * sin(t * .37)) : 0.;
   float wid = ka.y == 8. ? ka.z : ka.y, wl = WL(wid);
-  if (!crawl && !carried) { vec2 wdir = dA(v * 6.28); weapon(p, vec2(.5 * (v - .5) * 2., .2 + v2 * .5) - wdir * wl * .5, wdir, wl, wid); }
+  if (!crawl && !carried) { vec2 wdir = dA(v * 6.28); weapon(p, vec2(.5 * (v - .5) * 2., .2 + v2 * .5) - wdir * wl * .5, wdir, wl, wid, 1.); }
   if (kb.x > 0.) L(sE(R2(p - vec2(-.55, -.1 + v2 * .3), v * 3.), vec2(.24, .15 + kb.x * .04)), cTab * .7);
   float sp = .08 + .15 * v2, kL = max(wr, 0.) * .3, kR = max(-wr, 0.) * .3, drag = crawl ? sin(t * 3.) * .12 : 0.;
   if (crawl) { kL = max(0., sin(t * 3.)) * .45; kR = max(0., -sin(t * 3.)) * .45; drag = 0.; } // rastejando: puxa um joelho, depois o outro
