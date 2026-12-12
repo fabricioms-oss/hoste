@@ -1,0 +1,118 @@
+'use strict';
+// Desenho: WebGL2, baixa resolução, paleta, contorno, câmera presa ao pixel.
+// A página define fill() (preenche inst, visN, aliveVis) e envia os ossos para boneTex.
+// ================= WebGL =================
+const cv=document.getElementById('c');
+const gl=cv.getContext('webgl2',{antialias:false,depth:false,alpha:false,powerPreference:'high-performance'});
+if(!gl){document.body.innerHTML='<p style="padding:20px">WebGL2 indisponível.</p>';throw new Error('no webgl2')}
+function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);
+ gl.shaderSource(sh,'#version 300 es\nprecision highp float;precision highp int;\n'+s);gl.compileShader(sh);
+ if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh)}
+ gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+ const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name.replace('[0]','')]=gl.getUniformLocation(p,a.name)}p.u=u;return p}
+const pMan=prog(`
+layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec2 aBM;layout(location=3)in vec4 iA;layout(location=4)in vec4 iB;
+uniform highp sampler2D uB;uniform mat4 uVP;uniform vec3 uL;uniform vec3 uMat[6];uniform vec3 uTeam[4];flat out vec3 vC;
+mat4 bm(int f,int b){int x=b*3;return transpose(mat4(texelFetch(uB,ivec2(x,f),0),texelFetch(uB,ivec2(x+1,f),0),texelFetch(uB,ivec2(x+2,f),0),vec4(0,0,0,1)));}
+void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),fl=int(iB.x+.5),fu=int(iB.y+.5);
+ mat4 P=bm(fl,1);mat4 M=b==1?P:P*bm((b>=8&&b<=11)?fl:fu,b);
+ vec3 p=(M*vec4(aP,1.)).xyz,n=mat3(M)*aN;float c=cos(iA.z),s=sin(iA.z);
+ vec3 w=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+vec3(iA.x,0.,iA.y);n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);
+ gl_Position=uVP*vec4(w,1.);int t=int(iA.w+.5);
+ vec3 col=m==2?uTeam[t*2]:m==5?uTeam[t*2+1]:uMat[m];float l=dot(n,uL);
+ float lv=l>.5?1.:l>.05?.74:.52;if(m==0&&l>.9)lv=1.15;col*=lv;
+ if(iB.z>0.)col=mix(col,vec3(1.,.93,.75),.65);if(iB.w>0.)col*=.72;vC=col;}`,
+`flat in vec3 vC;out vec4 o;void main(){o=vec4(vC,1.);}`);
+const pGround=prog(`layout(location=0)in vec2 aG;uniform mat4 uVP;out vec2 vW;void main(){vW=aG;gl_Position=uVP*vec4(aG.x,0.,aG.y,1.);}`,
+`in vec2 vW;out vec4 o;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+void main(){vec2 q=floor(vW*3.)/3.;float n=vn(q*.07)*.55+vn(q*.5)*.3+h(q)*.15;
+ float mud=max(smoothstep(.5,.65,vn(q*.04+7.)),(1.-smoothstep(4.,22.,abs(vW.y)))*.85);
+ vec3 g=mix(vec3(.27,.37,.16),vec3(.36,.45,.2),n),md=mix(vec3(.27,.21,.13),vec3(.39,.3,.19),n);o=vec4(mix(g,md,step(.5,mud+n*.3-.15)),1.);}`);
+const pShadow=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;uniform mat4 uVP;out vec2 vQ;void main(){vQ=aQ;gl_Position=uVP*vec4(iA.x+aQ.x*.42,.01,iA.y+aQ.y*.42,1.);}`,
+`in vec2 vQ;out vec4 o;void main(){if(dot(vQ,vQ)>1.)discard;o=vec4(vec3(.6),1.);}`);
+const pPost=prog(`const vec2 V[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(V[gl_VertexID],0,1);}`,
+`uniform sampler2D uC;uniform highp sampler2D uD;uniform int uS;uniform int uF;uniform float uT;uniform vec3 uP[64];uniform int uPN;out vec4 o;
+const float BY[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+void main(){ivec2 sz=textureSize(uC,0);ivec2 q=min(ivec2(gl_FragCoord.xy)/uS,sz-1);vec3 c=texelFetch(uC,q,0).rgb;
+ if((uF&1)!=0){float d=texelFetch(uD,q,0).r;ivec2 m=sz-1;
+  float dm=max(max(texelFetch(uD,min(q+ivec2(1,0),m),0).r,texelFetch(uD,max(q-ivec2(1,0),0),0).r),max(texelFetch(uD,min(q+ivec2(0,1),m),0).r,texelFetch(uD,max(q-ivec2(0,1),0),0).r));
+  if(dm-d>uT)c*=.5;}
+ if((uF&2)!=0)c+=(BY[(q.x&3)+(q.y&3)*4]/16.-.47)*.07;
+ if((uF&4)!=0){float bd=1e9;vec3 bc=c;for(int i=0;i<64;i++){if(i>=uPN)break;vec3 e=c-uP[i];float dd=dot(e*e,vec3(.3,.59,.11));if(dd<bd){bd=dd;bc=uP[i];}}c=bc;}
+ o=vec4(c,1.);}`);
+
+// paleta limitada: tons de luz de cada material + chão + sombras
+const MAT=[[.5,.52,.56],[.24,.24,.27],[0,0,0],[.44,.29,.15],[.05,.05,.06],[0,0,0]];
+const TEAM=[[.62,.13,.11],[.86,.7,.22],[.16,.25,.56],[.86,.86,.8]];
+const PAL=[];
+{const lv=[.52,.74,1,1.22];for(const c of MAT.concat(TEAM)){if(!c[0]&&!c[1])continue;for(const l of lv)PAL.push(c.map(x=>Math.min(1,x*l)))}
+ for(const c of[[.27,.37,.16],[.32,.41,.18],[.36,.45,.2],[.27,.21,.13],[.33,.25,.16],[.39,.3,.19]]){PAL.push(c);PAL.push(c.map(x=>x*.6))}
+ PAL.push([.02,.02,.03],[.12,.1,.09],[1,.93,.75],[.2,.16,.12])}
+const palFlat=new Float32Array(64*3);PAL.slice(0,64).forEach((c,i)=>palFlat.set(c,i*3));
+
+// buffers
+function vao(setup){const v=gl.createVertexArray();gl.bindVertexArray(v);setup();gl.bindVertexArray(null);return v}
+function buf(data,target=gl.ARRAY_BUFFER,usage=gl.STATIC_DRAW){const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,data,usage);return b}
+const MAXI=20000;
+const instBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.bufferData(gl.ARRAY_BUFFER,MAXI*32,gl.DYNAMIC_DRAW);
+const inst=new Float32Array(MAXI*8);
+function instAttr(){gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,0);gl.vertexAttribDivisor(3,1);
+ gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,16);gl.vertexAttribDivisor(4,1)}
+const manVAO=vao(()=>{buf(new Float32Array(vtx));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,32,0);
+ gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,32,12);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,32,24);
+ buf(new Uint16Array(idx),gl.ELEMENT_ARRAY_BUFFER);instAttr()});
+const shVAO=vao(()=>{buf(new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);instAttr()});
+const gVAO=vao(()=>{const S=800;buf(new Float32Array([-S,-S,S,S,S,-S,-S,-S,-S,S,S,S]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)});
+const boneTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,boneTex);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,NB*3,NROWS,0,gl.RGBA,gl.FLOAT,boneData);
+for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
+
+// alvo de baixa resolução
+let lodMode=2,flags=5,visN=0,aliveVis=0,lastTris=0;
+let pix=3,lowW=0,lowH=0,fbo=null,colTex=null,depTex=null;
+function texNearest(){for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
+function resize(){lowW=Math.max(64,Math.floor(innerWidth/pix));lowH=Math.max(48,Math.floor(innerHeight/pix));
+ cv.width=lowW*pix;cv.height=lowH*pix;cv.style.width=cv.width+'px';cv.style.height=cv.height+'px';
+ if(fbo){gl.deleteFramebuffer(fbo);gl.deleteTexture(colTex);gl.deleteTexture(depTex)}
+ colTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,colTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,lowW,lowH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);texNearest();
+ depTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,depTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,lowW,lowH,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);texNearest();
+ fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,colTex,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depTex,0);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
+addEventListener('resize',resize);
+
+// ================= câmera ortográfica com encaixe no pixel =================
+const cam={x:0,z:0,yaw:.55,pitch:.9,zoom:14};
+let VP,camR,camU,camF,halfW,halfH;
+const NEAR=1,FAR=500;
+function camera(){const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+ const f=[-Math.sin(cam.yaw)*cp,-sp,-Math.cos(cam.yaw)*cp],r=nrm(crs(f,[0,1,0])),u=crs(r,f);
+ halfH=cam.zoom;halfW=cam.zoom*lowW/lowH;const tex=2*halfH/lowH;
+ const t=[cam.x,0,cam.z];const tr=Math.round(dot(t,r)/tex)*tex,tu=Math.round(dot(t,u)/tex)*tex,tf=dot(t,f);
+ const ts=add(add(sc(r,tr),sc(u,tu)),sc(f,tf)),e=sub(ts,sc(f,250));
+ const V=new Float32Array([r[0],u[0],-f[0],0,r[1],u[1],-f[1],0,r[2],u[2],-f[2],0,-dot(r,e),-dot(u,e),dot(f,e),1]);
+ const P=new Float32Array([1/halfW,0,0,0,0,1/halfH,0,0,0,0,-2/(FAR-NEAR),0,0,0,-(FAR+NEAR)/(FAR-NEAR),1]);
+ VP=M4.mul(P,V);camR=r;camU=u;camF=f;camE=e}
+let camE;
+
+function render(alpha){camera();fill(alpha);
+ gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,inst,0,visN*8);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,lowW,lowH);gl.clearColor(.1,.1,.1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+ gl.useProgram(pGround);gl.uniformMatrix4fv(pGround.u.uVP,false,VP);gl.bindVertexArray(gVAO);gl.drawArrays(gl.TRIANGLES,0,6);
+ gl.useProgram(pShadow);gl.uniformMatrix4fv(pShadow.u.uVP,false,VP);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.DST_COLOR,gl.ZERO);
+ gl.bindVertexArray(shVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,aliveVis);gl.disable(gl.BLEND);gl.depthMask(true);
+ gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;gl.uniformMatrix4fv(U.uVP,false,VP);gl.uniform3fv(U.uL,nrm([.45,.8,.35]));
+ gl.uniform3fv(U.uMat,MAT.flat());gl.uniform3fv(U.uTeam,TEAM.flat());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
+ const pxMan=1.8/(2*halfH)*lowH,useLod=lodMode===1||(lodMode===0&&pxMan<16),cnt=useLod?IDX_LOD:IDX_ALL;
+ gl.bindVertexArray(manVAO);gl.drawElementsInstanced(gl.TRIANGLES,cnt,gl.UNSIGNED_SHORT,0,visN);gl.disable(gl.CULL_FACE);
+ lastTris=visN*cnt/3;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.DEPTH_TEST);
+ gl.useProgram(pPost);const Q=pPost.u;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,colTex);gl.uniform1i(Q.uC,0);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depTex);gl.uniform1i(Q.uD,1);gl.uniform1i(Q.uS,pix);gl.uniform1i(Q.uF,flags);
+ gl.uniform1f(Q.uT,.35/(FAR-NEAR));gl.uniform3fv(Q.uP,palFlat);gl.uniform1i(Q.uPN,Math.min(64,PAL.length));
+ gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0)}
+
