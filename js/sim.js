@@ -901,7 +901,7 @@ function createSim(post) {
     const mot = UORD[uid] === 1 || best >= 0 || st === S_FLEE || st === S_BRK || st === S_RET, ys = mot ? .15 : .7, ycap = mot ? .045 : .35;
     const m = Math.sqrt(sx * sx + sy * sy), sk = m * ys > ycap ? ycap / m : ys;
     const brace = UHOLD[uid] === 1 && (st === S_FORM || st === S_HES) && spd < .7 && !horse ? .35 : 1;
-    const hm = Math.sqrt(hx * hx + hy * hy) * brace, hk = hm * .8 > .4 ? .4 / hm * brace : .8 * brace;
+    const hm = Math.sqrt(hx * hx + hy * hy) * brace, hk = hm * .55 > .3 ? .3 / hm * brace : .55 * brace;
     const P = PRESS[i], mud = MUD[tc] > 120;
     if (ST[i] !== S_DOWN) {
       if (P > 1.1 && rnd() < (P - 1.1) * .03 * DT) wound(i, rnd() < .25 ? 2 : 1, TORSO); // costelas e fôlego no aperto
@@ -911,13 +911,13 @@ function createSim(post) {
       else { const cov = BODY[CELLI[i]], rho = STANDC[CELLI[i]] / (CELL * CELL); if (cov > .25 && rnd() < (cov - .25) * (.005 * spd + (P > .15 ? (P - .15) * .1 : 0)) * (horse ? .5 : 1) * (1 + .3 * (rho < 3 ? rho : 3)) * (.5 + KLOAD[k]) * (mud ? 1.6 : 1) * (1.3 - STAM[i]) * DT) { DBG.trip[tm]++; if (horse) { horseDown(i, 2); fall(i, rnd() < .7); } else { fall(i, true, VX[i], VY[i], Math.min(.8, spd * .3)); logE(i, 31, -1, 0, 0, 0, 0, 0, 0); } } }
     }
     // a correção do contato é calculada a cada dois passos: metade agora, metade no passo seguinte (sem solavanco)
-    // o corpo não cede: a sobreposição dura sai inteira no passo em que é medida; só o espaço pessoal se divide em dois passos
-    let cxd = sx * sk, cyd = sy * sk;
-    if (((i + stepN) & 1) === 0) { cxd *= .5; cyd *= .5; CRX[i] = cxd; CRY[i] = cyd; cxd += hx * hk; cyd += hy * hk; } else { cxd = CRX[i]; cyd = CRY[i]; CRX[i] = CRY[i] = 0; }
-    if (((i + stepN) & 1) === 0) { HNX[i] = hx; HNY[i] = hy; }
+    // a correção do contato se divide entre o passo em que é medida e o seguinte: aplicada de uma vez, o corpo vai e volta a 7,5 Hz (pipoca)
+    let cxd = sx * sk + hx * hk, cyd = sy * sk + hy * hk;
+    if (((i + stepN) & 1) === 0) { cxd *= .5; cyd *= .5; CRX[i] = cxd; CRY[i] = cyd; } else { cxd = CRX[i]; cyd = CRY[i]; CRX[i] = CRY[i] = 0; }
+    if (((i + stepN) & 1) === 0) { HNX[i] = HNX[i] * .6 + hx * .4; HNY[i] = HNY[i] * .6 + hy * .4; } // normal do contato suavizada: sem ela o freio liga e desliga a cada passo
     { const hnx = HNX[i], hny = HNY[i], hn = hnx * hnx + hny * hny; // encostado de lado: não anda para dentro do vizinho (de frente, empurra)
       if (hn > 1e-6) { const l = Math.sqrt(hn), nx = hnx / l, ny = hny / l, vin = VX[i] * nx + VY[i] * ny;
-        if (vin < 0 && Math.abs(nx * FAX[i] + ny * FAY[i]) < .6) { VX[i] -= vin * nx; VY[i] -= vin * ny; } } }
+        if (vin < 0 && Math.abs(nx * FAX[i] + ny * FAY[i]) < .6) { const f = Math.min(1, l * 6) * .7; VX[i] -= vin * nx * f; VY[i] -= vin * ny * f; } } }
     x += VX[i] * DT + cxd; y += VY[i] * DT + cyd;
     if (MSGK !== null && MSGK[CELLI[i]] > 0) { const mm = messengers[MSGK[CELLI[i]] - 1]; if (mm) { const ex2 = x - mm.x, ey2 = y - mm.y, ed2 = Math.hypot(ex2, ey2); if (ed2 < 1.7 && ed2 > .01) { const pz = Math.min(.25, (1.7 - ed2) * .5); x += ex2 / ed2 * pz; y += ey2 / ed2 * pz; } } }
     if (horse && stk === 0 && STK !== null && ST[i] !== S_DOWN) { // cavalo diante das estacas: não entra; quem chega rápido se empala
@@ -1457,7 +1457,7 @@ function createSim(post) {
       case 'pause': paused = m.v; break;
       case 'gallery': {
         paused = true; gallery = []; m_tread = !!m.tread; const pick = (team, kitType, n) => { const r = []; for (let i = 0; i < N && r.length < n; i++) if (ALIVE[i] && TEAM[i] === team && KTYPE[KIT[i]] === kitType && !(F_GEN & FLAGS[i])) r.push(i); return r; };
-        const foot = pick(0, 0, 40).filter(i => KMIS[KIT[i]] < 0), arch = pick(0, 1, 6), cav = pick(1, 2, 4), x0 = m.x, y0 = m.y, R = 2.2;
+        const foot = pick(m.team || 0, 0, 40).filter(i => KMIS[KIT[i]] < 0), arch = pick(0, 1, 6), cav = pick(1, 2, 4), x0 = m.x, y0 = m.y, R = 2.2;
         const F = FLAGS, base = { fx: 0, fy: -1, st: S_FORM, press: 0, stam: .9, wnd: 0, blood: 1, f2: 0 };
         const add = (i, o) => { const g = Object.assign({ i }, base, o); g.x0 = g.x; g.y0 = g.y; g.flags = (o.flags !== undefined ? o.flags : F[i] & ~(F_LEGW | F_ARMW | F_UP)); gallery.push(g); };
         let q = 0;

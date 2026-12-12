@@ -357,7 +357,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   if (act == 1 && freeP) { // flechas caindo perto: encolhe, cabeça baixa, escudo ou braços por cima
     float k = actp; crouch = max(crouch, k * PB[1].y); hfw += PB[1].x * k;
     if (hasShield) { phi = mix(phi, -.05, k); HL = mix(HL, PH[3].xy, k); HR = mix(HR, PH[3].zw, k); }
-    else { HL = mix(HL, PH[1].xy, k); HR = mix(HR, PH[1].zw, k); wd = normalize(mix(wd, dA(2.8), k)); wa = mix(wa, HR, k); wlen *= 1. - .3 * k; }
+    else if (abs(wv) < 3.5) { HL = mix(HL, PH[1].xy, k); HR = mix(HR, PH[1].zw, k); wd = normalize(mix(wd, dA(2.8), k)); wa = mix(wa, HR, k); wlen *= 1. - .3 * k; } // arma em pé: só abaixa a cabeça (Azincourt: viseira contra as flechas), a arma fica na mão
   }
   if (freeP && swingP < 0. && wbr > .01) { // sem fôlego: mãos nos joelhos, arfando
     float k = wbr; HL = mix(HL, PH[2].xy, k); HR = mix(HR, PH[2].zw, k);
@@ -408,6 +408,8 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   if (mode == 2 && nb) { L(sE(p - vec2(.22, -.2), vec2(.06, .1)), vec3(.35, .25, .15)); L(sD(p - vec2(.22, -.12), .035), vec3(.9, .88, .8)); }
   if (nb) torso(pt * vec2(1. + squeeze, 1.), kb.z, float(W.x), seed);
   if (na && (mode < 1 || mode >= 4 || mode == 2)) { BK = hangL ? .3 : bkA(sl, HL); arm(p, sl, HL, plate, false); BK = bkA(sr, HR); arm(p, sr, HR, plate, armw); BK = 1.; }
+  if ((mode == 0 || mode == 5) && wlen > 0. && (abs(wv) > 3.5 || wlen < .35 * wl)) { // arma em pé: a cabeça fica na mão, nunca solta no ar
+    float hd = SPR && wid == 5. && CL == 1 ? .77 * (wlen + .12) : wlen; wa = HR - wd * (hd - .06); }
   if (mode == 0 || mode == 5) weapon(p, wa, wd, wlen, wid, wv);
   else if (mode == 2) { if (CL == 2 || CL == 3) { float bl = CL == 2 ? 1.8 : 1.2; Pup(p, vec2(-.31, -.42), normalize(vec2(.03, 1.)), bl, bl * (CL == 2 ? .092 : .099), CL == 2 ? EBOWS : FBOWS); }
     else if (CL == 4) Pup(p, vec2(-.2, .35), dA(3.), .86, .82, XU); else L(sC(p, vec2(-.3, -.25), vec2(-.28, .38), .024), WOOD); }
