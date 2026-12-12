@@ -97,10 +97,10 @@ void main() {
 precision highp float; precision highp int;
 in vec2 lp; flat in ivec4 I; flat in vec4 F; flat in ivec4 W;
 flat in vec3 cTab, cArm, cSkin, cHair, cHorse, cDot; flat in vec2 SO; flat in ivec4 X2; flat in ivec4 X3; flat in ivec4 X4; flat in vec2 MV;
-uniform float aa, T, pass, detail, atlOn; uniform sampler2D ATL;
+uniform float aa, T, pass, detail, atlOn; uniform highp sampler2DArray ATL;
 uniform vec4 KA[16], KB[16], KC[16]; uniform vec3 TC[2];
 out vec4 o;
-vec4 acc; float AA, BK = 1.; bool SPR = false; // SPR: homem de armas de perto desenhado com as peças do atlas // BK < 1: braço pendurado (desce para fora do plano, cotovelo quase não abre visto de cima)
+vec4 acc; float AA, BK = 1., LY = 0.; bool SPR = false; int CL = 0, CI = 0; // SPR: de perto, desenhado com as peças do atlas; CL classe (1 homem de armas, 2 arqueiro inglês, 3 arqueiro francês, 4 besteiro, 5 cavaleiro); LY camada do atlas // BK < 1: braço pendurado (desce para fora do plano, cotovelo quase não abre visto de cima)
 const vec3 STEEL = vec3(.62, .64, .67), WOOD = vec3(.42, .3, .18), BLOOD = vec3(.38, .025, .025), BOOT = vec3(.22, .17, .13), DARK = vec3(.07, .06, .05), GOLD = vec3(.86, .68, .28);
 void L(float d, vec3 c) { float a = clamp(.5 - d / AA, 0., 1.); acc = vec4(c * a, a) + acc * (1. - a); }
 float sE(vec2 p, vec2 r) { return (length(p / r) - 1.) * min(r.x, r.y); }
@@ -114,10 +114,25 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); f
 float WL(float id) { return id == 1. ? .95 : id == 2. ? .7 : id == 3. ? 2.5 : id == 4. ? .8 : id == 5. ? 1.7 : id == 6. ? .75 : id == 7. ? .95 : id == 8. ? 3.4 : id == 9. ? .32 : .8; }
 
 // peças desenhadas (atlas, alfa pré-multiplicado). q de 0 a 1 dentro do retângulo r; topo da imagem = q.y 0
-const vec4 RB = vec4(0.0, 0.0, 0.25, 0.20312), RH = vec4(0.0, 0.21875, 0.125, 0.46875), RU = vec4(0.13281, 0.21875, 0.25781, 0.33203), RF = vec4(0.13281, 0.34766, 0.25781, 0.44141), RP = vec4(0.26562, 0.21875, 0.31055, 0.46875), RL = vec4(0.32812, 0.0, 0.37891, 0.28320),
-  RW = vec4(0.38672, 0.0, 0.52539, 1.0), RWF = vec4(0.53320, 0.02930, 0.57227, 1.0), RWB = vec4(0.58008, 0.02930, 0.61816, 1.0), RWT = vec4(0.62598, 0.0, 0.76758, 0.07227);
+const vec4 RB = vec4(0.00000, 0.00000, 0.25000, 0.10156), RH = vec4(0.00000, 0.10938, 0.12500, 0.23438), RU = vec4(0.13281, 0.10938, 0.25781, 0.16601), RF = vec4(0.13281, 0.17383, 0.25781, 0.22071), RP = vec4(0.26562, 0.10938, 0.31055, 0.23438), RL = vec4(0.32812, 0.00000, 0.37891, 0.14160),
+  RW = vec4(0.38672, 0.00000, 0.52539, 0.50000), RWF = vec4(0.53320, 0.01465, 0.57227, 0.50000), RWB = vec4(0.58008, 0.01465, 0.61816, 0.50000), RWT = vec4(0.62598, 0.00000, 0.76758, 0.03614);
 // acha no atlas: 281 px por metro nas 4 vistas (lateral 512 px = WL + .12; frente/costas 497 px; topo 145×37 px; encaixe a 23% do topo da lateral)
-void P(vec2 q, vec4 r) { if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return; vec4 c = texture(ATL, mix(r.xy, r.zw, q)); acc = c + acc * (1. - c.a); }
+// outras classes (camadas 1 a 4 do atlas, uma por classe; 5 cavalo). Índice CI = CL - 1; vec4(0.) = sem peça
+const vec4 CB[5] = vec4[](vec4(0.00000, 0.00000, 0.25000, 0.10156), vec4(0.71582, 0.00000, 0.87598, 0.06738), vec4(0.57910, 0.00000, 0.75488, 0.07422), vec4(0.00000, 0.18750, 0.18848, 0.26660), vec4(0.36328, 0.00000, 0.55664, 0.08008));
+const vec4 CH[5] = vec4[](vec4(0.00000, 0.10938, 0.12500, 0.23438), vec4(0.10742, 0.00000, 0.22852, 0.12891), vec4(0.02832, 0.00000, 0.18457, 0.16113), vec4(0.52051, 0.00000, 0.64551, 0.15723), vec4(0.19336, 0.00000, 0.30469, 0.13086));
+const vec4 CH0[5] = vec4[](vec4(0.), vec4(0.29004, 0.00000, 0.38184, 0.11328), vec4(0.25488, 0.00000, 0.36426, 0.13477), vec4(0.70410, 0.00000, 0.79199, 0.11328), vec4(0.));
+const vec4 CU[5] = vec4[](vec4(0.13281, 0.10938, 0.25781, 0.16601), vec4(0.38477, 0.00000, 0.51953, 0.07031), vec4(0.36719, 0.00000, 0.57617, 0.07617), vec4(0.79492, 0.00000, 0.93262, 0.08008), vec4(0.55957, 0.00000, 0.70215, 0.07031));
+const vec4 CF[5] = vec4[](vec4(0.13281, 0.17383, 0.25781, 0.22071), vec4(0.52246, 0.00000, 0.71289, 0.06836), vec4(0.75781, 0.00000, 0.98242, 0.07227), vec4(0.19141, 0.18750, 0.34961, 0.24609), vec4(0.70508, 0.00000, 0.85645, 0.06250));
+const vec4 CP[5] = vec4[](vec4(0.26562, 0.10938, 0.31055, 0.23438), vec4(0.23145, 0.00000, 0.28711, 0.12793), vec4(0.18750, 0.00000, 0.25195, 0.15332), vec4(0.64844, 0.00000, 0.70117, 0.13086), vec4(0.30762, 0.00000, 0.36035, 0.12109));
+// tamanho visto de cima em metros: elmo (largura) e cabeça sem elmo; o alto sai da proporção da peça
+const float CHS[5] = float[](.27, .3, .34, .33, .27), CH0S[5] = float[](0., .21, .22, .21, 0.);
+const vec4 EBOW = vec4(0.00000, 0.29980, 0.41016, 0.34277), EBOWS = vec4(0.00000, 0.00000, 0.02734, 0.29688), EMAL = vec4(0.03027, 0.00000, 0.10449, 0.17773), FBOW = vec4(0.00000, 0.25977, 0.29395, 0.30566), FBOWS = vec4(0.00000, 0.00000, 0.02539, 0.25684), XA = vec4(0.00000, 0.00000, 0.17578, 0.18457), XU = vec4(0.17871, 0.00000, 0.35352, 0.18457), XSW = vec4(0.46289, 0.00000, 0.51758, 0.16504), KLL = vec4(0.00000, 0.00000, 0.09375, 0.19922), KLR = vec4(0.09668, 0.00000, 0.19043, 0.19922), KLAN = vec4(0.00000, 0.20215, 0.42773, 0.26270);
+const vec4 HCAP = vec4(0.00000, 0.00000, 0.19043, 0.39941), HBODY = vec4(0.19336, 0.00000, 0.36523, 0.37793), HDEADC = vec4(0.36816, 0.00000, 0.96289, 0.29395), HDEAD = vec4(0.00000, 0.40234, 0.59473, 0.69434), HNECK = vec4(0.59766, 0.40234, 0.75195, 0.64355), HTAIL = vec4(0.75488, 0.40234, 0.82617, 0.60645), HCAPN = vec4(0.82910, 0.40234, 0.99902, 0.60645), HHEAD = vec4(0.00000, 0.69727, 0.10449, 0.88965), HCHAN = vec4(0.10742, 0.69727, 0.20703, 0.87695), HSAD = vec4(0.20996, 0.69727, 0.49219, 0.86914), HTAIL2 = vec4(0.49512, 0.69727, 0.62109, 0.86621);
+void P(vec2 q, vec4 r) { if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return; vec4 c = texture(ATL, vec3(mix(r.xy, r.zw, q), LY)); acc = c + acc * (1. - c.a); }
+// peça com tinta: o cinza claro (pano sem brasão) leva a cor tc; o resto (couro, ouro) fica; k multiplica tudo (pelagem do cavalo)
+void PT(vec2 q, vec4 r, vec3 tc, vec3 k) { if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return; vec4 c = texture(ATL, vec3(mix(r.xy, r.zw, q), LY));
+  vec3 u = c.rgb / max(c.a, 1e-3); float g = (1. - smoothstep(.06, .16, max(u.r, max(u.g, u.b)) - min(u.r, min(u.g, u.b)))) * smoothstep(.45, .7, u.g);
+  c.rgb = mix(min(c.rgb * k, vec3(c.a)), c.rgb * tc, g); acc = c + acc * (1. - c.a); }
 // peça deitada ao longo de a→b; a cai em u0 e b em u1 da largura da peça; w = espessura em metros
 void Pseg(vec2 p, vec2 a, vec2 b, float u0, float u1, float w, vec4 r) { vec2 d = b - a; float l = max(length(d), 1e-4); d /= l; vec2 o = p - a; P(vec2(u0 + dot(o, d) / (l / (u1 - u0)), .5 - dot(o, vec2(-d.y, d.x)) / w), r); }
 // peça em pé (ponta no topo da imagem) de a até a + d*len
@@ -128,7 +143,10 @@ vec2 elb(vec2 a, vec2 b, float A, vec2 side) { vec2 d = b - a; float l = max(len
 // A inclinação vem do encurtamento len/WL: abaixo de .35 é topo; acima de .85 (deitada) é lateral; a vista só muda quando a inclinação passa do limite.
 void weapon(vec2 p, vec2 a, vec2 d, float len, float id, float wv) {
   if (len <= 0.) return;
-  if (SPR && id == 5.) {
+  if (SPR && (id == 1. || id == 2.) && CL >= 3) { LY = 3.; Pup(p, a + d * len, -d, len + .12, .27 * (len + .12) / .82, XSW); LY = float(CI); return; } // espada nua
+  if (SPR && id == 7. && CL == 2) { Pup(p, a - d * .08, d, len + .08, .4, EMAL); return; } // malho
+  if (SPR && id == 8. && CL == 5) { Pseg(p, a, a + d * len, 0., 1., .3, KLAN); return; } // lança: deitada em riste; em pé encurta
+  if (SPR && id == 5. && CL == 1) {
     float r = len / WL(id), v = abs(wv), sd = wv < 0. ? -1. : 1., L2 = len + .12;
     v = (v > 3.5 || r < .35) ? 4. : (r > .85 || v < 1.5) ? 1. : v;
     if (v == 4.) { vec2 o = p - (a + d * .77 * L2); P(vec2(.5 - dot(o, vec2(-d.y, d.x)) / (.515 * sd), .5 - dot(o, d) / .132), RWT); }
@@ -167,7 +185,8 @@ void arrowsIn(vec2 p, int n, float seed, float spread) {
 }
 void headF(vec2 p, float helm, int bits, vec3 team) {
   if ((bits & 96) != 0) L(sE(p - vec2(0., -.1), vec2(.035, .11)), (bits & 64) != 0 ? GOLD : team * 1.15 + .12);
-  if (SPR && helm >= 2.) { P(vec2(.5 + p.x / .27, .5 - p.y / .27), RH); return; }
+  if (SPR) { vec4 r = helm >= 1. ? CH[CI] : CH0[CI]; float w = helm >= 1. ? CHS[CI] : CH0S[CI];
+    if (r.z > 0. && (helm >= 2. || CL > 1)) { float h = w * (r.w - r.y) / (r.z - r.x); P(vec2(.5 + p.x / w, .5 - p.y / h), r); return; } }
   if (helm >= 2.) { L(sD(p, .118), STEEL * .92); L(max(abs(p.y - .075) - .008, abs(p.x) - .065), DARK); }
   else if (helm >= 1.) { L(sD(p, .113), STEEL); L(max(sD(p, .104), .072 - p.y), cSkin); }
   else { L(sD(p, .1), cHair); L(max(sD(p, .097), .05 - p.y), cSkin); }
@@ -176,7 +195,7 @@ void torso(vec2 pt, float armor, float wnd, float seed) {
   L(sE(pt, vec2(.25 + (armor >= 3. ? .02 : 0.), .145)), cArm);
   if (armor >= 3. && !SPR) { L(sE(pt - vec2(-.17, .02), vec2(.08, .085)), cArm * 1.13); L(sE(pt - vec2(.17, .02), vec2(.08, .085)), cArm * 1.13); }
   L(sE(pt - vec2(0., -.01), armor >= 2. ? vec2(.2, .125) : vec2(.16, .115)), cTab);
-  if (SPR) P(vec2(.5 + pt.x / .58, .45 - pt.y / .236), RB);
+  if (SPR) P(vec2(.5 + pt.x / .58, .45 - pt.y / .236), CB[CI]);
   if (wnd >= 2.) { float m = vn(pt * 11. + seed * 37.); L(max(sE(pt, vec2(.22, .13)), ((wnd >= 3. ? .42 : .6) - m) * .12), BLOOD); }
 }
 // dois segmentos de comprimento A ligando a e b; a junta dobra para o lado 'side' (cinemática inversa de dois ossos)
@@ -191,7 +210,7 @@ void limb2(vec2 p, vec2 a, vec2 b, float A, float r, vec2 side, vec3 c) {
 // homem em pé: mão perto do ombro = braço descendo (vertical); visto de cima o cotovelo quase não sai do corpo
 float bkA(vec2 s, vec2 h) { return mix(.35, 1., smoothstep(.18, .42, length(h - s))); }
 void arm(vec2 p, vec2 s, vec2 h, bool plate, bool hurt) { float sx = sign(s.x + 1e-4), cr = smoothstep(-.05, .15, -h.x * sx);
-  if (SPR) { vec2 e = elb(s, h, .25, mix(vec2(sx, -.35), vec2(.25 * sx, 1.), cr)); Pseg(p, s, e, .16, .82, .115, RU); Pseg(p, e, h, .12, .85, .1, RF); return; }
+  if (SPR) { vec2 e = elb(s, h, .25, mix(vec2(sx, -.35), vec2(.25 * sx, 1.), cr)); Pseg(p, s, e, .16, .82, .115, CU[CI]); Pseg(p, e, h, .12, .85, .1, CF[CI]); return; }
   limb2(p, s, h, .25, .055, mix(vec2(sx, -.35), vec2(.25 * sx, 1.), cr), hurt ? mix(cArm, BLOOD, .45) : cArm * .92); L(sD(p - h, .043), plate ? STEEL : cSkin); }
 // pé no ciclo da passada: apoio (plantado, vai para trás em relação ao corpo) e balanço (volta no ar)
 float gaitF(float f, float sf) { f = fract(f); return f < sf ? mix(1., -1., f / sf) : mix(-1., 1., smoothstep(0., 1., (f - sf) / (1. - sf))); }
@@ -206,7 +225,8 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   if ((f2 & 8) != 0) p.x = -p.x; // canhoto: espelhado, escudo no braço direito
   bool flee = st == 3, ret = st == 5, frz = st == 2, hes = st == 1, brk = st == 4, fight = (bits & 16) != 0;
   bool legw = (W.y & 1) != 0, armw = (W.y & 2) != 0, plate = kb.w >= 3.;
-  SPR = atlOn > .5 && AA < .02 && ka.y == 5. && plate && kb.y >= 2. && !onHorse;
+  CL = atlOn < .5 || AA >= .02 ? 0 : ka.y == 5. && plate && kb.y >= 2. && !onHorse ? 1 : ka.y == 8. && plate ? 5 : onHorse ? 0 : ka.w == 1. ? 2 : ka.w == 2. ? 3 : ka.w == 3. ? 4 : 0;
+  SPR = CL > 0; CI = max(CL - 1, 0); LY = float(CI);
   float run = onHorse ? 0. : smoothstep(1.9, 2.7, spd);
   float trn = (float(X2.z) - 128.) / 18., acl = (float(X2.w) - 128.) / 15.; vec2 mv = MV;
   if ((f2 & 8) != 0) { mv.x = -mv.x; trn = -trn; }
@@ -231,15 +251,15 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   if (!onHorse) { // pés sempre desenhados: parado, ficam sob o corpo
     float uL = gaitUp(gf, sf) * stepg, uR = gaitUp(gf + .5, sf) * stepg; // pé no ar fica um pouco maior visto de cima
     vec3 lc = plate ? cArm * .82 : mix(cTab, BOOT, .55); // perna do quadril ao pé: o passo não fica solto do corpo
-    if (SPR) { float lL = .27 * (1. + .15 * uL), lR = .27 * (1. + .15 * uR); P(vec2(.5 + (p - fL).x / (lL * .36), .45 - (p - fL).y / lL), RP); P(vec2(.5 + (p - fR).x / (lR * .36), .45 - (p - fR).y / lR), RP); }
+    if (SPR) { float lL = .27 * (1. + .15 * uL), lR = .27 * (1. + .15 * uR); P(vec2(.5 + (p - fL).x / (lL * .36), .45 - (p - fL).y / lL), CP[CI]); P(vec2(.5 + (p - fR).x / (lR * .36), .45 - (p - fR).y / lR), CP[CI]); }
     else { L(sE(p - fL, vec2(.07, .12) * (1. + .15 * uL)), BOOT); L(sE(p - fR, vec2(.07, .12) * (1. + .15 * uR)), legw ? mix(BOOT, BLOOD, .55) : BOOT); }
     vec2 hL = vec2(-.1, -.02) + bo * .5, hR = vec2(.1, -.02) + bo * .5;
-    if (SPR) { // perna desenhada (greva com joelheira) esticada do pé ao quadril; asa da joelheira para fora
+    if (SPR && (CL == 1 || CL == 5)) { LY = 0.; // perna desenhada (greva com joelheira) esticada do pé ao quadril; asa da joelheira para fora
       vec2 dl = hL - fL, dr = hR - fR; float ll = length(dl), lr = length(dr);
       if (ll > .005) { dl /= ll; Pup(p, fL, dl, ll, -.11 * sign(dl.y + 1e-4), RL); }
-      if (lr > .005) { dr /= lr; Pup(p, fR, dr, lr, .11 * sign(dr.y + 1e-4), RL); } }
+      if (lr > .005) { dr /= lr; Pup(p, fR, dr, lr, .11 * sign(dr.y + 1e-4), RL); } LY = float(CI); }
     else { L(sC(p, hL, fL, .058), lc); L(sC(p, hR, fR, .058), legw ? mix(lc, BLOOD, .45) : lc); }
-  }
+  } else if (CL == 5) { Pup(p, vec2(-.33, -.3), normalize(vec2(.06, 1.)), .58, .27, KLL); Pup(p, vec2(.33, -.3), normalize(vec2(-.06, 1.)), .58, .27, KLR); } // pernas de montaria ao lado do cavalo
   float wid = ka.y, mis = ka.w;
   if (wid == 8. && (!onHorse || (spd < 3.5 && fight))) wid = ka.z; // a lança fica; espada no corpo a corpo ou a pé
   if ((f2 & 4) != 0) { wid = 9.; mis = 0.; } // só o punhal
@@ -330,20 +350,28 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   if (nb) torso(pt * vec2(1. + squeeze, 1.), kb.z, float(W.x), seed);
   if (na && (mode < 1 || mode >= 4 || mode == 2)) { BK = hangL ? .3 : bkA(sl, HL); arm(p, sl, HL, plate, false); BK = bkA(sr, HR); arm(p, sr, HR, plate, armw); BK = 1.; }
   if (mode == 0 || mode == 5) weapon(p, wa, wd, wlen, wid, wv);
-  else if (mode == 2) L(sC(p, vec2(-.3, -.25), vec2(-.28, .38), .024), WOOD);
+  else if (mode == 2) { if (CL == 2 || CL == 3) { float bl = CL == 2 ? 1.05 : .82; Pup(p, vec2(-.31, -.42), normalize(vec2(.03, 1.)), bl, bl * (CL == 2 ? .092 : .099), CL == 2 ? EBOWS : FBOWS); }
+    else if (CL == 4) Pup(p, vec2(-.2, .25), dA(3.), .62, .59, XU); else L(sC(p, vec2(-.3, -.25), vec2(-.28, .38), .024), WOOD); }
   else if (mode == 1) { // arco: braço esquerdo estendido, corda puxada até o rosto
     float R0 = mis == 1. ? .8 : .6, Rb = R0 * (1. - .22 * ph);
     vec2 G = vec2(-.03, .62), C = G - vec2(0., Rb);
     float an = atan(p.x - C.x, p.y - C.y), spn = .65;
     vec2 T1 = C + Rb * dA(spn), T2 = C + Rb * dA(-spn), Nk = G - vec2(0., .1 + .48 * ph);
+    if (CL == 2 || CL == 3) { // arco desenhado: verga sem corda; puxar encurta a corda e curva mais
+      float W0 = CL == 2 ? 1.05 : .8, Wb = W0 * (1. - .1 * ph), Hb = W0 * (CL == 2 ? .105 : .156) * (1. + .9 * ph), top = G.y + .03;
+      T1 = vec2(G.x + Wb * .48, top - Hb * .85); T2 = vec2(G.x - Wb * .48, top - Hb * .85);
+      L(sC(p, T1, Nk, .007), vec3(.85, .82, .72)); L(sC(p, T2, Nk, .007), vec3(.85, .82, .72));
+      P(vec2(.5 + (p.x - G.x) / Wb, (top - p.y) / Hb), CL == 2 ? EBOW : FBOW);
+    } else {
     L(sC(p, T1, Nk, .007), vec3(.85, .82, .72)); L(sC(p, T2, Nk, .007), vec3(.85, .82, .72));
-    L(max(abs(length(p - C) - Rb) - .022, (abs(an) - spn) * Rb), WOOD * 1.1);
+    L(max(abs(length(p - C) - Rb) - .022, (abs(an) - spn) * Rb), WOOD * 1.1); }
     if (ph > .02) { L(sC(p, Nk, G + vec2(0., .1), .012), vec3(.5, .38, .22)); L(sE(p - (G + vec2(0., .13)), vec2(.02, .05)), STEEL); }
     BK = bkA(sr, Nk); arm(p, sl, G, plate, false); arm(p, sr, Nk, plate, armw); BK = 1.;
   } else if (mode == 3) { // besta
     float lo = ph > .5 ? 0. : .25;
+    if (CL == 4) Pup(p, vec2(.04, -.1 - lo), vec2(0., 1.), .86, .82, ph > .5 ? XA : XU); else {
     L(sC(p, vec2(.04, -lo), vec2(.04, .72 - lo), .03), WOOD);
-    L(max(abs(length(p - vec2(.04, .3 - lo)) - .38) - .02, (abs(atan(p.x - .04, p.y - .3 + lo)) - .7) * .38), STEEL * .8);
+    L(max(abs(length(p - vec2(.04, .3 - lo)) - .38) - .02, (abs(atan(p.x - .04, p.y - .3 + lo)) - .7) * .38), STEEL * .8); }
     arm(p, sl, vec2(.0, .45 - lo), plate, false); arm(p, sr, vec2(.06, .12 - lo), plate, armw);
   }
   if (nb) {
@@ -351,7 +379,7 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
     if (hasShield && mode != 1) shield(p - bo, phi, kb.x, cTab * .75);
     if (W.z > 0) arrowsIn(p, W.z, seed, .16);
   }
-  SPR = false;
+  SPR = false; CL = 0; LY = 0.;
 }
 void horse(vec2 p, float spd, float seed, int bits, vec4 kc, float rear) {
   float t = T + seed * 5., gait = spd < 2.5 ? 0. : spd < 5. ? 1. : 2.;
@@ -366,6 +394,17 @@ void horse(vec2 p, float spd, float seed, int bits, vec4 kc, float rear) {
   L(sC(p, vec2(-.17, -.7), vec2(-.2, -.7 + amp * sin(g + 6.283 * ph.z)), .07), leg);
   L(sC(p, vec2(.17, -.7), vec2(.2, -.7 + amp * sin(g + 6.283 * ph.w)), .07), leg);
   float bob = (gait == 2. ? .05 : .02) * sin(g * 2.);
+  if (atlOn > .5 && AA < .025) { // de perto: peças desenhadas (castanho do atlas recolorido pela pelagem)
+    LY = 5.; vec3 k = cHorse / vec3(.55, .32, .16); bool cap = kc.y > 0.;
+    vec2 tip = vec2(.12 * sin(t * 2.3) * (1. + spd * .1), -1.42 - .04 * min(spd, 5.)); vec2 td = normalize(vec2(0., -.86) - tip);
+    Pup(p, tip, td, length(vec2(0., -.86) - tip), spd > 3. ? .33 : .2, spd > 3. ? HTAIL2 : HTAIL);
+    if (cap) PT(vec2(.5 + p.x / .84, .5 - (p.y + .1) / 1.76), HCAP, cTab * 1.2, k); else PT(vec2(.5 + p.x / .74, .5 - (p.y + .1) / 1.63), HBODY, vec3(1.), k);
+    vec2 nq = vec2(.5 + p.x / .4, .5 - (p.y - .76 - bob * .5) / .62);
+    if (cap) PT(nq * vec2(1., 1.) + vec2(0., .0), HCAPN, cTab * 1.2, k); else PT(nq, HNECK, vec3(1.), k);
+    vec2 hq = vec2(.5 + p.x / .27, .5 - (p.y - 1.2 - bob) / .5);
+    PT(hq, HHEAD, vec3(1.), k); if (cap) PT(hq * vec2(1., 1.) , HCHAN, vec3(1.), vec3(1.));
+    PT(vec2(.5 + p.x / .82, .5 - (p.y + .02) / .5), HSAD, vec3(1.), vec3(1.));
+    LY = float(CI); arrowsIn(p - vec2(0., -.4), W.z, seed * 1.7, .3); return; }
   L(sC(p, vec2(0., -.95), vec2(.1 * sin(t * 2.3), -1.38), .05), cHair * .6);
   if (kc.y > 0.) { L(sE(p - vec2(0., -.08), vec2(.4, .99)), GOLD * .8); L(sE(p - vec2(0., -.08), vec2(.375, .965)), cTab * .9); }
   else { L(sE(p - vec2(0., -.08), vec2(.34, .92)), cHorse); L(sE(p - vec2(0., -.08), vec2(.12, .7)), cHorse * 1.12); }
@@ -416,6 +455,9 @@ void lying(vec2 p, bool alive, int bits, float ph, float kind, float seed, vec4 
 }
 void horseDead(vec2 p, float seed, vec4 kc) {
   vec3 c = cHorse; float v = h1(seed * 4.1);
+  if (atlOn > .5 && AA < .025) { LY = 5.; // de perto: cavalo caído de lado (cabeça para a frente, patas para +x)
+    PT(vec2(.5 - p.y / 2.8, .5 + (p.x - .22) / 1.38), kc.y > 0. ? HDEADC : HDEAD, cTab * 1.1, cHorse / vec3(.55, .32, .16)); LY = 0.;
+    arrowsIn(p, W.z, seed, .35); return; }
   L(sC(p, vec2(.25, .5), vec2(.95, .72), .07), c * .8); L(sC(p, vec2(.25, .32), vec2(.92, .2 + v * .2), .07), c * .8);
   L(sC(p, vec2(.25, -.55), vec2(.97, -.42), .075), c * .8); L(sC(p, vec2(.25, -.72), vec2(.9, -.98), .075), c * .8);
   L(sC(p, vec2(0., -.95), vec2(.12, -1.45), .05), cHair * .5);
@@ -540,6 +582,33 @@ void main() {
   if (stuck > .5) a *= .85;
   o = pass < .5 ? vec4(0., 0., 0., a * .25) : vec4(c * a, a);
 }`;
+  // sangue de perto: cada evento vira um decalque desenhado (img/sangue.png, grade 6×5 de 170 px).
+  // golpe forte: jato no sentido do golpe, que se abre em 1/4 s; golpe médio: estouro; leve e gotejar: gotas (paradas, acumulam numa mancha);
+  // queda ou morte: poça que cresce por 45 s. Fresco é vermelho vivo; seca e escurece em 2 a 3 min.
+  const GVS = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 a; layout(location=1) in vec4 b;
+uniform vec2 cam, res; uniform float z, dpr, T;
+out vec2 uv; flat out float age;
+void main() {
+  vec2 cr = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2. - 1.;
+  float k = b.x, sd = b.z, s = a.w, S, rot = sd * 6.2832; age = max(T - b.y, 0.); vec2 cell, org = vec2(0.);
+  if (k < .5) {
+    if (s > 1.) { cell = vec2(floor(sd * 4.99), 4.); S = 1.4 * s * (.3 + .7 * smoothstep(0., .25, age)); rot = a.z - .7854; org = vec2(-.78); }
+    else if (s > .5) { cell = vec2(floor(sd * 5.99), 1.); S = 1.1 * s * (.45 + .55 * smoothstep(0., .15, age)); }
+    else { cell = vec2(floor(sd * 5.99), 0.); S = s + .2; }
+  } else if (k < 1.5) { cell = vec2(floor(sd * 5.99), 0.); S = 2.2 * s + .1; }
+  else { cell = vec2(floor(sd * 4.99), 3.); S = 1.9 * s * (.3 + .7 * smoothstep(0., 45., age)); }
+  float c = cos(rot), si = sin(rot); vec2 l = (cr - org) * S * .5;
+  vec2 w = a.xy + vec2(c * l.x - si * l.y, si * l.x + c * l.y);
+  uv = (cell + vec2(.5 + cr.x * .5, .5 - cr.y * .5)) * (170. / 1024.);
+  vec2 sc = (w - cam) * z * dpr; gl_Position = vec4(2. * sc.x / res.x, -2. * sc.y / res.y, 0., 1.);
+}`;
+  const GFS = `#version 300 es
+precision highp float;
+uniform sampler2D SG; uniform float fz; in vec2 uv; flat in float age; out vec4 o;
+void main() { vec4 c = texture(SG, uv); float dry = smoothstep(6., 160., age);
+  c.rgb *= mix(vec3(1.12, 1., 1.), vec3(.48, .38, .36), dry); o = c * fz * mix(1., .85, dry); }`;
   const DVS = `#version 300 es
 void main() { vec2 v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(v * 2. - 1., 0., 1.); }`;
   const DFS = `#version 300 es
@@ -552,14 +621,25 @@ precision mediump float; uniform vec4 c; out vec4 o; void main() { o = c; }`;
     const loc = {}; for (const n of names) loc[n] = gl.getUniformLocation(p, n); return { p, loc };
   }
   const SP = prog(VS, FS, ['cam', 'res', 'z', 'dpr', 'al', 'T', 'fdt', 'pass', 'detail', 'corpse', 'KA', 'KB', 'KC', 'TC', 'aa', 'ATL', 'atlOn']);
-  // peças desenhadas do homem de armas (atlas 1024×512)
-  const atl = { tex: gl.createTexture(), ok: 0 };
-  { const im = new Image(); im.onload = () => { gl.bindTexture(gl.TEXTURE_2D, atl.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  // peças desenhadas: uma camada de 1024×1024 por classe (o homem de armas, 1024×512, ocupa a metade de cima da camada 0)
+  const ATLS = ['homem_de_armas', 'arqueiro_ingles', 'arqueiro_frances', 'besteiro', 'cavaleiro', 'cavalo'];
+  const atl = { tex: gl.createTexture(), ok: 0 }, sang = { tex: gl.createTexture(), ok: 0 };
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, atl.tex); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 11, gl.RGBA8, 1024, 1024, ATLS.length);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  { let left = ATLS.length; ATLS.forEach((n, i) => { const im = new Image(); im.onload = () => {
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, atl.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, im.width, im.height, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      if (--left === 0) { gl.generateMipmap(gl.TEXTURE_2D_ARRAY); atl.ok = 1; } }; im.src = 'img/' + n + '.png'; }); }
+  { const im = new Image(); im.onload = () => { gl.bindTexture(gl.TEXTURE_2D, sang.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); atl.ok = 1; };
-    im.src = 'img/homem_de_armas.png'; }
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); sang.ok = 1; };
+    im.src = 'img/sangue.png'; }
   const BP = prog(SVS, SFS, ['bb', 'tx']);
+  const GP = prog(GVS, GFS, ['cam', 'res', 'z', 'dpr', 'T', 'SG', 'fz']);
+  const GMAX = 65536, decB = gl.createBuffer(), GVAO = gl.createVertexArray(); let gHead = 0, gCount = 0;
+  gl.bindBuffer(gl.ARRAY_BUFFER, decB); gl.bufferData(gl.ARRAY_BUFFER, GMAX * 32, gl.DYNAMIC_DRAW);
+  gl.bindVertexArray(GVAO); for (const l of [0, 1]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, l * 16); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null);
   const DP = prog(DVS, DFS, ['c']);
   const KP = prog(KVS, KFS, ['cam', 'res', 'z', 'dpr', 'pass', 'aa']);
   const AP = prog(AVS, AFS, ['cam', 'res', 'z', 'dpr', 'pass', 'aa', 'stuck', 'detail']);
@@ -607,7 +687,7 @@ precision mediump float; uniform vec4 c; out vec4 o; void main() { o = c; }`;
     gl.bindVertexArray(null);
   }
   function init(m, teams) {
-    N = m.N; have = 0; ccount = 0; dryAt = 20; scount = 0; acount = 0; sacount = 0; mcount = 0; mPrev = new Map();
+    N = m.N; have = 0; ccount = 0; dryAt = 20; scount = 0; acount = 0; sacount = 0; mcount = 0; mPrev = new Map(); gHead = gCount = 0;
     gl.bindBuffer(gl.ARRAY_BUFFER, saB); gl.bufferData(gl.ARRAY_BUFFER, 65536 * 16, gl.DYNAMIC_DRAW);
     gl.bindVertexArray(SAVAO); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
     for (const b of [posA, posB]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, N * 8, gl.DYNAMIC_DRAW); }
@@ -655,6 +735,13 @@ precision mediump float; uniform vec4 c; out vec4 o; void main() { o = c; }`;
     if (m.sa && m.sa.length) { const k = m.sa.length / 3, d = new Float32Array(k * 4); for (let i = 0; i < k; i++) { d[i * 4] = m.sa[i * 3]; d[i * 4 + 1] = m.sa[i * 3 + 1]; d[i * 4 + 2] = m.sa[i * 3 + 2]; }
       if (sacount + k <= 65536) { gl.bindBuffer(gl.ARRAY_BUFFER, saB); gl.bufferSubData(gl.ARRAY_BUFFER, sacount * 16, d); sacount += k; } }
     const n = m.blood ? m.blood.length / 5 : 0;
+    if (n) { // decalques: anel que guarda os últimos 65536 (os mais antigos continuam na textura do chão)
+      const d = new Float32Array(n * 8);
+      for (let i = 0; i < n; i++) { for (let j = 0; j < 4; j++) d[i * 8 + j] = m.blood[i * 5 + j]; d[i * 8 + 4] = m.blood[i * 5 + 4]; d[i * 8 + 5] = m.time; d[i * 8 + 6] = Math.random(); }
+      gl.bindBuffer(gl.ARRAY_BUFFER, decB);
+      for (let o = 0; o < n;) { const k = Math.min(n - o, GMAX - gHead); gl.bufferSubData(gl.ARRAY_BUFFER, gHead * 32, d, o * 8, k * 8); gHead = (gHead + k) % GMAX; o += k; }
+      gCount = Math.min(GMAX, gCount + n);
+    }
     if (n && blood) {
       gl.bindBuffer(gl.ARRAY_BUFFER, bevB); gl.bufferData(gl.ARRAY_BUFFER, m.blood, gl.STREAM_DRAW);
       gl.bindFramebuffer(gl.FRAMEBUFFER, blood.fbo); gl.viewport(0, 0, blood.TW, blood.TH);
@@ -685,13 +772,19 @@ precision mediump float; uniform vec4 c; out vec4 o; void main() { o = c; }`;
     gl.uniform2f(L.cam, cam.x, cam.y); gl.uniform2f(L.res, w, h); gl.uniform1f(L.z, z); gl.uniform1f(L.dpr, dpr); gl.uniform1f(L.al, al);
     gl.uniform1f(L.T, tPrev + (tCur - tPrev) * al); gl.uniform1f(L.fdt, Math.max(.001, tCur - tPrev)); gl.uniform1f(L.pass, pass); gl.uniform1f(L.detail, detail); gl.uniform1f(L.corpse, corpse);
     gl.uniform4fv(L.KA, KA); gl.uniform4fv(L.KB, KB); gl.uniform4fv(L.KC, KC); gl.uniform3fv(L.TC, TCc); gl.uniform1f(L.aa, 1 / (z * dpr));
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atl.tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(L.ATL, 1); gl.uniform1f(L.atlOn, atl.ok);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, atl.tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(L.ATL, 1); gl.uniform1f(L.atlOn, atl.ok);
   }
   // desenha mortos, sombras e vivos; com poucos pixels por metro, volta ao ponto colorido de antes
   function draw(cam, z, dpr, w, h, al) {
     if (!have) return;
     const detail = z * dpr >= 5 ? 1 : 0;
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (gCount && sang.ok && z * dpr >= 3) {
+      const L = GP.loc; gl.useProgram(GP.p); gl.uniform2f(L.cam, cam.x, cam.y); gl.uniform2f(L.res, w, h); gl.uniform1f(L.z, z); gl.uniform1f(L.dpr, dpr);
+      gl.uniform1f(L.T, tPrev + (tCur - tPrev) * al); gl.uniform1f(L.fz, Math.min(1, (z * dpr - 3) / 4));
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, sang.tex); gl.uniform1i(L.SG, 3); gl.activeTexture(gl.TEXTURE0);
+      gl.bindVertexArray(GVAO); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, gCount);
+    }
     if (ccount) { common(cam, z, dpr, w, h, 1, 1, detail, 1); gl.bindVertexArray(CVAO); gl.vertexAttribI4ui(3, 0, 0, 0, 0); gl.vertexAttribI4ui(4, 0, 0, 0, 0); gl.vertexAttribI4ui(5, 0, 0, 0, 255); gl.vertexAttribI4ui(6, 0, 0, 0, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ccount); }
     if (scount) {
       gl.useProgram(KP.p); gl.uniform2f(KP.loc.cam, cam.x, cam.y); gl.uniform2f(KP.loc.res, w, h); gl.uniform1f(KP.loc.z, z); gl.uniform1f(KP.loc.dpr, dpr); gl.uniform1f(KP.loc.aa, 1 / (z * dpr));
