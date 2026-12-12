@@ -5,7 +5,7 @@ function HosteGfx(gl) {
   const VS = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in vec2 p0; layout(location=1) in vec2 p1; layout(location=2) in uvec4 an; layout(location=3) in uvec4 sa; layout(location=4) in uvec4 an2; layout(location=5) in uvec4 an3; layout(location=6) in uvec4 an4;
-uniform vec2 cam, res; uniform float z, dpr, al, T, fdt, pass, detail, corpse;
+uniform vec2 cam, res; uniform float z, dpr, al, T, fdt, pass, detail, corpse, layer;
 uniform vec4 KA[16], KB[16], KC[16]; uniform vec3 TC[2];
 out vec2 lp; flat out ivec4 I; flat out vec4 F; flat out ivec4 W;
 flat out vec3 cTab, cArm, cSkin, cHair, cHorse, cDot; flat out vec2 SO; flat out ivec4 X2; flat out ivec4 X3; flat out ivec4 X4; flat out vec2 MV;
@@ -24,6 +24,7 @@ void main() {
     vec2 cs = abs(pos - cam) * z * dpr; float mg = 4.5 * z * dpr + 24.;
     if (cs.x > res.x * .5 + mg || cs.y > res.y * .5 + mg) { gl_Position = vec4(2., 2., 2., 1.); return; } // fora da tela
     st = int(an.y & 7u); bits = int(an.y >> 3u);
+    if (layer > -.5 && ((st >= 6) != (layer < .5))) { gl_Position = vec4(2., 2., 2., 1.); return; } // camada 0: caídos e rendidos (no chão); camada 1: quem está em pé, por cima
     kit = int(sa.y); team = int(sa.x); seed = float(sa.w) / 255.;
     if (int(sa.z & 7u) >= 3) bits |= 32; if ((sa.z & 16u) != 0u) bits |= 64;
     ang = float(an.x) / 256. * 6.2831853;
@@ -648,7 +649,7 @@ precision mediump float; uniform vec4 c; out vec4 o; void main() { o = c; }`;
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const loc = {}; for (const n of names) loc[n] = gl.getUniformLocation(p, n); return { p, loc };
   }
-  const SP = prog(VS, FS, ['cam', 'res', 'z', 'dpr', 'al', 'T', 'fdt', 'pass', 'detail', 'corpse', 'KA', 'KB', 'KC', 'TC', 'aa', 'ATL', 'atlOn']);
+  const SP = prog(VS, FS, ['cam', 'res', 'z', 'dpr', 'al', 'T', 'fdt', 'pass', 'detail', 'corpse', 'layer', 'KA', 'KB', 'KC', 'TC', 'aa', 'ATL', 'atlOn']);
   // peças desenhadas: uma camada de 1024×1024 por classe (o homem de armas, 1024×512, ocupa a metade de cima da camada 0)
   const ATLS = ['homem_de_armas', 'arqueiro_ingles', 'arqueiro_frances', 'besteiro', 'cavaleiro', 'cavalo', 'poses'];
   const atl = { tex: gl.createTexture(), ok: 0 }, sang = { tex: gl.createTexture(), ok: 0 };
@@ -798,7 +799,7 @@ precision mediump float; uniform vec4 c; out vec4 o; void main() { o = c; }`;
   function common(cam, z, dpr, w, h, al, pass, detail, corpse) {
     const L = SP.loc; gl.useProgram(SP.p);
     gl.uniform2f(L.cam, cam.x, cam.y); gl.uniform2f(L.res, w, h); gl.uniform1f(L.z, z); gl.uniform1f(L.dpr, dpr); gl.uniform1f(L.al, al);
-    gl.uniform1f(L.T, tPrev + (tCur - tPrev) * al); gl.uniform1f(L.fdt, Math.max(.001, tCur - tPrev)); gl.uniform1f(L.pass, pass); gl.uniform1f(L.detail, detail); gl.uniform1f(L.corpse, corpse);
+    gl.uniform1f(L.T, tPrev + (tCur - tPrev) * al); gl.uniform1f(L.fdt, Math.max(.001, tCur - tPrev)); gl.uniform1f(L.pass, pass); gl.uniform1f(L.detail, detail); gl.uniform1f(L.corpse, corpse); gl.uniform1f(L.layer, -1);
     gl.uniform4fv(L.KA, KA); gl.uniform4fv(L.KB, KB); gl.uniform4fv(L.KC, KC); gl.uniform3fv(L.TC, TCc); gl.uniform1f(L.aa, 1 / (z * dpr));
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, atl.tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(L.ATL, 1); gl.uniform1f(L.atlOn, atl.ok);
   }
@@ -822,7 +823,8 @@ precision mediump float; uniform vec4 c; out vec4 o; void main() { o = c; }`;
     }
     if (sacount && z * dpr >= 2) arrows(SAVAO, sacount, 1, cam, z, dpr, w, h, detail);
     gl.bindVertexArray(VAO);
-    common(cam, z, dpr, w, h, al, 1, detail, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N);
+    common(cam, z, dpr, w, h, al, 1, detail, 0); // primeiro quem está no chão, depois quem está em pé: quem anda passa por cima de quem caiu
+    gl.uniform1f(SP.loc.layer, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N); gl.uniform1f(SP.loc.layer, 1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, N); gl.uniform1f(SP.loc.layer, -1);
     if (mcount) { gl.bindVertexArray(MVAO); gl.vertexAttribI4ui(5, 0, 0, 0, 255); gl.vertexAttribI4ui(6, 0, 0, 0, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mcount); }
     if (acount) arrows(ARVAO, acount, 0, cam, z, dpr, w, h, detail);
     gl.bindVertexArray(null); gl.disable(gl.BLEND);

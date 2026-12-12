@@ -571,7 +571,7 @@ function createSim(post) {
     for (let cy = gy - 1; cy <= gy + 1; cy++) { if (cy < 0 || cy >= GH) continue; for (let cx = gx - 1; cx <= gx + 1; cx++) { if (cx < 0 || cx >= GW) continue;
       const c = cy * GW + cx, st = cellStart[c], en = st + cellCount[c];
       for (let k = st; k < en; k++) { const j = sorted[k]; if (!ALIVE[j] || ST[j] === S_DOWN) continue; const dx = X[j] - x, dy = Y[j] - y, d2 = dx * dx + dy * dy, q = d2 * (riding(j) ? 1 : 2.4);
-        if (q < bd) { bd = q; best = j; } if (d2 < nd) { nd = d2; near = j; } if (d2 < 9 && BST[j] < 0 && !riding(j) && DUCK[j] <= 0 && rnd() < .35 + FEAR[j]) DUCK[j] = 1 + rnd() * (.6 + FEAR[j]); } } }
+        if (q < bd) { bd = q; best = j; } if (d2 < nd) { nd = d2; near = j; } if (d2 < 9 && BST[j] < 0 && !riding(j)) { const r = DUCK[j] <= 0 ? rnd() : 1; if (DUCK[j] < 0) { if (r < .35 + FEAR[j]) rnd(); DUCK[j] = 1; } else if (r < .35 + FEAR[j]) DUCK[j] = 1 + rnd() * (.6 + FEAR[j]); else if (DUCK[j] > 0 && DUCK[j] < .9) DUCK[j] = .9; } } } } // sob a chuva de flechas fica abaixado; não levanta e abaixa a cada flecha
     if (near >= 0) { TER[TEAM[near] * FS + fcOf(x, y)] += .012; FEAR[near] += .01; }
     if (best < 0 || rnd() > .6) { if (sarN < 65536) { const o = sarN++ * 3; SAR[o] = x; SAR[o + 1] = y; SAR[o + 2] = Math.atan2(AY1[a] - AY0[a], AX1[a] - AX0[a]); } return; }
     const j = best, st = ST[j], u = UNIT[j], kj = KIT[j]; DBG.hit[TEAM[j]]++;
@@ -842,7 +842,7 @@ function createSim(post) {
     let dvx = rVX, dvy = rVY;
     const vlen = Math.sqrt(dvx * dvx + dvy * dvy);
     if (vlen > .1) { const slope = (gxh * dvx + gyh * dvy) / vlen; if (slope > 0) { const f = slope * 3 < .5 ? 1 - slope * 3 : .5; dvx *= f; dvy *= f; } }
-    if (DUCK[i] > 0) DUCK[i] -= DT; if (HREAR[i] > 0) HREAR[i] -= DT;
+    if (DUCK[i] !== 0) { DUCK[i] -= DT; if (DUCK[i] < -1.5) DUCK[i] = 0; } if (HREAR[i] > 0) HREAR[i] -= DT; // negativo: levantou há pouco, a próxima flecha o faz abaixar de novo sem sortear
     const ofx = FAX[i], ofy = FAY[i], ovx = VX[i], ovy = VY[i];
     {
       const mu = .62 - .3 * MUD[tc] / 255, m0 = MASS[i] + (horse ? 550 : 0);
@@ -913,7 +913,7 @@ function createSim(post) {
     }
     { // pesos das poses, com subida e descida graduais
       const stv = ST[i], calm = BST[i] < 0 && (stv === S_FORM || stv === S_HES || stv === S_FRZ) && !horse;
-      const tD = calm && DUCK[i] > 0 ? 1 : 0; WDK[i] += (tD - WDK[i]) * (tD > WDK[i] ? .3 : .12);
+      const tD = calm && DUCK[i] > 0 ? 1 : 0; WDK[i] += (tD - WDK[i]) * (tD > WDK[i] ? .3 : .07);
       const tP = stv === S_DOWN || horse ? 0 : c01((PRESS[i] - .4) / .5); WPN[i] += (tP - WPN[i]) * .15;
       const asp = Math.sqrt(AVX[i] * AVX[i] + AVY[i] * AVY[i]), tB = calm && STAM[i] < .2 && (asp < .3 || (WBR[i] > .5 && asp < .6)) ? c01((.2 - STAM[i]) / .12) : 0; WBR[i] += (tB - WBR[i]) * .08;
     }
