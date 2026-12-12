@@ -22,10 +22,10 @@ button.on{background:#6a5428}a{color:#d9b870}
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
 const W=new Worker('caixa-worker.js');
-const P={porFileira:12,fileiras:3,espaco:.9,forca:140,massa:2.5,coragem:.5,pressao:.25,folego:1,tempo:1,arm:['placa','malha'],arcos:true};
+const P={porFileira:12,fileiras:3,espaco:.9,forca:300,massa:2.5,coragem:.5,pressao:.25,folego:1,tempo:1,arm:['placa','malha'],arcos:true};
 const ARMS=['placa','malha','gambeson','nenhuma'];
 const CTRL=[['porFileira','homens por fileira',2,100,1,1],['fileiras','fileiras',1,5,1,1],['espaco','espaço entre homens (m)',.6,1.6,.05,1],
- ['forca','força dos braços (N·m)',40,200,5,0],['massa','peso da cabeça da acha (kg)',1,5,.25,0],['coragem','coragem',0,1,.05,0],['pressao','pressão das fileiras de trás',0,1,.05,0],
+ ['forca','força do corpo no golpe (N·m)',80,450,10,0],['massa','peso da cabeça da acha (kg)',1,5,.25,0],['coragem','coragem',0,1,.05,0],['pressao','pressão das fileiras de trás',0,1,.05,0],
  ['folego','fôlego',.3,3,.1,0],['tempo','velocidade do tempo',.05,1,.05,0]];
 const sl=document.getElementById('sl');
 sl.innerHTML=CTRL.map(([k,l,a,b,s])=>`<label>${l}: <span id="v_${k}">${P[k]}</span><input type="range" id="s_${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></label>`).join('');

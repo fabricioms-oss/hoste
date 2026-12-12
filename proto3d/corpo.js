@@ -61,7 +61,7 @@ function bake(P){
   return[M4.B(crs(y1,z1),y1,z1,S),M4.B(crs(y2,z2),y2,z2,E)]};
  [M[4],M[5]]=arm([-.22,.42,0],G,[-.35,-.85,-.25]);[M[6],M[7]]=arm([.22,.42,0],add(G,sc(D,GRIP2)),[.35,-.85,-.25]);
  const pi=M4.inv(pel),rel=M.map((m,b)=>b===1?pel:M4.mul(pi,m));
- return{rel,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
+ return{rel,M,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
 }
 // linhas da textura de ossos
 const ROW={idle:0,walk:1,over:17,side:37,rise:57,fall:77},NF=20,NROWS=97;
