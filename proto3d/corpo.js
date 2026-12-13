@@ -24,7 +24,7 @@ const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4)o=sub(fb,sc
 // ossos: 0 raiz 1 pelve 2 lombar/abdome 3 cabeça 4 braçoD 5 antebraçoD 6 braçoE 7 antebraçoE 8 coxaD 9 canelaD 10 coxaE 11 canelaE 12 acha
 //        13 tórax 14 pescoço 15 clavícula D 16 clavícula E 17 pé D 18 pé E 19 espada 20 adaga rondel
 const NB=21, LA=0.29, LB=0.29, GRIP2=0.55, LC=0.45, LS=0.45;
-const BASE={sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
+const BASE={roll:0,rz:0,sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
 const GUARD={};
 const PORT={g:[-.12,.1,.22],d:nrm([.15,.95,.25]),e:[0,0,1]};
 function pose(o){const p={};for(const k in BASE)p[k]=Array.isArray(BASE[k])?BASE[k].slice():BASE[k];for(const k in o)p[k]=Array.isArray(o[k])?o[k].slice():o[k];p.d=nrm(p.d);return p}
@@ -58,7 +58,8 @@ function ik2(S,T,pole,a,b,dmin){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1)
  const E=add(S,add(sc(n,a*ca),sc(p,a*sa)));const H=add(E,sc(nrm(sub(T,E)),b));return[E,H]}
 function bake(P){
  // queda: o corpo gira em volta dos pés na direção do empurrão (fd = direção no corpo, fa = quanto já tombou)
- const root=P.fa!=null?M4.mul(M4.T(0,P.ry,0),M4.mul(M4.RY(P.fd-Math.PI),M4.mul(M4.RX(-P.fa),M4.RY(Math.PI-P.fd)))):M4.mul(M4.T(0,P.ry,0),M4.RX(P.rp));
+ // roll: giro do corpo em volta do próprio eixo (rolar de costas para de bruços); rz: desloca a raiz (o quadril fica onde está)
+ const root=P.fa!=null?M4.mul(M4.T(0,P.ry,P.rz||0),M4.mul(M4.RY(P.fd-Math.PI),M4.mul(M4.RX(-P.fa),M4.mul(M4.RY(Math.PI-P.fd),M4.RY(P.roll||0))))):M4.mul(M4.T(0,P.ry,0),M4.RX(P.rp));
  const pel=M4.mul(root,M4.mul(M4.T(0,.95+P.py,P.pz||0),M4.mul(M4.RY(P.pyaw),M4.RX(P.pp))));
  // coluna em duas partes, dentro dos limites
  const tw=clampR(P.ty,-ROM.twist,ROM.twist),fx=clampR(P.tp,ROM.ext,ROM.flex),sd=clampR(P.tr,-ROM.side,ROM.side);
@@ -78,7 +79,16 @@ function bake(P){
  const ft=(A,hl)=>M4.mul(M4.T(A[0],A[1],A[2]),M4.mul(M4.RY(pyw*.6),M4.RX(-clampR(hl,0,.87))));
  M[17]=ft(aR,P.fR?Math.max(0,aR[1]-.07)*4:0);M[18]=ft(aL,P.fL?Math.max(0,aL[1]-.07)*4:0);
  // acha: no corpo (gb/db/eb, vindo da física) ou relativa ao tórax (poses antigas)
- const G=P.gb||M4.p(tor,P.g),D=P.db?nrm(P.db):nrm(M4.v(tor,P.d)),Z=ortho(P.eb||M4.v(tor,P.e),D,M4.v(tor,[0,0,1]));
+ let G=P.gb||M4.p(tor,P.g);const D=P.db?nrm(P.db):nrm(M4.v(tor,P.d)),Z=ortho(P.eb||M4.v(tor,P.e),D,M4.v(tor,[0,0,1]));
+ // as duas mãos ficam na haste: a de trás alcança o punho (senão a acha vem até ela); a da frente desliza pela haste
+ // até um ponto que o braço alcança (como se faz com a acha); se nenhum ponto serve, a acha chega mais perto do corpo
+ let g2=GRIP2;
+ if(!P.hRb&&!P.hR&&!P.hLb&&!P.hL){const RCH=.565,SR=M4.p(tor,[-.22,.24,0]),SL=M4.p(tor,[.22,.24,0]);
+  let v=sub(G,SR),dl=len(v);if(dl>RCH)G=add(SR,sc(v,RCH/dl));
+  const w=sub(G,SL),b2=dot(w,D),c2=dot(w,w)-RCH*RCH,disc=b2*b2-c2;
+  if(disc>=0){const t0=-b2-Math.sqrt(disc),t1=-b2+Math.sqrt(disc),lo=Math.max(.3,t0),hi=Math.min(.9,t1);
+   if(lo<=hi)g2=Math.max(lo,Math.min(hi,GRIP2));else g2=Math.max(.3,Math.min(.9,-b2))}else g2=Math.max(.3,Math.min(.9,-b2));
+  const H2=add(G,sc(D,g2)),u=sub(H2,SL),du=len(u);if(du>RCH){const mv=sc(u,-(du-RCH)/du);G=add(G,mv)}}
  M[12]=M4.B(crs(D,Z),D,Z,sub(G,sc(D,P.mao||0)));
  const fw=M4.v(tor,[0,0,1]),up=M4.v(tor,[0,1,0]);
  // braço: a clavícula sobe e recua quando a mão vai alto ou para trás (mão atrás da orelha), e o ombro vai junto
@@ -86,16 +96,17 @@ function bake(P){
   const hi=clampR((dot(sub(T,S0),up)+.05)/.45,0,1),back=clampR(-dot(sub(T,S0),fw)/.35,0,1);
   const el=.42*hi,rt=.35*back;
   const cl=M4.mul(tor,M4.mul(M4.T(side*.04,.2,0),M4.mul(M4.RY(side*rt),M4.RZ(side*el))));M[cb]=cl;
-  const S=M4.p(cl,[side*.18,.02,0]),[E,H]=ik2(S,T,M4.v(tor,pole),LA,LB,ROM.elbowMin);
+  // cotovelo: com a mão baixa aponta para baixo e para trás; com a mão acima do ombro abre para o lado e sobe (como no golpe de cima real)
+  const pl=add(sc(pole,1-hi),sc([side*.85,.3,-.12],hi)),S=M4.p(cl,[side*.18,.02,0]),[E,H]=ik2(S,T,M4.v(tor,pl),LA,LB,ROM.elbowMin);
   const y1=nrm(sub(S,E)),z1=ortho(fw,y1,[0,1,0]),y2=nrm(sub(E,H)),z2=ortho(fw,y2,[0,1,0]);
   return[M4.B(crs(y1,z1),y1,z1,S),M4.B(crs(y2,z2),y2,z2,E)]};
  // mãos livres (largou a acha, rendido, arrastando): alvo no referencial do tórax
  // armas de uma mão: na mão (sw/dg = g,d,e no corpo) ou na bainha
  const um=(A,b,bain)=>{if(A){const Dd=nrm(A.d),Zz=ortho(A.e||[0,1,0],Dd,[0,0,1]);M[b]=M4.B(crs(Dd,Zz),Dd,Zz,A.g)}else M[b]=M4.mul(pel,M4.mul(M4.T(bain[0],bain[1],bain[2]),M4.RX(Math.PI)))};
  um(P.sw,19,[.24,.1,-.04]);um(P.dg,20,[-.22,.07,.02]);
- [M[4],M[5]]=arm(-1,P.hRb||(P.hR?M4.p(tor,P.hR):G),[-.35,-.85,-.25],15);[M[6],M[7]]=arm(1,P.hLb||(P.hL?M4.p(tor,P.hL):add(G,sc(D,GRIP2))),[.35,-.85,-.25],16);
+ [M[4],M[5]]=arm(-1,P.hRb||(P.hR?M4.p(tor,P.hR):G),[-.35,-.85,-.25],15);[M[6],M[7]]=arm(1,P.hLb||(P.hL?M4.p(tor,P.hL):add(G,sc(D,g2))),[.35,-.85,-.25],16);
  const pi=M4.inv(pel),rel=M.map((m,b)=>b===1?pel:M4.mul(pi,m));
- return{rel,M,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
+ return{rel,M,g2,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
 }
 // linhas da textura de ossos
 const ROW={idle:0,walk:1,over:17,side:37,rise:57,fall:77},NF=20,NROWS=97;
