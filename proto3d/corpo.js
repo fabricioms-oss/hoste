@@ -3,20 +3,27 @@
 'use strict';
 // ================= matemática (mat4 coluna-maior) =================
 const M4={
- id(){const m=new Float32Array(16);m[0]=m[5]=m[10]=m[15]=1;return m},
- mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o},
+ id(){return[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},   // vetor comum: criar Float32Array é caro no V8
+ mul(a,b){const a0=a[0],a1=a[1],a2=a[2],a3=a[3],a4=a[4],a5=a[5],a6=a[6],a7=a[7],a8=a[8],a9=a[9],a10=a[10],a11=a[11],a12=a[12],a13=a[13],a14=a[14],a15=a[15];
+  const b0=b[0],b1=b[1],b2=b[2],b3=b[3],b4=b[4],b5=b[5],b6=b[6],b7=b[7],b8=b[8],b9=b[9],b10=b[10],b11=b[11],b12=b[12],b13=b[13],b14=b[14],b15=b[15];
+  return[a0*b0+a4*b1+a8*b2+a12*b3,a1*b0+a5*b1+a9*b2+a13*b3,a2*b0+a6*b1+a10*b2+a14*b3,a3*b0+a7*b1+a11*b2+a15*b3,
+   a0*b4+a4*b5+a8*b6+a12*b7,a1*b4+a5*b5+a9*b6+a13*b7,a2*b4+a6*b5+a10*b6+a14*b7,a3*b4+a7*b5+a11*b6+a15*b7,
+   a0*b8+a4*b9+a8*b10+a12*b11,a1*b8+a5*b9+a9*b10+a13*b11,a2*b8+a6*b9+a10*b10+a14*b11,a3*b8+a7*b9+a11*b10+a15*b11,
+   a0*b12+a4*b13+a8*b14+a12*b15,a1*b12+a5*b13+a9*b14+a13*b15,a2*b12+a6*b13+a10*b14+a14*b15,a3*b12+a7*b13+a11*b14+a15*b15]},   // mesma conta, sem laços
  T(x,y,z){const m=M4.id();m[12]=x;m[13]=y;m[14]=z;return m},
  RX(a){const m=M4.id(),c=Math.cos(a),s=Math.sin(a);m[5]=c;m[6]=s;m[9]=-s;m[10]=c;return m},
  RY(a){const m=M4.id(),c=Math.cos(a),s=Math.sin(a);m[0]=c;m[2]=-s;m[8]=s;m[10]=c;return m},
  RZ(a){const m=M4.id(),c=Math.cos(a),s=Math.sin(a);m[0]=c;m[1]=s;m[4]=-s;m[5]=c;return m},
- B(x,y,z,t){const m=M4.id();m.set(x,0);m.set(y,4);m.set(z,8);m[12]=t[0];m[13]=t[1];m[14]=t[2];return m},
+ B(x,y,z,t){return[x[0],x[1],x[2],0,y[0],y[1],y[2],0,z[0],z[1],z[2],0,t[0],t[1],t[2],1]},
  inv(m){const o=M4.id();for(let r=0;r<3;r++)for(let c=0;c<3;c++)o[c*4+r]=m[r*4+c];
   for(let r=0;r<3;r++)o[12+r]=-(o[r]*m[12]+o[4+r]*m[13]+o[8+r]*m[14]);return o},
  p(m,v){return[m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12],m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13],m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14]]},
  v(m,v){return[m[0]*v[0]+m[4]*v[1]+m[8]*v[2],m[1]*v[0]+m[5]*v[1]+m[9]*v[2],m[2]*v[0]+m[6]*v[1]+m[10]*v[2]]},
 };
+// Math.hypot é lento no V8; a conta é a mesma
+const hyp=(a,b,c=0)=>Math.sqrt(a*a+b*b+c*c);
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],sc=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
-const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(a[0],a[1],a[2]),nrm=a=>sc(a,1/(len(a)||1));
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]),nrm=a=>sc(a,1/(len(a)||1));
 const crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4)o=sub(fb,sc(ax,dot(fb,ax)));return nrm(o)};
 
@@ -56,6 +63,7 @@ const clampR=(v,a,b)=>Math.max(a,Math.min(b,v));
 function ik2(S,T,pole,a,b,dmin){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1));d=Math.min(a+b-1e-3,Math.max(dmin||.05,d));
  const ca=(a*a+d*d-b*b)/(2*a*d),sa=Math.sqrt(Math.max(0,1-ca*ca));const p=ortho(pole,n,[0,-1,0]);
  const E=add(S,add(sc(n,a*ca),sc(p,a*sa)));const H=add(E,sc(nrm(sub(T,E)),b));return[E,H]}
+const BAKE_Z0=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1];
 function bake(P){
  // queda: o corpo gira em volta dos pés na direção do empurrão (fd = direção no corpo, fa = quanto já tombou)
  // roll: giro do corpo em volta do próprio eixo (rolar de costas para de bruços); rz: desloca a raiz (o quadril fica onde está)
@@ -127,10 +135,12 @@ function bake(P){
  um(P.sw,19,[.24,.1,-.04]);um(P.dg,20,[-.22,.07,.02]);um(P.ml,21,[.05,-.3,-.2]);um(P.arco,22,[0,0,-.18]);
  const tq=P.troca||0;   // troca: 0 = mão direita atrás, 1 = esquerda atrás (deslizam uma pela outra)
  [M[4],M[5]]=arm(-1,P.hRb||(P.hR?M4.p(tor,P.hR):add(G,sc(D,g2*tq))),[-.35,-.85,-.25],15);[M[6],M[7]]=arm(1,P.hLb||(P.hL?M4.p(tor,P.hL):add(G,sc(D,g2*(1-tq)))),[.35,-.85,-.25],16);
- const pi=M4.inv(pel),rel=M.map((m,b)=>b===1?pel:M4.mul(pi,m));
  // arma que o homem não carrega: some do desenho (escala zero); a física continua sem ela
- const Z0=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1];if(P.semAcha)rel[12]=Z0;if(!P.ml&&!P.temMalho)rel[21]=Z0;if(P.semEspada)rel[19]=Z0;if(!P.arco)rel[22]=Z0;
- return{rel,M,g2,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
+ const Z0=BAKE_Z0,esc=[];if(P.semAcha)esc[12]=1;if(!P.ml&&!P.temMalho)esc[21]=1;if(P.semEspada)esc[19]=1;if(!P.arco)esc[22]=1;
+ const mdl=M.map((m,b)=>esc[b]?Z0:m);   // matrizes no espaço do homem, prontas para a GPU (sem multiplicar pela pelve lá)
+ // relativas à pelve: só calculadas se alguém pedir (o desenho usa mdl)
+ let rel=null;
+ return{get rel(){if(!rel){const pi=M4.inv(pel);rel=M.map((m,b)=>esc[b]?Z0:b===1?pel:M4.mul(pi,m))}return rel},mdl,M,g2,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
 }
 // linhas da textura de ossos
 const ROW={idle:0,walk:1,over:17,side:37,rise:57,fall:77},NF=20,NROWS=97;
