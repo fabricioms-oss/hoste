@@ -21,7 +21,7 @@ body.oculto #hud,body.oculto #pan,body.oculto #ov{display:none}
 let paused=false;
 // demonstração: o boneco parado não apara (a acha dele não conta como obstáculo), para a técnica aparecer inteira
 {const c0=colide;colide=function(...a){const r=c0(...a);return r&&r.tipo==='arma'?null:r}}
-const TECS=['lâmina de cima','martelo de cima','lâmina diagonal dir.','lâmina diagonal esq.','lâmina lado dir.','lâmina lado esq.','lâmina baixo dir.','lâmina de baixo','estocada','meia-haste','coice (ponta de baixo)','gancho dir.','varrida dir.','espada: oberhau','espada: oberhauE','espada: unterhau','espada: mittelhau','espada: estocada','espada: meia','espada: mord','espada: umaCima'];
+const TECS=['lâmina de cima','martelo de cima','lâmina diagonal dir.','lâmina diagonal esq.','lâmina lado dir.','lâmina lado esq.','lâmina baixo dir.','lâmina de baixo','estocada','meia-haste','coice (ponta de baixo)','gancho dir.','varrida dir.'].concat(Object.keys(TEC_E).map(k=>'espada: '+k));
 let atual=TECS[0],A,B,espera=0,info='';const DIST={};   // distância de cada técnica: aproxima até ela alcançar o alvo
 const bt=document.getElementById('bt');
 for(const t of TECS){const b=document.createElement('button');b.textContent=t;b.onclick=()=>{atual=t;[...bt.children].forEach(x=>x.classList.toggle('on',x===b));montar()};bt.appendChild(b)}
@@ -34,7 +34,7 @@ function ciclo(dt){
  for(const m of men){if(!(esp&&m===A))curar(m);m.cool=99;m.wounds=0;m.down=false;m.fall=0;m.fear=0;m.flee=false;m.stun=0;m.stam=1;m.equil=1;m.tropeco=0;m.congela=0;m.x=0;m.vx*=.5;m.vz*=.5}
  B.z=1.2;B.yaw=Math.PI;B.st='marcha';B.vx=B.vz=0;A.yaw=0;
  if(esp){A.tgt=B;A.z+=(-.15-A.z)*Math.min(1,dt*4);const sa=A.sa;sa.forca=atual.slice(8);if(sa.st==='guarda'){espera-=dt;if(espera<=0){A.cool=0;decideEspada(A,B,1.35);espera=.9}}
-  if(sa.peg==='uma'&&sa.forca!=='umaCima'){A.ff.bD=0;A.ff.bE=0}if(sa.forca==='umaCima')A.ff.bE=.9;info=`${sa.forca}: ${sa.st} · pegada ${sa.peg}`;return}
+  A.ff.bD=0;A.ff.bE=TEC_E[sa.forca].peg==='uma'?.9:0;info=`${TEC_E[sa.forca].nome}: ${sa.st} · pegada ${sa.peg}`;return}
  if(A.st==='guarda'||A.st==='marcha'){const dz=-(DIST[atual]||2.4)+1.2;A.z+=(dz-A.z)*Math.min(1,dt*4);espera-=dt;
   if(espera<=0){planejar(A,B);const c=A.cands.find(c=>c.nome===atual);if(c&&!c.hit&&(DIST[atual]||2.4)>1.5){DIST[atual]=(DIST[atual]||2.4)-.1;espera=.2;info=`${c.nome}: aproximando…`;return}
    if(c){A.plan=c;A.face=c.face||'lamina';A.st='preparo';A.t=0;A.hitThis=false;info=`${c.nome}: ${c.hit?'chega ao alvo, '+(c.E|0)+' J':'não chega ao alvo daqui'}`}espera=1.1}}}
