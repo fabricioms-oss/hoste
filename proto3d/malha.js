@@ -83,7 +83,7 @@ prim(3,0,6,[[-.02,.1,.11,-.005],[.05,.115,.125],[.14,.118,.128],[.22,.095,.105,-
 prim(3,0,6,[[.07,.085,.08,.125],[.15,.045,.05,.115],[.2,.012,.012,.11]],'z');
 caixa([3,4,0,.165,.125,.1,.016,.07],6);caixa([3,5,0,.31,-.02,.04,.07,.18],6);
 // 4) armas, bainhas (as mesmas caixas)
-for(const bx of ESS.concat(DET))if(bx[0]===12||bx[0]===19||bx[0]===20||(bx[0]===1&&bx[1]===4))caixa(bx,0);
+for(const bx of ESS.concat(DET))if(bx[0]===12||bx[0]===19||bx[0]===20||bx[0]===21||bx[0]===22||(bx[0]===1&&bx[1]===4))caixa(bx,0);
 const IM_N=IM.length-IM_LOD;
 const VMF=new Float32Array(VM),IMU=new Uint16Array(IM);
 // cores por soldado (a paleta inclui todas): pele, cabelo, camisa de linho, calça de lã

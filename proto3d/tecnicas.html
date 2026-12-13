@@ -21,7 +21,7 @@ body.oculto #hud,body.oculto #pan,body.oculto #ov{display:none}
 let paused=false;
 // demonstração: o boneco parado não apara (a acha dele não conta como obstáculo), para a técnica aparecer inteira
 {const c0=colide;colide=function(...a){const r=c0(...a);return r&&r.tipo==='arma'?null:r}}
-const TECS=['lâmina de cima','martelo de cima','lâmina diagonal dir.','lâmina diagonal esq.','lâmina lado dir.','lâmina lado esq.','lâmina baixo dir.','lâmina de baixo','estocada','meia-haste','coice (ponta de baixo)','gancho dir.','varrida dir.'].concat(Object.keys(TEC_E).map(k=>'espada: '+k));
+const TECS=['lâmina de cima','martelo de cima','lâmina diagonal dir.','lâmina diagonal esq.','lâmina lado dir.','lâmina lado esq.','lâmina baixo dir.','lâmina de baixo','estocada','meia-haste','coice (ponta de baixo)','gancho dir.','varrida dir.'].concat(Object.keys(TEC_E).map(k=>'espada: '+k)).concat(Object.keys(TEC_A).map(k=>'adaga: '+k)).concat(Object.keys(TEC_M).map(k=>'malho: '+k));
 let atual=TECS[0],A,B,espera=0,info='';const DIST={};   // distância de cada técnica: aproxima até ela alcançar o alvo
 const bt=document.getElementById('bt');
 for(const t of TECS){const b=document.createElement('button');b.textContent=t;b.onclick=()=>{atual=t;[...bt.children].forEach(x=>x.classList.toggle('on',x===b));montar()};bt.appendChild(b)}
@@ -30,7 +30,19 @@ function montar(){P.porFileira=2;P.fileiras=1;P.unidade=false;resetCaixa();men=[
  for(const m of men){m.x=0;m.vx=m.vz=0;m.papel='linha';m.cool=99}A.z=-1.2;A.yaw=0;B.z=1.2;B.yaw=Math.PI;espera=.4}
 function ciclo(dt){
  const esp=atual.startsWith('espada: ');
- if(esp){const sa=A.sa;curar(A);A.sa=sa;A.larga=true;A.armaChao={x:A.x+.6,z:A.z-.3,dx:1,dz:0};if(!A.sa)sacar(A,'espada');}
+ const mlh=atual.startsWith('malho: ');A.arq=mlh;A.arm=mlh?'gambeson':null;
+ if(mlh){let sa=A.sa;curar(A);if(sa&&sa.tipo!=='malho')sa=null;A.sa=sa;A.larga=true;A.armaChao=null;if(!A.sa)sacar(A,'malho');
+  for(const m of men)if(m!==A)curar(m);for(const m of men){m.cool=99;m.wounds=0;m.down=false;m.fall=0;m.fear=0;m.flee=false;m.stun=0;m.stam=1;m.equil=1;m.tropeco=0;m.congela=0;m.x=0;m.vx*=.5;m.vz*=.5}
+  B.z=1.2;B.yaw=Math.PI;B.st='marcha';B.vx=B.vz=0;A.yaw=0;A.tgt=B;const T=TEC_M[atual.slice(7)];A.z+=((T.peg==='curta'?.35:-.15)-A.z)*Math.min(1,dt*4);sa=A.sa;sa.forca=atual.slice(7);
+  if(sa.st==='guarda'){espera-=dt;if(espera<=0){A.cool=0;decideEspada(A,B,1.2);espera=1}}A.ff.bD=0;A.ff.bE=T.peg==='uma'?.9:0;
+  info=`${T.nome}: ${sa.st} · pegada ${sa.peg}`;return}
+ const adg=atual.startsWith('adaga: ');
+ if(adg){let sa=A.sa;curar(A);if(sa&&sa.tipo!=='adaga')sa=null;A.sa=sa;A.larga=true;A.armaChao={x:A.x+.6,z:A.z-.3,dx:1,dz:0};if(!A.sa)sacar(A,'adaga');
+  for(const m of men)if(m!==A)curar(m);for(const m of men){m.cool=99;m.wounds=0;m.down=false;m.fall=0;m.fear=0;m.flee=false;m.stun=0;m.stam=1;m.equil=1;m.tropeco=0;m.congela=0;m.x=0;m.vx*=.5;m.vz*=.5}
+  B.z=.75;B.yaw=Math.PI;B.st='marcha';B.vx=B.vz=0;A.yaw=0;A.tgt=B;A.z+=(-.05-A.z)*Math.min(1,dt*4);sa=A.sa;sa.forca=atual.slice(7);
+  if(sa.st==='guarda'){espera-=dt;if(espera<=0){A.cool=0;decideAdaga(A,B,.8);espera=.8}}A.ff.bD=0;A.ff.bE=0;
+  info=`${TEC_A[sa.forca].nome}: ${sa.st} · pegada ${sa.peg}${sa.agarra?' · mão esquerda agarra':''}`;return}
+ if(esp){const sa=A.sa;curar(A);A.sa=sa&&sa.tipo==='espada'?sa:null;A.larga=true;A.armaChao={x:A.x+.6,z:A.z-.3,dx:1,dz:0};if(!A.sa)sacar(A,'espada');}
  for(const m of men){if(!(esp&&m===A))curar(m);m.cool=99;m.wounds=0;m.down=false;m.fall=0;m.fear=0;m.flee=false;m.stun=0;m.stam=1;m.equil=1;m.tropeco=0;m.congela=0;m.x=0;m.vx*=.5;m.vz*=.5}
  B.z=1.2;B.yaw=Math.PI;B.st='marcha';B.vx=B.vz=0;A.yaw=0;
  if(esp){A.tgt=B;A.z+=(-.15-A.z)*Math.min(1,dt*4);const sa=A.sa;sa.forca=atual.slice(8);if(sa.st==='guarda'){espera-=dt;if(espera<=0){A.cool=0;decideEspada(A,B,1.35);espera=.9}}
@@ -41,7 +53,7 @@ function ciclo(dt){
 const PARTS=['cabeça','tronco','pernas'];
 function fill(){const n=men.length;if(bones.length<n*NB*12)bones=new Float32Array(n*NB*12);let q=0;
  for(let i=0;i<n;i++){const m=men[i],r=bake(poseDe(m));for(let b=0;b<NB;b++){const M=r.rel[b];for(let k=0;k<3;k++){const o=((i*NB+b)*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
-  const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team+2*(i%2048);inst[o+4]=i;inst[o+5]=i;inst[o+6]=m.flash>0?1:0;inst[o+7]=(m.elmo===false?2:0)+4*Math.max(0,['placa','malha','gambeson','nenhuma'].indexOf(P.arm[m.team]));q++}
+  const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team+2*(i%2048);inst[o+4]=i;inst[o+5]=i;inst[o+6]=m.flash>0?1:0;inst[o+7]=(m.elmo===false?2:0)+4*Math.max(0,['placa','malha','gambeson','nenhuma'].indexOf(armDe(m)));q++}
  visN=aliveVis=q;gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,NB*3,Math.max(1,n),0,gl.RGBA,gl.FLOAT,bones.subarray(0,n*NB*12))}
 let bones=new Float32Array(NB*12*4),last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000)*(+document.getElementById('vel').value);last=now;
