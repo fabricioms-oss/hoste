@@ -106,13 +106,40 @@ const instBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.buffer
 const inst=new Float32Array(MAXI*8);
 function instAttr(){gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,0);gl.vertexAttribDivisor(3,1);
  gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,16);gl.vertexAttribDivisor(4,1)}
+// ---- grupos por equipamento: cada homem só processa as camadas que aparecem nele ----
+// (antes todo homem passava pelas ~3.900 faces de todas as camadas e o shader jogava fora as escondidas: armadura e corpo nu,
+// seis elmos, cabelo...). A conta de visibilidade é a mesma do shader; o shader continua escondendo cabelo/barba pela semente.
+function hsJ(s,k){let h=(Math.imul(s,747796405)+Math.imul(k,2891336453|0)+12345)>>>0;h=(h^(h>>>16))>>>0;h=Math.imul(h,2246822519|0)>>>0;h=(h^(h>>>13))>>>0;h=Math.imul(h,3266489917|0)>>>0;h=(h^(h>>>16))>>>0;return(h&65535)/65535}
+const NGR=6;   // 0 sem armadura · 1 armadura sem elmo · 2..5 armadura com elmo do tipo 0..3
+function grupoVis(g,ly){const A=g>=1,H=g>=2,hk=g-2,ros=!H||hk>=2,bv=!H||hk===3;
+ return ly===0||(ly===1&&!A)||(ly===2&&A)||(ly===6&&H&&hk===0)||(ly===14&&H&&hk===2)||(ly===10&&H&&hk===0)||(ly===12&&H&&(hk===0||hk===2))||(ly===11&&H&&hk===1)||(ly===13&&H&&hk===3)
+  ||(ly===9&&ros)||(ly===3&&!H)||(ly===7&&!H)||(ly===4&&bv)||(ly===8&&bv)}
+const GR_OFF=[],GR_N=[];
+const IMG=(()=>{const st=14,out=Array.from(IMU);for(let g=0;g<NGR;g++){GR_OFF.push(out.length);
+ for(let i=IM_LOD;i<IMU.length;i+=3){const ly=Math.round(VMF[IMU[i]*st+st-1]);if(grupoVis(g,ly))out.push(IMU[i],IMU[i+1],IMU[i+2])}GR_N.push(out.length-GR_OFF[g])}
+ return new Uint16Array(out)})();
+// ordena as instâncias por grupo (contagem estável) e guarda onde cada grupo começa
+const instS=new Float32Array(MAXI*8),GR_I=new Int32Array(NGR+1),grTmp=new Uint8Array(MAXI);
+function grupoDe(o){const ib=Math.round(inst[o+7]),ak=(ib>>2)&3,A=armadura!==0&&ak!==3;if(!A)return 0;if(ib&2)return 1;
+ const sd=(Math.round(inst[o+3])>>1)>>>0;return 2+(ak>=2?3:Math.floor(hsJ(sd,21)*2.99))}
+function ordenaGrupos(){const c=new Int32Array(NGR+1);for(let i=0;i<visN;i++){const g=grupoDe(i*8);grTmp[i]=g;c[g+1]++}
+ for(let g=0;g<NGR;g++)c[g+1]+=c[g];GR_I.set(c);const p=c.slice(0,NGR);
+ for(let i=0;i<visN;i++){const g=grTmp[i];instS.set(inst.subarray(i*8,i*8+8),(p[g]++)*8)}}
+function desenhaGrupos(){for(let g=0;g<NGR;g++){const n=GR_I[g+1]-GR_I[g];if(!n)continue;const o=GR_I[g]*32;
+  gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,o);gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,o+16);
+  gl.drawElementsInstanced(gl.TRIANGLES,GR_N[g],gl.UNSIGNED_SHORT,GR_OFF[g]*2,n)}
+ gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,16)}
 const manVAO=vao(()=>{buf(VMF);const F=56;for(const[l,n,o]of[[0,3,0],[1,3,12],[2,2,24],[5,3,32],[6,3,44]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,F,o)}
- buf(IMU,gl.ELEMENT_ARRAY_BUFFER);instAttr()});
+ buf(IMG,gl.ELEMENT_ARRAY_BUFFER);instAttr()});
 let armadura=1;
 const shVAO=vao(()=>{buf(new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);instAttr()});
 const gVAO=vao(()=>{const S=800;buf(new Float32Array([-S,-S,S,S,S,-S,-S,-S,-S,S,S,S]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)});
 const boneTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,boneTex);
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,NB*3,NROWS,0,gl.RGBA,gl.FLOAT,boneData);
+// ossos de cada quadro: reescreve a textura no lugar (realocar a cada retrato custa caro, sobretudo no celular)
+let boneRows=NROWS;function ossosSobe(data,n){n=Math.max(1,n);gl.bindTexture(gl.TEXTURE_2D,boneTex);
+ if(n>boneRows){boneRows=Math.ceil(n*1.25);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,NB*3,boneRows,0,gl.RGBA,gl.FLOAT,null)}
+ gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,NB*3,n,gl.RGBA,gl.FLOAT,data,0)}
 for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
 
 
@@ -136,7 +163,7 @@ function sombraPassa(){if(!smFbo)smCria();luzCam();gl.bindFramebuffer(gl.FRAMEBU
  gl.colorMask(false,false,false,false);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);
  gl.useProgram(pSm);const U=pSm.u;gl.uniformMatrix4fv(U.uVP,false,LVP);if(U.uArm)gl.uniform1i(U.uArm,armadura);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);if(U.uB)gl.uniform1i(U.uB,0);
  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
- const lod=lodAgora();gl.bindVertexArray(manVAO);gl.drawElementsInstanced(gl.TRIANGLES,lod?IM_LOD:IM_N,gl.UNSIGNED_SHORT,lod?0:IM_LOD*2,visN);   // sombra sem cor
+ const lod=lodAgora();gl.bindVertexArray(manVAO);if(lod)gl.drawElementsInstanced(gl.TRIANGLES,IM_LOD,gl.UNSIGNED_SHORT,0,visN);else desenhaGrupos();   // sombra sem cor
  gl.cullFace(gl.BACK);gl.disable(gl.CULL_FACE);gl.colorMask(true,true,true,true)}
 function sombraUsa(p){gl.uniformMatrix4fv(p.u.uLVP,false,LVP);gl.uniform1i(p.u.uSM,3);gl.uniform1f(p.u.uSB,.0006)}
 
@@ -176,7 +203,7 @@ let camE;
 // qualidade sempre no máximo (pedido do Fabricio): pixel 2, sombra 2048 pelo corpo inteiro, oclusão ligada
 const QL={n:0};
 function render(alpha){camera();fill(alpha);
- gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,inst,0,visN*8);
+ ordenaGrupos();gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,instS,0,visN*8);
  if(QL.n<4)sombraPassa();gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,QL.n<4?smTex:smVazio);gl.activeTexture(gl.TEXTURE0);
  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,lowW,lowH);gl.clearColor(.1,.1,.1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
@@ -187,8 +214,8 @@ function render(alpha){camera();fill(alpha);
  gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;gl.uniformMatrix4fv(U.uVP,false,VP);sombraUsa(pMan);gl.uniform3fv(U.uL,SOL);
  gl.uniform3fv(U.uMat,MAT.flat());gl.uniform3fv(U.uPele,PELE.flat());gl.uniform3fv(U.uCab,CABELO.flat());gl.uniform3fv(U.uCam,CAMISA.flat());gl.uniform3fv(U.uCal,CALCA.flat());gl.uniform1i(U.uArm,armadura);gl.uniform3fv(U.uTeam,TEAM.flat());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
  const useLod=lodAgora(),cnt=useLod?IM_LOD:IM_N;
- gl.bindVertexArray(manVAO);gl.drawElementsInstanced(gl.TRIANGLES,cnt,gl.UNSIGNED_SHORT,useLod?0:IM_LOD*2,visN);gl.disable(gl.CULL_FACE);
- lastTris=visN*cnt/3;
+ gl.bindVertexArray(manVAO);if(useLod)gl.drawElementsInstanced(gl.TRIANGLES,IM_LOD,gl.UNSIGNED_SHORT,0,visN);else desenhaGrupos();gl.disable(gl.CULL_FACE);
+ lastTris=useLod?visN*IM_LOD/3:[...Array(NGR).keys()].reduce((t,g)=>t+(GR_I[g+1]-GR_I[g])*GR_N[g]/3,0);
  gl.bindFramebuffer(gl.FRAMEBUFFER,postFbo);gl.viewport(0,0,lowW,lowH);gl.disable(gl.DEPTH_TEST);
  gl.useProgram(pPost);const Q=pPost.u;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,colTex);gl.uniform1i(Q.uC,0);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depTex);gl.uniform1i(Q.uD,1);gl.uniform1i(Q.uS,1);gl.uniform1i(Q.uF,flags);
