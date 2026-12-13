@@ -1,0 +1,94 @@
+'use strict';
+// ================= malha visual: corpo humano low-poly + camada de armadura =================
+// Presa aos mesmos ossos da simulação. As caixas de ESS/DET continuam sendo a física (CBOX) e o desenho de longe (LOD).
+// Vértice (14 floats): posição no osso(3) normal(3) osso material | posição no osso pai(3) osso pai peso camada
+// A junta (cotovelo, joelho, cintura, pescoço) mistura a posição do osso com a do pai: a pele dobra em vez de abrir fresta.
+// Camadas: 0 sempre · 1 corpo sob a armadura · 2 armadura · 3 cabelo · 7 cabelo comprido · 4 barba · 8 barba cheia
+//          6 elmo · 9 rosto (some sob o elmo fechado)
+// Materiais: 0 aço 1 ferro escuro 2 cor do lado 3 madeira 4 preto 5 2ª cor do lado 6 pele 7 cabelo 8 camisa 9 calça 10 couro
+const PAI={1:1,2:1,13:2,14:13,3:14,15:13,16:13,4:15,5:4,6:16,7:6,8:1,9:8,10:1,11:10,17:9,18:11,12:12,19:19,20:20};
+const VM=[],IM=[];
+const REST=bake(pose({ls:.08,rs:-.08})).M;
+function paiDe(b,p){const q=PAI[b];if(q===b)return p;return M4.p(M4.inv(REST[q]),M4.p(REST[b],p))}
+// prim: anéis ao longo de um eixo do osso ('y' ou 'z'); anel = [pos, raio1, raio2, desl1, desl2, peso do pai]
+//  eixo y: raio1 = x, raio2 = z, desl = (x? não) → desl1 = z, desl2 = x; eixo z: raio1 = x, raio2 = y, desl1 = y, desl2 = x
+function prim(b,mat,cam,an,eixo,N){N=N||((b>=4&&b<=11)||b===17||b===18||b===14?6:8);const base=VM.length/14,P=[],T=[];
+ for(const[a,r1,r2,o1,o2]of an)for(let k=0;k<N;k++){const t=(k+.5)/N*Math.PI*2,c=Math.cos(t)*r1,s=Math.sin(t)*r2;
+  P.push(eixo==='z'?[c+(o2||0),s+(o1||0),a]:[c+(o2||0),a,s+(o1||0)])}
+ const R=an.length;for(let i=0;i<R-1;i++)for(let k=0;k<N;k++){const a=i*N+k,b2=i*N+(k+1)%N,c=a+N,d=b2+N;T.push([a,c,b2],[b2,c,d])}
+ // tampas
+ const cap=(i,inv)=>{const r=an[i];if(r[1]<1e-3&&r[2]<1e-3)return;const ci=P.length;
+  P.push(eixo==='z'?[r[4]||0,r[3]||0,r[0]]:[r[4]||0,r[0],r[3]||0]);for(let k=0;k<N;k++){const a=i*N+k,b2=i*N+(k+1)%N;T.push(inv?[ci,a,b2]:[ci,b2,a])}};
+ cap(0,eixo==='y');cap(R-1,eixo!=='y');
+ // sentido dos triângulos: normal para fora (confere pelo centro)
+ const nor=P.map(()=>[0,0,0]);
+ const mid=sc(P.reduce((u,p)=>add(u,p),[0,0,0]),1/P.length);
+ for(const t of T){const[a,b2,c]=t.map(i=>P[i]);let n=crs(sub(b2,a),sub(c,a));const ctr=sc(add(add(a,b2),c),1/3);
+  if(dot(n,sub(ctr,mid))<0){[t[1],t[2]]=[t[2],t[1]];n=sc(n,-1)}
+  for(const i of t)for(let j=0;j<3;j++)nor[i][j]+=n[j]}
+ P.forEach((p,i)=>{const ring=Math.min(R-1,Math.floor(i/N)),w=i<R*N?(an[ring][5]||0):(i===P.length-1?(an[R-1][5]||0):(an[0][5]||0));
+  const q=w>0?paiDe(b,p):p,n=nrm(nor[i]);VM.push(p[0],p[1],p[2],n[0],n[1],n[2],b,mat,q[0],q[1],q[2],PAI[b],w,cam)});
+ for(const t of T)IM.push(base+t[0],base+t[1],base+t[2])}
+function elip(b,mat,cam,c,r,N){const an=[];const L=N&&N<8?4:6;for(let i=0;i<=L;i++){const f=-Math.cos(i/L*Math.PI),s=Math.sin(i/L*Math.PI);
+ an.push([c[1]+f*r[1],r[0]*s,r[2]*s,c[2],c[0]])}prim(b,mat,cam,an,'y',N)}
+function caixa(bx,cam){const[b,m,cx,cy,cz,sx,sy,sz]=bx,h=[sx/2,sy/2,sz/2],base=VM.length/14;
+ for(const[n,u,v]of FACES){const o=VM.length/14;for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const p=[0,1,2].map(i=>[cx,cy,cz][i]+(n[i]+u[i]*a+v[i]*c)*h[i]);
+  VM.push(p[0],p[1],p[2],n[0],n[1],n[2],b,m,p[0],p[1],p[2],b,0,cam)}IM.push(o,o+1,o+2,o,o+2,o+3)}}
+// 1) longe: as caixas de sempre (índices 0..IM_LOD)
+for(const bx of ESS)caixa(bx,0);
+const IM_LOD=IM.length;
+// 2) corpo (pele e roupa de baixo)
+const C1=1,AR=2;
+prim(1,9,C1,[[-.15,.07,.07],[-.11,.13,.095],[-.05,.165,.11],[.03,.16,.105],[.08,.15,.1]],'y');               // quadril (calça)
+prim(1,10,C1,[[.04,.163,.108],[.08,.153,.103]],'y');                                                            // cinto
+prim(2,8,C1,[[-.03,.15,.1,0,0,.5],[.07,.145,.1],[.17,.16,.11],[.23,.165,.115]],'y');                            // barriga (camisa)
+prim(13,8,C1,[[-.03,.165,.115,0,0,.5],[.08,.18,.12,.01],[.18,.185,.12,.005],[.25,.165,.105],[.3,.1,.075],[.32,.05,.045]],'y'); // peito
+for(const s of[-1,1]){const cl=s<0?15:16,ar=s<0?4:6,fo=s<0?5:7,th=s<0?8:10,sh=s<0?9:11,ft=s<0?17:18;
+ elip(cl,8,C1,[s*.12,.035,0],[.1,.055,.07]);                                                                  // ombro (trapézio)
+ prim(ar,8,C1,[[.05,.03,.035],[.02,.06,.06,0,0,.25],[-.06,.058,.06],[-.17,.05,.052],[-.27,.044,.046],[-.31,.03,.03]],'y'); // braço
+ prim(fo,8,C1,[[.02,.044,.046,0,0,.5],[-.06,.047,.05],[-.17,.038,.038],[-.24,.031,.03],[-.26,.02,.02]],'y');    // antebraço
+ elip(fo,6,0,[0,-.295,0],[.042,.05,.04],6);                                                                    // mão fechada na haste
+ prim(th,9,C1,[[.06,.05,.05],[.03,.085,.09,0,0,.5],[-.06,.087,.09],[-.21,.072,.075],[-.38,.056,.058],[-.46,.045,.045]],'y'); // coxa
+ prim(sh,9,C1,[[.03,.05,.055,0,0,.5],[-.09,.053,.06,-.008],[-.25,.042,.045],[-.4,.033,.035],[-.46,.025,.025]],'y'); // canela
+ prim(ft,10,C1,[[-.085,.03,.025,-.035],[-.06,.045,.042,-.033],[.05,.05,.033,-.05],[.15,.04,.022,-.057],[.185,.015,.01,-.06]],'z'); // sapato
+}
+prim(14,6,9,[[-.03,.058,.055,0,0,.5],[.04,.052,.05,.005],[.09,.05,.05,.01]],'y');                                 // pescoço
+prim(3,6,9,[[-.01,.05,.055,.015],[.04,.072,.08,.018],[.12,.088,.1,.01],[.19,.083,.097],[.24,.055,.065],[.262,.012,.015]],'y'); // cabeça
+caixa([3,6,0,.115,.105,.025,.045,.03],9);                                                                       // nariz
+caixa([3,4,-.032,.145,.094,.028,.012,.012],9);caixa([3,4,.032,.145,.094,.028,.012,.012],9);                      // olhos
+prim(3,7,3,[[.1,.09,.1,-.03],[.16,.093,.108,-.012],[.21,.082,.097,-.008],[.25,.05,.06],[.268,.012,.015]],'y');   // cabelo curto
+prim(3,7,7,[[-.03,.07,.04,-.075],[.06,.085,.055,-.065],[.13,.09,.065,-.05]],'y');                              // cabelo comprido (nuca)
+prim(3,7,4,[[.005,.05,.05,.06],[.05,.074,.064,.045],[.1,.08,.06,.035]],'y');                                     // barba
+prim(3,7,8,[[-.06,.02,.02,.07],[-.03,.045,.035,.075],[.01,.06,.05,.06]],'y');                                    // barba cheia (queixo)
+// 3) armadura: aço por cima do corpo, tabardo da cor do lado
+prim(1,2,AR,[[-.25,.215,.185],[-.14,.195,.15],[-.05,.185,.13],[.03,.18,.125],[.09,.17,.12]],'y');                    // aba do tabardo
+prim(2,2,AR,[[-.03,.17,.12,0,0,.5],[.07,.168,.12],[.17,.18,.13],[.23,.185,.135]],'y');
+prim(13,2,AR,[[-.03,.185,.135,0,0,.5],[.08,.2,.14,.01],[.18,.205,.14,.005],[.25,.185,.125],[.3,.12,.09],[.33,.06,.055]],'y');
+caixa([13,5,0,.07,.152,.11,.36,.012],AR);caixa([2,5,0,.1,.137,.1,.24,.012],AR);caixa([1,5,0,-.08,.132,.11,.2,.012],AR); // faixa do tabardo
+prim(14,1,AR,[[-.04,.09,.085,0,0,.5],[.04,.075,.07],[.09,.06,.06]],'y');                                        // gorjal
+for(const s of[-1,1]){const cl=s<0?15:16,ar=s<0?4:6,fo=s<0?5:7,th=s<0?8:10,sh=s<0?9:11,ft=s<0?17:18;
+ elip(ar,0,AR,[s*.012,.0,0],[.088,.075,.088]);                                                                 // espaldar
+ prim(ar,0,AR,[[-.04,.068,.07],[-.17,.062,.064],[-.29,.055,.057]],'y');                                        // braçal
+ elip(fo,0,AR,[0,.0,-.015],[.058,.06,.06],6);                                                                  // cotoveleira
+ prim(fo,0,AR,[[-.03,.056,.058],[-.15,.05,.05],[-.24,.044,.044]],'y');                                         // antebraço
+ prim(fo,1,AR,[[-.235,.06,.058],[-.265,.055,.052]],'y',6);                                                      // punho da manopla
+ elip(fo,1,AR,[0,-.3,0],[.05,.058,.047],6);                                                                    // manopla
+ prim(th,0,AR,[[.06,.07,.07],[-.02,.1,.105],[-.2,.086,.09],[-.38,.07,.072],[-.44,.06,.062]],'y');               // coxote
+ elip(sh,0,AR,[0,.0,.03],[.065,.07,.055],6);                                                                   // joelheira
+ prim(sh,0,AR,[[-.06,.066,.072,-.005],[-.25,.056,.06],[-.42,.046,.05]],'y');                                   // grevas
+ prim(ft,0,AR,[[-.09,.042,.037,-.032],[-.06,.056,.052,-.032],[.05,.06,.042,-.048],[.16,.047,.03,-.055],[.2,.012,.01,-.06]],'z'); // escarpe
+}
+// elmo (bacinete com viseira de bico) e penacho
+prim(3,0,6,[[-.02,.1,.11,-.005],[.05,.115,.125],[.14,.118,.128],[.22,.095,.105,-.01],[.29,.04,.045,-.015],[.31,.008,.008,-.015]],'y');
+prim(3,0,6,[[.07,.085,.08,.125],[.15,.045,.05,.115],[.2,.012,.012,.11]],'z');
+caixa([3,4,0,.165,.125,.1,.016,.07],6);caixa([3,5,0,.31,-.02,.04,.07,.18],6);
+// 4) armas, bainhas (as mesmas caixas)
+for(const bx of ESS.concat(DET))if(bx[0]===12||bx[0]===19||bx[0]===20||(bx[0]===1&&bx[1]===4))caixa(bx,0);
+const IM_N=IM.length-IM_LOD;
+const VMF=new Float32Array(VM),IMU=new Uint16Array(IM);
+// cores por soldado (a paleta inclui todas): pele, cabelo, camisa de linho, calça de lã
+const PELE=[[.86,.68,.55],[.78,.58,.44],[.66,.47,.34],[.5,.35,.25]];
+const CABELO=[[.12,.09,.07],[.26,.17,.1],[.42,.29,.16],[.72,.58,.33],[.55,.25,.12],[.6,.6,.58]];
+const CAMISA=[[.82,.78,.68],[.7,.66,.56],[.56,.52,.44],[.45,.42,.36]];
+const CALCA=[[.45,.16,.13],[.33,.25,.17],[.24,.31,.2],[.36,.36,.38],[.2,.23,.36],[.5,.42,.3]];
+const COURO=[.32,.2,.12];

@@ -26,7 +26,7 @@ function enviar(){const n=men.length,bones=new Float32Array(Math.max(1,n)*NB*12)
  men.forEach((m,i)=>{pos[i*3]=m.x;pos[i*3+1]=m.z;pos[i*3+2]=m.down?1:0});
  for(let pass=0;pass<2;pass++)for(let i=0;i<n;i++){const m=men[i];if(m.down!==(pass===1)||!visivel(m))continue;
   const r=bake(poseDe(m));for(let b=0;b<NB;b++){const M=r.rel[b];for(let k=0;k<3;k++){const o=((i*NB+b)*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
-  const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team;inst[o+4]=i;inst[o+5]=i;inst[o+6]=m.flash>0?1:0;inst[o+7]=m.down&&m.fall>=1?1:0;q++;if(pass===0)alive=q}
+  const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team+2*(i%2048);inst[o+4]=i;inst[o+5]=i;inst[o+6]=m.flash>0?1:0;inst[o+7]=(m.down&&m.fall>=1?1:0)+(m.elmo===false?2:0)+4*Math.max(0,['placa','malha','gambeson','nenhuma'].indexOf(P.arm[m.team]));q++;if(pass===0)alive=q}
  // arcos testados pelo escolhido e pancadas perto dele, já no mundo
  let arcos=[],evs=[],selInfo=null;
  if(sel&&!sel.down){selInfo=[sel.x,sel.z];if(P.arcos)arcos=sel.cands.map(c=>({pts:c.pts.map(pt=>cabecaW(sel,pt)),k:c.escolhido?3:c.hit&&c.V>4?2:c.hit?1:0,txt:c.hit&&c.V>4?`${c.nome} ${c.E|0} J`:''}));

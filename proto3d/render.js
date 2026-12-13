@@ -12,17 +12,35 @@ function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHAD
  const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name.replace('[0]','')]=gl.getUniformLocation(p,a.name)}p.u=u;return p}
 const pMan=prog(`
 layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec2 aBM;layout(location=3)in vec4 iA;layout(location=4)in vec4 iB;
-uniform highp sampler2D uB;uniform mat4 uVP;uniform vec3 uL;uniform vec3 uMat[6];uniform vec3 uTeam[4];flat out vec3 vC;
+layout(location=5)in vec3 aQ;layout(location=6)in vec3 aW;
+uniform highp sampler2D uB;uniform mat4 uVP;uniform vec3 uL;uniform vec3 uMat[11];uniform vec3 uTeam[4];uniform int uArm;
+uniform vec3 uPele[4];uniform vec3 uCab[6];uniform vec3 uCam[4];uniform vec3 uCal[6];flat out vec3 vC;out vec3 vN;flat out float vM;
 mat4 bm(int f,int b){int x=b*3;return transpose(mat4(texelFetch(uB,ivec2(x,f),0),texelFetch(uB,ivec2(x+1,f),0),texelFetch(uB,ivec2(x+2,f),0),vec4(0,0,0,1)));}
-void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),fl=int(iB.x+.5),fu=int(iB.y+.5);
- mat4 P=bm(fl,1);mat4 M=b==1?P:P*bm((b>=8&&b<=11)||b==17||b==18?fl:fu,b);
- vec3 p=(M*vec4(aP,1.)).xyz,n=mat3(M)*aN;float c=cos(iA.z),s=sin(iA.z);
- vec3 w=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+vec3(iA.x,0.,iA.y);n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);
- gl_Position=uVP*vec4(w,1.);int t=int(iA.w+.5);
- vec3 col=m==2?uTeam[t*2]:m==5?uTeam[t*2+1]:uMat[m];float l=dot(n,uL);
- float lv=l>.5?1.:l>.05?.74:.52;if(m==0&&l>.9)lv=1.15;col*=lv;
- if(iB.z>0.)col=mix(col,vec3(1.,.93,.75),.65);if(iB.w>0.)col*=.72;vC=col;}`,
-`flat in vec3 vC;out vec4 o;void main(){o=vec4(vC,1.);}`);
+float hs(uint s,uint k){uint h=s*747796405u+k*2891336453u+12345u;h^=h>>16;h*=2246822519u;h^=h>>13;h*=3266489917u;h^=h>>16;return float(h&65535u)/65535.;}
+// forma do corpo por soldado: largura do tronco, barriga, músculo dos membros (só o desenho; a física segue as caixas)
+vec3 forma(vec3 p,int b,float gx,float gb,float gm){
+ if(b==1||b==2||b==13){p.x*=gx;p.z*=gx;if(b==2&&p.z>0.)p.z*=1.+gb;if(b==1&&p.z>0.)p.z*=1.+gb*.5;}
+ else if(b>=4&&b<=11){p.x*=gm;p.z*=gm;}
+ return p;}
+void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),fl=int(iB.x+.5),fu=int(iB.y+.5);
+ int tw=int(iA.w+.5),t=tw&1,ib=int(iB.w+.5);uint sd=uint(tw>>1);
+ int cab=hs(sd,1u)<.12?0:hs(sd,2u)<.6?1:2,bar=hs(sd,3u)<.35?0:hs(sd,4u)<.6?1:2;
+ int ak=(ib>>2)&3;bool A=uArm!=0&&ak!=3,H=A&&(ib&2)==0;
+ bool vis=ly==0||(ly==1&&!A)||(ly==2&&A)||(ly==6&&H)||(ly==9&&!H)||(ly==3&&cab>0&&!H)||(ly==7&&cab==2&&!H)||(ly==4&&bar>0&&!H)||(ly==8&&bar==2&&!H);
+ if(!vis){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0);vN=vec3(0,1,0);vM=0.;return;}
+ float alt=.94+.12*hs(sd,5u),gx=.92+.2*hs(sd,6u),gb=.25*hs(sd,7u)*hs(sd,7u),gm=.9+.25*hs(sd,8u);
+ mat4 P=bm(fl,1);bool leg=(b>=8&&b<=11)||b==17||b==18;mat4 M=b==1?P:P*bm(leg?fl:fu,b);
+ vec3 p=(M*vec4(forma(aP,b,gx,gb,gm),1.)).xyz,n=mat3(M)*aN;
+ if(aW.y>0.){bool lp=(pb>=8&&pb<=11)||pb==17||pb==18;mat4 Q=pb==1?P:P*bm(lp?fl:fu,pb);p=mix(p,(Q*vec4(forma(aQ,pb,gx,gb,gm),1.)).xyz,aW.y);}
+ p*=alt;float c=cos(iA.z),s=sin(iA.z);
+ vec3 w=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+vec3(iA.x,0.,iA.y);n=normalize(vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z));
+ gl_Position=uVP*vec4(w,1.);
+ vec3 col=m==2?uTeam[t*2]:m==5?uTeam[t*2+1]:m==6?uPele[int(hs(sd,9u)*3.99)]:m==7?(hs(sd,11u)<.15?uCab[5]:uCab[int(hs(sd,10u)*4.99)])
+  :m==8?uCam[int(hs(sd,12u)*3.99)]:m==9?uCal[int(hs(sd,13u)*5.99)]:uMat[m];if(ly==2&&m<2&&ak>0)col=ak==1?mix(uMat[1],uMat[0],.35):uCam[2]*.85;
+ if(iB.z>0.)col=mix(col,vec3(1.,.93,.75),.65);if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=(m==0&&ly!=1)?1.:0.;}`,
+// luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
+`flat in vec3 vC;in vec3 vN;flat in float vM;uniform vec3 uL;out vec4 o;void main(){float l=dot(normalize(vN),uL);
+ float lv=l>.45?1.:l>0.?.74:.52;if(vM>.5&&l>.88)lv=1.22;o=vec4(vC*lv,1.);}`);
 const pGround=prog(`layout(location=0)in vec2 aG;uniform mat4 uVP;out vec2 vW;void main(){vW=aG;gl_Position=uVP*vec4(aG.x,0.,aG.y,1.);}`,
 `in vec2 vW;out vec4 o;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -33,24 +51,31 @@ void main(){vec2 q=floor(vW*3.)/3.;float n=vn(q*.07)*.55+vn(q*.5)*.3+h(q)*.15;
 const pShadow=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;uniform mat4 uVP;out vec2 vQ;void main(){vQ=aQ;gl_Position=uVP*vec4(iA.x+aQ.x*.42,.01,iA.y+aQ.y*.42,1.);}`,
 `in vec2 vQ;out vec4 o;void main(){if(dot(vQ,vQ)>1.)discard;o=vec4(vec3(.6),1.);}`);
 const pPost=prog(`const vec2 V[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(V[gl_VertexID],0,1);}`,
-`uniform sampler2D uC;uniform highp sampler2D uD;uniform int uS;uniform int uF;uniform float uT;uniform vec3 uP[64];uniform int uPN;out vec4 o;
+`uniform sampler2D uC;uniform highp sampler2D uD;uniform int uS;uniform int uF;uniform float uT;uniform highp sampler3D uLut;out vec4 o;
 const float BY[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 void main(){ivec2 sz=textureSize(uC,0);ivec2 q=min(ivec2(gl_FragCoord.xy)/uS,sz-1);vec3 c=texelFetch(uC,q,0).rgb;
  if((uF&1)!=0){float d=texelFetch(uD,q,0).r;ivec2 m=sz-1;
   float dm=max(max(texelFetch(uD,min(q+ivec2(1,0),m),0).r,texelFetch(uD,max(q-ivec2(1,0),0),0).r),max(texelFetch(uD,min(q+ivec2(0,1),m),0).r,texelFetch(uD,max(q-ivec2(0,1),0),0).r));
   if(dm-d>uT)c*=.5;}
  if((uF&2)!=0)c+=(BY[(q.x&3)+(q.y&3)*4]/16.-.47)*.07;
- if((uF&4)!=0){float bd=1e9;vec3 bc=c;for(int i=0;i<64;i++){if(i>=uPN)break;vec3 e=c-uP[i];float dd=dot(e*e,vec3(.3,.59,.11));if(dd<bd){bd=dd;bc=uP[i];}}c=bc;}
+ if((uF&4)!=0)c=texture(uLut,clamp(c,0.,1.)*(31./32.)+.5/32.).rgb;
  o=vec4(c,1.);}`);
 
 // paleta limitada: tons de luz de cada material + chão + sombras
-const MAT=[[.5,.52,.56],[.24,.24,.27],[0,0,0],[.44,.29,.15],[.05,.05,.06],[0,0,0]];
+const MAT=[[.5,.52,.56],[.24,.24,.27],[0,0,0],[.44,.29,.15],[.05,.05,.06],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],COURO];
 const TEAM=[[.62,.13,.11],[.86,.7,.22],[.16,.25,.56],[.86,.86,.8]];
 const PAL=[];
-{const lv=[.52,.74,1,1.22];for(const c of MAT.concat(TEAM)){if(!c[0]&&!c[1])continue;for(const l of lv)PAL.push(c.map(x=>Math.min(1,x*l)))}
+{const lv=[.52,.74,1,1.22];for(const c of MAT.concat(TEAM,PELE,CABELO,CAMISA,CALCA)){if(!c[0]&&!c[1])continue;for(const l of lv)PAL.push(c.map(x=>Math.min(1,x*l)))}
  for(const c of[[.27,.37,.16],[.32,.41,.18],[.36,.45,.2],[.27,.21,.13],[.33,.25,.16],[.39,.3,.19]]){PAL.push(c);PAL.push(c.map(x=>x*.6))}
  PAL.push([.02,.02,.03],[.12,.1,.09],[1,.93,.75],[.2,.16,.12])}
-const palFlat=new Float32Array(64*3);PAL.slice(0,64).forEach((c,i)=>palFlat.set(c,i*3));
+// paleta por tabela 3D (32³): cada cor da tela vira a mais próxima da paleta numa só leitura, com quantas cores forem
+const lutTex=gl.createTexture();{const N=32,d=new Uint8Array(N*N*N*4);let o=0;
+ for(let b=0;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++){const c=[(r+.5)/N,(g+.5)/N,(b+.5)/N];let bd=1e9,bc=c;
+  for(const p of PAL){const e0=c[0]-p[0],e1=c[1]-p[1],e2=c[2]-p[2],dd=e0*e0*.3+e1*e1*.59+e2*e2*.11;if(dd<bd){bd=dd;bc=p}}
+  d[o++]=bc[0]*255+.5;d[o++]=bc[1]*255+.5;d[o++]=bc[2]*255+.5;d[o++]=255}
+ gl.bindTexture(gl.TEXTURE_3D,lutTex);gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA8,N,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,d);
+ for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_3D,p,gl.NEAREST);
+ for(const p of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,p,gl.CLAMP_TO_EDGE)}
 
 // buffers
 function vao(setup){const v=gl.createVertexArray();gl.bindVertexArray(v);setup();gl.bindVertexArray(null);return v}
@@ -60,9 +85,9 @@ const instBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.buffer
 const inst=new Float32Array(MAXI*8);
 function instAttr(){gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,0);gl.vertexAttribDivisor(3,1);
  gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,16);gl.vertexAttribDivisor(4,1)}
-const manVAO=vao(()=>{buf(new Float32Array(vtx));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,32,0);
- gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,32,12);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,32,24);
- buf(new Uint16Array(idx),gl.ELEMENT_ARRAY_BUFFER);instAttr()});
+const manVAO=vao(()=>{buf(VMF);const F=56;for(const[l,n,o]of[[0,3,0],[1,3,12],[2,2,24],[5,3,32],[6,3,44]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,F,o)}
+ buf(IMU,gl.ELEMENT_ARRAY_BUFFER);instAttr()});
+let armadura=1;
 const shVAO=vao(()=>{buf(new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);instAttr()});
 const gVAO=vao(()=>{const S=800;buf(new Float32Array([-S,-S,S,S,S,-S,-S,-S,-S,S,S,S]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)});
 const boneTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,boneTex);
@@ -70,7 +95,7 @@ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,NB*3,NROWS,0,gl.RGBA,gl.FLOAT,boneData)
 for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
 
 // alvo de baixa resolução
-let lodMode=2,flags=5,visN=0,aliveVis=0,lastTris=0;
+let lodMode=0,flags=5,visN=0,aliveVis=0,lastTris=0;
 let pix=2,lowW=0,lowH=0,fbo=null,colTex=null,depTex=null;
 function texNearest(){for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
@@ -91,7 +116,7 @@ const NEAR=1,FAR=500;
 function camera(){const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
  const f=[-Math.sin(cam.yaw)*cp,-sp,-Math.cos(cam.yaw)*cp],r=nrm(crs(f,[0,1,0])),u=crs(r,f);
  halfH=cam.zoom;halfW=cam.zoom*lowW/lowH;const tex=2*halfH/lowH;
- const t=[cam.x,0,cam.z];const tr=Math.round(dot(t,r)/tex)*tex,tu=Math.round(dot(t,u)/tex)*tex,tf=dot(t,f);
+ const t=[cam.x,cam.y||0,cam.z];const tr=Math.round(dot(t,r)/tex)*tex,tu=Math.round(dot(t,u)/tex)*tex,tf=dot(t,f);
  const ts=add(add(sc(r,tr),sc(u,tu)),sc(f,tf)),e=sub(ts,sc(f,250));
  const V=new Float32Array([r[0],u[0],-f[0],0,r[1],u[1],-f[1],0,r[2],u[2],-f[2],0,-dot(r,e),-dot(u,e),dot(f,e),1]);
  const P=new Float32Array([1/halfW,0,0,0,0,1/halfH,0,0,0,0,-2/(FAR-NEAR),0,0,0,-(FAR+NEAR)/(FAR-NEAR),1]);
@@ -111,13 +136,14 @@ function render(alpha){autoPix();camera();fill(alpha);
  gl.useProgram(pShadow);gl.uniformMatrix4fv(pShadow.u.uVP,false,VP);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.DST_COLOR,gl.ZERO);
  gl.bindVertexArray(shVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,aliveVis);gl.disable(gl.BLEND);gl.depthMask(true);
  gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;gl.uniformMatrix4fv(U.uVP,false,VP);gl.uniform3fv(U.uL,nrm([.45,.8,.35]));
- gl.uniform3fv(U.uMat,MAT.flat());gl.uniform3fv(U.uTeam,TEAM.flat());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
- const pxMan=1.8/(2*halfH)*lowH,useLod=lodMode===1||(lodMode===0&&pxMan<16),cnt=useLod?IDX_LOD:IDX_ALL;
- gl.bindVertexArray(manVAO);gl.drawElementsInstanced(gl.TRIANGLES,cnt,gl.UNSIGNED_SHORT,0,visN);gl.disable(gl.CULL_FACE);
+ gl.uniform3fv(U.uMat,MAT.flat());gl.uniform3fv(U.uPele,PELE.flat());gl.uniform3fv(U.uCab,CABELO.flat());gl.uniform3fv(U.uCam,CAMISA.flat());gl.uniform3fv(U.uCal,CALCA.flat());gl.uniform1i(U.uArm,armadura);gl.uniform3fv(U.uTeam,TEAM.flat());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
+ const pxMan=1.8/(2*halfH)*lowH,useLod=lodMode===1||(lodMode===0&&pxMan<22),cnt=useLod?IM_LOD:IM_N;
+ gl.bindVertexArray(manVAO);gl.drawElementsInstanced(gl.TRIANGLES,cnt,gl.UNSIGNED_SHORT,useLod?0:IM_LOD*2,visN);gl.disable(gl.CULL_FACE);
  lastTris=visN*cnt/3;
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.DEPTH_TEST);
  gl.useProgram(pPost);const Q=pPost.u;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,colTex);gl.uniform1i(Q.uC,0);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depTex);gl.uniform1i(Q.uD,1);gl.uniform1i(Q.uS,pix);gl.uniform1i(Q.uF,flags);
- gl.uniform1f(Q.uT,.35/(FAR-NEAR));gl.uniform3fv(Q.uP,palFlat);gl.uniform1i(Q.uPN,Math.min(64,PAL.length));
+ gl.uniform1f(Q.uT,.35/(FAR-NEAR));gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_3D,lutTex);gl.uniform1i(Q.uLut,2);
  gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0)}
 
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='c')armadura^=1});  // C: mostra o corpo sem armadura (só o desenho)
