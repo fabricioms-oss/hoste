@@ -26,7 +26,7 @@ let atual=TECS[0],A,B,espera=0,info='';const DIST={};   // distÃ¢ncia de cada tÃ
 const bt=document.getElementById('bt');
 for(const t of TECS){const b=document.createElement('button');b.textContent=t;b.onclick=()=>{atual=t;[...bt.children].forEach(x=>x.classList.toggle('on',x===b));montar()};bt.appendChild(b)}
 bt.children[0].classList.add('on');
-function montar(){P.porFileira=2;P.fileiras=1;resetCaixa();men=[men[0],men[2]];men.forEach((m,i)=>m.idx=i);A=men[0];B=men[1];
+function montar(){P.porFileira=2;P.fileiras=1;P.unidade=false;resetCaixa();men=[men[0],men[2]];men.forEach((m,i)=>m.idx=i);A=men[0];B=men[1];
  for(const m of men){m.x=0;m.vx=m.vz=0;m.papel='linha';m.cool=99}A.z=-1.2;A.yaw=0;B.z=1.2;B.yaw=Math.PI;espera=.4}
 function ciclo(dt){
  const esp=atual.startsWith('espada: ');
