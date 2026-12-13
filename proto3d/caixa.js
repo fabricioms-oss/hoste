@@ -70,6 +70,11 @@ const POSE={
        golpe:{g:[.2,.85,.4],hip:-.45,torc:-.85,lean:.45,passo:.9,joelho:.75,peso:1}}};
 const espelho=q=>Object.assign({},q,{g:[-q.g[0],q.g[1],q.g[2]],hip:-q.hip,torc:-q.torc});
 for(const k in POSE)if(POSE[k].prep){POSE[k].prepE=espelho(POSE[k].prep);POSE[k].golpeE=espelho(POSE[k].golpe)}
+// pegada por técnica (Le Jeu de la Hache, Talhoffer, Fiore; vídeo de Meyer): distância da mão da frente à de trás (gap, m)
+// no preparo e no golpe. Estocada: como lança, mãos afastadas, a de trás no fim do cabo. Golpes balançados: mãos médias
+// no preparo e a da frente desliza para trás no golpe (alavanca maior). Meia-haste e coice: mãos no meio, perto.
+// Golpe do lado esquerdo troca a mão de trás (canhoto na haste). Virar entre lâmina e martelo é girar a haste nas mãos.
+const PEGA={guarda:[.55,.55],estocada:[.72,.72],meia:[.42,.42],coice:[.45,.4],gancho:[.55,.5],varrida:[.45,.35],cima:[.6,.28],diag:[.6,.3],lado:[.5,.32],baixo:[.45,.3]};
 function familia(nome){return nome.includes('estocada')?'estocada':nome.includes('meia')?'meia':nome.includes('coice')?'coice':nome.includes('gancho')?'gancho':
  nome.includes('varrida')?'varrida':nome.includes('baixo')?'baixo':nome.includes('lado')?'lado':nome.includes('diagonal')?'diag':'cima'}
 function poseAlvo(m){const p=m.plan;if(m.flee||m.st==='marcha')return null;if(!p||m.st==='guarda')return POSE.guarda;
@@ -234,6 +239,8 @@ function alvoAngulos(m){
    m.tAz=Math.max(-1.3,Math.min(1.3,Math.atan2(bx,bz)));m.tEl=Math.max(.2,Math.min(1.6,Math.atan2(h[1]-PIV[1],Math.hypot(bx,bz))+.2));m.apara=a}else m.apara=null}
  else{const q=m.st==='preparo'?m.plan.ini:m.plan.fim;m.tAz=q[0];m.tEl=q[1];m.tExt=q[2]}
  m.tMao=(m.st==='preparo'||m.st==='golpe')&&m.plan?m.plan.mao:0;
+ {const at=(m.st==='preparo'||m.st==='golpe')&&m.plan,pg=at?PEGA[m.plan.fam||(m.plan.fam=familia(m.plan.nome))]||PEGA.guarda:PEGA.guarda;
+  m.tPgap=at&&m.st==='golpe'?pg[1]:pg[0];if(at&&m.st==='preparo')m.tTroca=m.plan.sg>0?1:0;m.tFace=m.face==='martelo'?Math.PI:0}
  if(m.congela>0&&!m.flee){m.tAz=0;m.tEl=1.35;m.tExt=0}
  if(m.fear>.45){m.tAz+=m.trem[0];m.tEl+=m.trem[1]}
  if(m.stun>0){m.tEl=-.3;m.tExt=0}}
@@ -254,6 +261,7 @@ function bate(m,c){const I=inercia(),w=Math.hypot(m.waz*Math.cos(m.el),m.wel),r=
    const parte=c.p[1]>1.5?'cabeca':c.p[1]>.95?'tronco':'pernas',arm=P.arm[o.team],A=ARM[arm];
    const pl=m.plan||{},ponta=c.r>1.45||c.r<-.15,cabecaAcha=c.r>=1.15;
    let tipo=pl.tipo==='furo'?(ponta?'furo':'impacto'):pl.tipo==='corte'?(cabecaAcha?'corte':'impacto'):'impacto';
+   if(tipo==='corte'&&Math.abs(wrap((m.faceAng||0)-(m.tFace||0)))>.8)tipo='impacto';   // haste ainda girando: bate de chapa
    // gancho: o bico prende atrás do pescoço/joelho e puxa; varrida: tira as pernas
    if(pl.efeito==='puxa'&&cabecaAcha){const dx=m.x-o.x,dz=m.z-o.z,dl=Math.hypot(dx,dz)||1;o.vx+=dx/dl*1.6;o.vz+=dz/dl*1.6;o.equil-=.7;m.vx-=dx/dl*.5;m.vz-=dz/dl*.5;stats.ganchos=(stats.ganchos||0)+1}
    if(pl.efeito==='varre'&&c.p[1]<.95){o.equil-=.6}
@@ -279,7 +287,7 @@ function subpasso(dt0,kk){const I=inercia(),gt=gTorq();
   // acha quieta (guarda parada): integra em subpassos alternados com o dobro do passo
   const quieta=(m.st==='guarda'||m.st==='marcha')&&Math.abs(m.waz)+Math.abs(m.wel)<.3&&Math.abs(m.vext)<.1;if(quieta&&((kk+m.idx)&1))continue;const dt=quieta?dt0*2:dt0;
   // controlador PD com torque limitado (força × fôlego ÷ inércia); gravidade puxa a acha para baixo
-  const H=m.h||humor(m),fs=.35+.65*m.stam,It=I+I_BRACOS,kp=(m.st==='golpe'?140:m.st==='preparo'?100:60)*H.kp,kd=(m.st==='golpe'?8:15)*H.kd;
+  const H=m.h||humor(m),fs=(.35+.65*m.stam)*(m.regrip?.5:1),It=I+I_BRACOS,kp=(m.st==='golpe'?140:m.st==='preparo'?100:60)*H.kp,kd=(m.st==='golpe'?8:15)*H.kd;
   let ax=kp*wrap(m.tAz-m.az)-kd*m.waz,ae=kp*(m.tEl-m.el)-kd*m.wel;
   // golpe é balístico: o corpo empurra com tudo na direção do arco e não freia no alvo (passa através)
   if(m.st==='golpe'&&m.plan&&!m.plan.linear){const p=m.plan,da=wrap(p.fim[0]-p.ini[0]),de=p.fim[1]-p.ini[1],dl=Math.hypot(da,de)||1;
@@ -375,10 +383,10 @@ function passoCorpos(dt){
   if(m.trans)m.trans.t+=dt;sangrar(m,dt);
   if(m.down){passoChao(m,dt);continue}
   if(m.vento>0)m.vento-=dt;if(m.sangue<.6){m.ko=999;cair(m,'desaba',m.sangue<.45?'morto':'ko',null);continue}
-  m.h=humor(m);m.t+=dt;m.cool-=dt;if(m.stun>0){m.stun-=dt;if(m.st!=='marcha')m.st='guarda'}
+  m.h=humor(m);pegada(m,dt);m.t+=m.st==='preparo'&&m.regrip?0:dt;m.cool-=dt;if(m.stun>0){m.stun-=dt;if(m.st!=='marcha')m.st='guarda'}
   alvoAngulos(m);const err=Math.hypot(wrap(m.tAz-m.az),m.tEl-m.el)+Math.abs(m.tExt-m.ext)*2;   // alvo do estado atual (antes usava o da guarda e o recuo era pulado)
   if(m.st==='preparo'&&(m.t>.75||err<.25)&&m.plan&&!m.plan.linear&&Math.hypot(wrap(m.plan.fim[0]-m.az)*Math.cos(m.el),m.plan.fim[1]-m.el)<.9){m.st='volta';m.t=0;stats.semEspaco++}   // não conseguiu recuar a acha: não dá golpe sem força
-  else if(m.st==='preparo'&&(m.t>.75||err<.25)){m.st='golpe';m.t=0;cadeiaDe(m);const f=m.pernas*(m.plan&&m.plan.linear?1.3:1);if(f>.6){m.vx+=Math.sin(m.yaw)*1.1*f;m.vz+=Math.cos(m.yaw)*1.1*f}}
+  else if(m.st==='preparo'&&!m.regrip&&(m.t>.75||err<.25)){m.st='golpe';m.t=0;cadeiaDe(m);const f=m.pernas*(m.plan&&m.plan.linear?1.3:1);if(f>.6){m.vx+=Math.sin(m.yaw)*1.1*f;m.vz+=Math.cos(m.yaw)*1.1*f}}
   else if(m.st==='golpe'&&(m.t>.6||passou(m))){m.st='volta';m.t=0;if(!m.hitThis&&!m.toque)m.equil-=.12+.4*(m.cadeia-.5)}
   else if(m.st==='volta'&&m.t>.45){m.st='guarda';m.cool=(.3+Math.random()*.8)/m.agr}
   if(m.st==='guarda'||m.st==='marcha')m.stam=Math.min(1,m.stam+dt*.05*P.folego);
@@ -431,8 +439,8 @@ function poseDePe(m){
  const pyaw=m.hip,ty=m.torc-m.hip+.2*m.az+.03*m.waz;
  const tp=m.lean+(m.flee?.15:m.stun>0?.25:m.congela>0?-.12:0)-.03*m.wel;
  const[g,d]=wgeo(m.az,m.el,m.ext,m),d2=wgeo(m.az+m.waz*.02,m.el+m.wel*.02,m.ext,m)[1];let e=sub(d2,d);if(len(e)<.01)e=[0,0,1];
- if(m.face==='martelo')e=sc(e,-1);
- const comum={mao:m.mao,pyaw,ty,tp,tr:-.15*m.torc,hp:m.stun>0?.4:0,nk:-(pyaw+ty)*.85,np:-tp*.6,gb:g,db:d,eb:e};
+ {const a=m.faceAng||0;e=add(sc(e,Math.cos(a)),sc(crs(d,e),Math.sin(a)))}   // haste girada nas mãos: lâmina (0) ou martelo (π)
+ const comum={gap:m.pgap||GRIP2,troca:m.troca||0,mao:m.mao,pyaw,ty,tp,tr:-.15*m.torc,hp:m.stun>0?.4:0,nk:-(pyaw+ty)*.85,np:-tp*.6,gb:g,db:d,eb:e};
  // andando: passada por ângulos; parado ou lutando: pés plantados (IK), base larga, agacha pelos joelhos, peso de trás para frente
  if(k>.35){const py=-.045*Math.abs(s)*k-.03;
   return Object.assign(pose({}),comum,{py,ls:-.45*s*k,lk:.12+.75*Math.max(0,-c)*k,rs:.45*s*k,rk:.12+.75*Math.max(0,c)*k})}
@@ -690,3 +698,13 @@ function montaPilhas(dt){ALT=new Map();const L=[];for(const m of men)if(m.down&&
   m.hBase=(m.hBase||0)+(h-(m.hBase||0))*Math.min(1,dt*6);const top=m.hBase+ESP;
   for(let i=0;i<pts.length;i+=2){const k=hk(pts[i],pts[i+1]);if(!(ALT.get(k)>=top))ALT.set(k,top)}}
  for(const m of men)if(!m.down){const h=altura(m.x,m.z);m.hPe=(m.hPe||0)+(h-(m.hPe||0))*Math.min(1,dt*10)}else if(m.chao==='rendido'){m.hPe=0}}
+
+// ================= troca de pegada =================
+// As mãos deslizam pela haste (~1,2 m/s); trocar a mão de trás leva ~0,4 s; girar a haste de lâmina para martelo ~0,35 s.
+// Enquanto troca, o preparo não avança e a força cai: é uma abertura para o outro.
+function pegada(m,dt){if(m.pgap==null){m.pgap=GRIP2;m.troca=0;m.faceAng=0;m.tPgap=GRIP2;m.tTroca=0;m.tFace=0}
+ const dg=m.tPgap-m.pgap;m.pgap+=Math.max(-1.2*dt,Math.min(1.2*dt,dg));
+ const dtr=m.tTroca-m.troca;m.troca+=Math.max(-dt/.4,Math.min(dt/.4,dtr));
+ const df=wrap(m.tFace-m.faceAng);m.faceAng+=Math.max(-9*dt,Math.min(9*dt,df));
+ m.regrip=Math.abs(dtr)>.04||Math.abs(df)>.3;
+ if(m.regrip){stats.trocasPega=(stats.trocasPega||0)+dt}}

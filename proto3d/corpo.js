@@ -24,7 +24,7 @@ const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4)o=sub(fb,sc
 // ossos: 0 raiz 1 pelve 2 lombar/abdome 3 cabeça 4 braçoD 5 antebraçoD 6 braçoE 7 antebraçoE 8 coxaD 9 canelaD 10 coxaE 11 canelaE 12 acha
 //        13 tórax 14 pescoço 15 clavícula D 16 clavícula E 17 pé D 18 pé E 19 espada 20 adaga rondel
 const NB=21, LA=0.29, LB=0.29, GRIP2=0.55, LC=0.45, LS=0.45;
-const BASE={pv:1,roll:0,rz:0,sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
+const BASE={gap:0,troca:0,pv:1,roll:0,rz:0,sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
 const GUARD={};
 const PORT={g:[-.12,.1,.22],d:nrm([.15,.95,.25]),e:[0,0,1]};
 function pose(o){const p={};for(const k in BASE)p[k]=Array.isArray(BASE[k])?BASE[k].slice():BASE[k];for(const k in o)p[k]=Array.isArray(o[k])?o[k].slice():o[k];p.d=nrm(p.d);return p}
@@ -50,7 +50,7 @@ function ik(S,T,pole){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1));d=Math.m
 //  coluna: flexão 80°, extensão 25°, rotação 45°, inclinação lateral 35° (lombar ~30% da rotação, ~55% da flexão; o resto no tórax)
 //  pescoço: flexão 45°, extensão 55°, rotação 70°; ombro: flexão 180° com elevação da escápula (ritmo escápulo-umeral ~2:1)
 //  cotovelo: flexão 150°, sem hiperextensão; quadril: flexão 120°, extensão 30°; joelho: flexão 135°; tornozelo: dorsiflexão 20°, plantar 50°
-const ROM={twist:.79,flex:1.4,ext:-.44,side:.61,nYaw:1.22,nFlex:.79,nExt:-.96,elbowMin:.15,kneeMax:2.36};
+const ROM={twist:.79,flex:1.4,ext:-.44,side:.61,nYaw:1.22,nFlex:.79,nExt:-.96,elbowMin:.17,kneeMax:2.36};
 const clampR=(v,a,b)=>Math.max(a,Math.min(b,v));
 // IK de dois ossos com comprimentos próprios (a = osso de cima, b = de baixo); dobra para o lado do polo
 function ik2(S,T,pole,a,b,dmin){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1));d=Math.min(a+b-1e-3,Math.max(dmin||.05,d));
@@ -85,29 +85,46 @@ function bake(P){
  let G=P.gb||M4.p(tor,P.g);const D=P.db?nrm(P.db):nrm(M4.v(tor,P.d)),Z=ortho(P.eb||M4.v(tor,P.e),D,M4.v(tor,[0,0,1]));
  // as duas mãos ficam na haste: a de trás alcança o punho (senão a acha vem até ela); a da frente desliza pela haste
  // até um ponto que o braço alcança (como se faz com a acha); se nenhum ponto serve, a acha chega mais perto do corpo
- let g2=GRIP2;
- if(!P.hRb&&!P.hR&&!P.hLb&&!P.hL){const RCH=.565,SR=M4.p(tor,[-.22,.24,0]),SL=M4.p(tor,[.22,.24,0]);
+ let g2=P.gap||GRIP2;const g2p=g2;
+ if(!P.hRb&&!P.hR&&!P.hLb&&!P.hL){
+  // ombro: com a mão acima dos ombros ela não passa para trás da cabeça (só com rotação externa impossível e o cotovelo
+  // para trás); quem vai para trás é a acha, pelo ângulo do pulso e da haste, não a mão
+  {const ti=M4.inv(tor),Gl=M4.p(ti,G);let mud=false;
+   if(Gl[1]>.15){const zmin=-.04*clampR((Gl[1]-.15)/.2,0,1)+(Gl[1]>.35?.06:0)*clampR((Gl[1]-.35)/.2,0,1);if(Gl[2]<zmin){Gl[2]=zmin;mud=true}}
+   if(Gl[1]>.78){Gl[1]=.78;mud=true}{const sx=(P.troca||0)>.5?-1:1;if(Gl[0]*sx>.25){Gl[0]=.25*sx;mud=true}}
+   if(mud)G=M4.p(tor,Gl)}
+  const RCH=.565,tr2=(P.troca||0)>.5,SR=M4.p(tor,[tr2?.22:-.22,.24,0]),SL=M4.p(tor,[tr2?-.22:.22,.24,0]);   // SR = ombro da mão de trás
   let v=sub(G,SR),dl=len(v);if(dl>RCH)G=add(SR,sc(v,RCH/dl));
   const w=sub(G,SL),b2=dot(w,D),c2=dot(w,w)-RCH*RCH,disc=b2*b2-c2;
   if(disc>=0){const t0=-b2-Math.sqrt(disc),t1=-b2+Math.sqrt(disc),lo=Math.max(.3,t0),hi=Math.min(.9,t1);
-   if(lo<=hi)g2=Math.max(lo,Math.min(hi,GRIP2));else g2=Math.max(.3,Math.min(.9,-b2))}else g2=Math.max(.3,Math.min(.9,-b2));
+   if(lo<=hi)g2=Math.max(lo,Math.min(hi,g2p));else g2=Math.max(.3,Math.min(.9,-b2))}else g2=Math.max(.3,Math.min(.9,-b2));
   const H2=add(G,sc(D,g2)),u=sub(H2,SL),du=len(u);if(du>RCH){const mv=sc(u,-(du-RCH)/du);G=add(G,mv)}}
  M[12]=M4.B(crs(D,Z),D,Z,sub(G,sc(D,P.mao||0)));
  const fw=M4.v(tor,[0,0,1]),up=M4.v(tor,[0,1,0]);
  // braço: a clavícula sobe e recua quando a mão vai alto ou para trás (mão atrás da orelha), e o ombro vai junto
+ const haste=!P.hRb&&!P.hR&&!P.hLb&&!P.hL;
  const arm=(side,T,pole,cb)=>{const C=M4.p(tor,[side*.04,.2,0]);const S0=M4.p(tor,[side*.22,.22,0]);
   const hi=clampR((dot(sub(T,S0),up)+.05)/.45,0,1),back=clampR(-dot(sub(T,S0),fw)/.35,0,1);
   const el=.42*hi,rt=.35*back;
   const cl=M4.mul(tor,M4.mul(M4.T(side*.04,.2,0),M4.mul(M4.RY(side*rt),M4.RZ(side*el))));M[cb]=cl;
   // cotovelo: com a mão baixa aponta para baixo e para trás; com a mão acima do ombro abre para o lado e sobe (como no golpe de cima real)
-  const pl=add(sc(pole,1-hi),sc([side*.85,.3,-.12],hi)),S=M4.p(cl,[side*.18,.02,0]),[E,H]=ik2(S,T,M4.v(tor,pl),LA,LB,ROM.elbowMin);
-  const y1=nrm(sub(S,E)),z1=ortho(fw,y1,[0,1,0]),y2=nrm(sub(E,H)),z2=ortho(fw,y2,[0,1,0]);
+  // o cotovelo nunca aponta para dentro do corpo (abdução/adução horizontal do ombro): componente para fora mínima
+  // mão que cruza para o outro lado do corpo (mão da frente na haste sobre o ombro oposto): o cotovelo vai para a frente
+  // e para baixo, o antebraço sobe em pé diante do peito — não atravessa o rosto na horizontal
+  const Tl=M4.p(M4.inv(tor),T),cruza=clampR((.12-Tl[0]*side)/.22,0,1)*clampR((Tl[1]+.1)/.3,0,1);
+  let pl=add(sc(pole,1-hi),sc([side*.85,.3,-.12],hi));pl=add(sc(pl,1-cruza),sc([side*.15,-.55,.8],cruza));if(pl[0]*side<.1)pl=[side*.1,pl[1],pl[2]];pl=nrm(pl);
+  const plW=M4.v(tor,pl),S=M4.p(cl,[side*.18,.02,0]),[E,H]=ik2(S,T,plW,LA,LB,ROM.elbowMin);
+  // orientação das caixas do braço pelo plano do cotovelo (antes era pela frente do tórax: com o braço apontado
+  // para a frente a referência sumia e a caixa girava de repente — o "braço enrolando")
+  // antebraço: a mão segura a haste, então o giro do antebraço (pronação/supinação) segue a haste
+  const y1=nrm(sub(S,E)),y2=nrm(sub(E,H)),z1=ortho(plW,y1,fw),z2=haste?ortho(D,y2,plW):ortho(plW,y2,fw);
   return[M4.B(crs(y1,z1),y1,z1,S),M4.B(crs(y2,z2),y2,z2,E)]};
  // mãos livres (largou a acha, rendido, arrastando): alvo no referencial do tórax
  // armas de uma mão: na mão (sw/dg = g,d,e no corpo) ou na bainha
  const um=(A,b,bain)=>{if(A){const Dd=nrm(A.d),Zz=ortho(A.e||[0,1,0],Dd,[0,0,1]);M[b]=M4.B(crs(Dd,Zz),Dd,Zz,A.g)}else M[b]=M4.mul(pel,M4.mul(M4.T(bain[0],bain[1],bain[2]),M4.RX(Math.PI)))};
  um(P.sw,19,[.24,.1,-.04]);um(P.dg,20,[-.22,.07,.02]);
- [M[4],M[5]]=arm(-1,P.hRb||(P.hR?M4.p(tor,P.hR):G),[-.35,-.85,-.25],15);[M[6],M[7]]=arm(1,P.hLb||(P.hL?M4.p(tor,P.hL):add(G,sc(D,g2))),[.35,-.85,-.25],16);
+ const tq=P.troca||0;   // troca: 0 = mão direita atrás, 1 = esquerda atrás (deslizam uma pela outra)
+ [M[4],M[5]]=arm(-1,P.hRb||(P.hR?M4.p(tor,P.hR):add(G,sc(D,g2*tq))),[-.35,-.85,-.25],15);[M[6],M[7]]=arm(1,P.hLb||(P.hL?M4.p(tor,P.hL):add(G,sc(D,g2*(1-tq)))),[.35,-.85,-.25],16);
  const pi=M4.inv(pel),rel=M.map((m,b)=>b===1?pel:M4.mul(pi,m));
  return{rel,M,g2,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
 }
