@@ -531,7 +531,7 @@ function ferir(o,m,c,tipo,E,costas,regForce,gapF){
   if(f[reg]>.6&&!o.larga){largar(o);txt.push('braço mole, largou a acha')}else if(d>.05)txt.push('braço ferido')}
  else{f[reg]+=d;novaFerida(o,c,reg,tipo,d,gap);
   if(f[reg]>.8){txt.push('a perna cedeu');cai={e:'tomba',p:'consciente',lado:reg==='pD'?-1:1}}else if(d>.05)txt.push('manca')}
- if(m&&m!==o&&o.feridas&&o.feridas.length&&o.feridas[o.feridas.length-1].ext>0&&o.feridas[o.feridas.length-1]._novo!==false){o.feridas[o.feridas.length-1]._novo=false;m.armaSg=Math.min(7,(m.armaSg||0)+(tipo==='corte'?2:1))}
+ if(m&&m!==o&&o.feridas&&o.feridas.length&&o.feridas[o.feridas.length-1].ext>0&&o.feridas[o.feridas.length-1]._novo!==false){o.feridas[o.feridas.length-1]._novo=false;m.armaSg=Math.min(7,(m.armaSg||0)+(tipo==='corte'?2:1));if(m.sa&&m.sa.tipo==='adaga'&&m.sa.sacada!==false)m.maoSg=Math.min(3,(m.maoSg||0)+1)}
  atualizaFerido(o);const fx=stats.fx;fx[reg]=(fx[reg]||0)+1;for(const w of txt)fx[w]=(fx[w]||0)+1;
  if(cai&&!o.down)cair(o,cai.e,cai.p,m,cai.lado);else if(cai&&cai.p==='morto'&&o.down&&o.chao!=='morto'){o.chao='morto';stats.mortos=(stats.mortos||0)+1}
  return`${costas?'pelas costas, ':''}${NOME_REG[reg]}: ${d>.05?'ferida '+((d*100)|0)+'%':'sem ferida'}${txt.length?', '+txt.join(', '):''}`}
@@ -1175,34 +1175,43 @@ function novaFerida(o,c,reg,tipo,d,gap){if(d<.02&&!gap)return;const k=Math.min(2
  else if(reg==='tronco'){
   if(tipo==='furo'){ext=.0003*k;int=.0018*k;if(gap==='axila'&&r<.5)art=true;else if(gap&&r<.25)art=true}
   else if(tipo==='corte'){ext=.0011*k;int=d>.5?.0006*k:0}
-  else int=d>.4?.0003*k:0}
- else if(reg[0]==='b'){if(tipo==='corte'){ext=.0009*k;if(r<.08*k)art=true}else if(tipo==='furo'){ext=.0005*k;if(r<.05*k)art=true}}
- else{if(tipo==='corte'){ext=.0011*k;if(r<.1*k)art=true}else if(tipo==='furo'){ext=.0006*k;if(gap==='virilha'&&r<.5||r<.06*k)art=true}}
+  else int=d>.6?.0012*k:d>.4?.0003*k:0}                 // pancada forte no tronco: costelas, baço, fígado (sangra por dentro)
+ else if(reg[0]==='b'){if(tipo==='corte'){ext=.0009*k;if(r<.08*k)art=true}else if(tipo==='furo'){ext=.0005*k;if(r<.05*k)art=true}else if(d>.45)int=.00015*k}
+ else{if(tipo==='corte'){ext=.0011*k;if(r<.1*k)art=true}else if(tipo==='furo'){ext=.0006*k;if(gap==='virilha'&&r<.5||r<.06*k)art=true}else if(d>.45)int=.0005*k}   // osso da coxa quebrado: hematoma de 1 L ou mais
  if(art){ext+=b===14||b===3?.009:reg==='tronco'?.006:reg[0]==='p'?.008:.004;stats.arterias=(stats.arterias||0)+1}
  if(ext<=0&&int<=0)return;
  // ponto da ferida no osso (do jeito que o corpo estava na hora do golpe) e direção para fora (jorro)
  let pl=[0,0,0],nl=[0,0,1];if(c&&c.p){try{const M=bake(poseDe(o)).M[b],I=M4.inv(M),pb=toB(o,c.p);pl=M4.p(I,pb);const h=hyp(pl[0],pl[2])||1;nl=[pl[0]/h,0,pl[2]/h]}catch(e){}}
  if(!o.feridas)o.feridas=[];o.feridas.push({b,pl,nl,reg,ext,int,ext0:ext,art,tc:art?900:60+Math.random()*120,tipo});
  // jato na hora do golpe: gotas saindo do ponto na direção do golpe
- if(c&&c.p&&ext>0)SGQ.push(['j',c.p[0],c.p[1],c.p[2],Math.min(18,4+ext*6000|0),art?2.2:1.2]);
+ // respingo na hora do golpe: jato forte só de artéria; corte comum solta poucas gotas lentas; sob a placa (sem achar vão) nada sai
+ if(c&&c.p&&ext>0){const sob=!gap&&(reg==='cabeca'?o.elmo!==false:armDe(o)==='placa');
+  if(art)SGQ.push(['j',c.p[0],c.p[1],c.p[2],Math.min(16,8+ext*600|0),2.2]);else if(!sob&&(tipo==='corte'||tipo==='furo'))SGQ.push(['j',c.p[0],c.p[1],c.p[2],Math.min(4,1+ext*1500|0),.6])}
  o.sangra=o.feridas.reduce((a,w)=>a+w.ext+w.int,0)}
 let SGQ=[];
 // quem aperta a ferida: caído consciente, ou de pé sem inimigo perto e com a mão esquerda livre (largou a acha ou só a adaga)
 function maoLivre(m){return m.larga&&!m.sa||m.sa&&m.sa.tipo==='adaga'||m.down}
+// quanto o acolchoado de cada região segura antes de pingar (fração do volume de sangue; 1 = ~5 L):
+// gambeson grosso no tronco ~0,3 L, mangas e coxas ~0,1 L, touca sob o elmo ~0,07 L
+function capAcolch(m,arm,i){if(i===0)return m.elmo!==false&&arm!=='nenhuma'?.014:0;if(arm==='nenhuma')return 0;return i===1?.06:.02}
 function sangrarF(m,dt){const F=m.feridas;if(!F||!F.length||m.chao==='morto'){m.aperta=null;if(m.chao==='morto'&&F&&F.length)sangraMorto(m,dt);return}
  let pior=null,pv=0;for(const w of F){if(w.ext>pv&&w.reg!=='bE'){pv=w.ext;pior=w}}
  const pode=pior&&pv>.0004&&maoLivre(m)&&m.chao!=='ko'&&(m.down||!m.tgt||hyp(m.tgt.x-m.x,m.tgt.z-m.z)>2.5||m.flee);
  m.aperta=pode?pior:null;
  let ext=0,int=0;for(const w of F){if(!w.art)w.ext*=Math.exp(-dt/w.tc);else w.ext*=Math.exp(-dt/w.tc);w.int*=Math.exp(-dt/400);
-  const e=w.ext*(w===m.aperta?(w.art?.4:.3):1)*(m.down?.85:1);ext+=e;int+=w.int}
+  const e=w.ext*(w===m.aperta?(w.art?.4:.3):1)*(m.down?.85:1);w.e=e;ext+=e;int+=w.int}
  for(let i=F.length-1;i>=0;i--)if(F[i].ext<1e-5&&F[i].int<1e-5)F.splice(i,1);
  // o coração bombeia menos com menos sangue: a vazão cai junto com a pressão
  const pr=Math.max(.25,Math.min(1,(m.sangue-.35)/.5));ext*=pr;int*=pr;
- m.sangra=ext+int;m.sangue-=(ext+int)*dt;m.sgExt=(m.sgExt||0)+ext*dt;m.sgT=(m.sgT||0)+dt;
- // mancha: o sangue escorre pela armadura de onde saiu para baixo (tronco → pernas; pescoço → tronco)
- const mc=m.mancha||(m.mancha=[0,0,0,0,0,0]),L=ext*dt*5/.6;
- for(const w of F){if(w.ext<=0)continue;const q=L*(w.ext/Math.max(1e-9,ext/pr))||0,i=REG_I[w.reg];mc[i]=Math.min(1,mc[i]+q);
+ m.sangra=ext+int;m.sangue-=(ext+int)*dt;m.sgT=(m.sgT||0)+dt;
+ // o acolchoado embebe primeiro: sob placa ou malha há gambeson (e touca sob o elmo); só depois de encharcado o sangue
+ // escorre e pinga. Na placa a mancha de fora aparece pelas juntas; na malha e no gambeson ela se vê enquanto embebe.
+ const arm=armDe(m),ab=m.embebe||(m.embebe=[0,0,0,0,0,0]),mc=m.mancha||(m.mancha=[0,0,0,0,0,0]);let sai=0;
+ for(const w of F){if(!(w.e>0))continue;const i=REG_I[w.reg],vol=w.e*pr*dt,cap=capAcolch(m,arm,i),a=Math.max(0,Math.min(cap-ab[i],vol)),over=vol-a;ab[i]+=a;sai+=over;w.encharcado=ab[i]>=cap*.9;
+  const q=(arm==='placa'?over:vol)*5/.6;mc[i]=Math.min(1,mc[i]+q);
   if(w.reg==='cabeca')mc[1]=Math.min(1,mc[1]+q*.6);if(w.reg==='tronco'){mc[4]=Math.min(1,mc[4]+q*.35);mc[5]=Math.min(1,mc[5]+q*.35)}}
+ m.sgExt=(m.sgExt||0)+sai;
+ if(m.aperta)m.maoSg=Math.min(3,(m.maoSg||0)+dt*.6);   // a mão que aperta a ferida fica vermelha
  if(m.down&&m.poca&&m.poca.vol>.15){mc[1]=Math.min(1,mc[1]+dt*.01);mc[4]=Math.min(1,mc[4]+dt*.008);mc[5]=Math.min(1,mc[5]+dt*.008)}
  atualizaFerido(m)}
 // morto: o coração parou; escorre só um pouco pela gravidade e para
@@ -1217,6 +1226,7 @@ function emiteSangue(m,M,id){const t=m.sgT||0,v=m.sgExt||0;m.sgT=0;m.sgExt=0;if(
   m.poca.vol+=v*5;const r=Math.sqrt(m.poca.vol*.001/.003/Math.PI);if(r>.02)SGQ.push(['p',m.poca.id,m.poca.x,m.poca.y,m.poca.z,Math.min(1.1,r)]);return}
  m.poca=null;const n=Math.min(25*t,v*4000+(Math.random()<(v*4000%1)?1:0))|0;
  for(let i=0;i<n&&SGQ.length<1500;i++){let tot=0;for(const w of m.feridas)tot+=w.ext;let x=Math.random()*tot,w=m.feridas[0];for(const q of m.feridas){x-=q.ext;if(x<=0){w=q;break}}
+  if(w.encharcado===false&&w!==m.aperta)continue;   // ainda embebendo o acolchoado: nada sai
   const Mb=M[w.b],pb=M4.p(Mb,w.pl),P_=toW(m,pb);P_[1]+=hb;
   if(w===m.aperta){P_[1]-=.05;SGQ.push(['g',P_[0],P_[1],P_[2],(Math.random()-.5)*.1,0,(Math.random()-.5)*.1]);continue}
   if(w.art&&Math.sin(simT*2*Math.PI*1.3+i)>.2){ // jorro arterial pulsando com o coração

@@ -44,7 +44,11 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
   :m==8?uCam[int(hs(sd,12u)*3.99)]:m==9?uCal[int(hs(sd,13u)*5.99)]:uMat[m];if(ly==2&&m<2&&ak>0)col=ak==1?mix(uMat[1],uMat[0],.35):uCam[2]*.85;
  int rg=(b==3||b==14)?0:(b==13||b==2||b==1)?1:(b==4||b==5||b==15)?2:(b==6||b==7||b==16)?3:(b==8||b==9||b==17)?4:(b==10||b==11||b==18)?5:-1;
  float sv=rg>=0?float((ib>>(4+3*rg))&7)/7.:0.;int pal=(ib>>22)&3;
- if((b==12&&aP.y>1.15)||(b==19&&aP.y>.1)||(b==20&&aP.y>.06)||(b==21&&aP.y>.85))sv=floor(iB.z*.5+.01)/7.;
+ // placa: o sangue de dentro só aparece onde escorre pelas juntas (perto da articulação), não na placa lisa
+ if(ly==2&&m<2&&ak==0&&abs(aP.y)>.07)sv=0.;
+ float sgA=mod(floor(iB.z*.5+.01),8.)/7.,sgM=floor(iB.z/16.+.01)/3.;
+ if((b==12&&aP.y>1.15)||(b==19&&aP.y>.1)||(b==20&&aP.y>.06)||(b==21&&aP.y>.85))sv=sgA;
+ if((b==5||b==7)&&aP.y<-.2)sv=max(sv,sgM);    // mãos de quem apertou a ferida ou acabou com o caído na adaga
  if(sv>0.&&hs(sd^uint(gl_VertexID*7919+b*131),17u)<sv*.62)col=mix(col,vec3(.28,.025,.025),.9);    // sangue escorrido (por triângulo, como mancha)
  if(m==6&&pal>0)col=mix(col,vec3(.78,.77,.76),.16*float(pal));                                  // palidez de quem perdeu sangue
  if(mod(iB.z,2.)>.5)col=mix(col,vec3(1.,.93,.75),.65);if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=(m==0&&ly!=1)?1.:0.;}`;
@@ -240,8 +244,14 @@ void main(){vQ=aQ;vS=iS;vWd=vec3(iA.x+aQ.x*iA.w,iA.y+.02,iA.z+aQ.y*iA.w);gl_Posi
 `in vec2 vQ;flat in float vS;in vec3 vWd;out vec4 o;
 uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;
 float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
+uniform float uLama;
 void main(){float a=atan(vQ.y,vQ.x),r=length(vQ);
- float t=.72+.16*sin(a*3.+vS*40.)+.1*sin(a*7.+vS*17.);if(r>t)discard;o=vec4((r<t*.55?vec3(.2,.02,.02):vec3(.36,.03,.03))*(sombra(vWd)>.5?.62:1.),1.);}`);
+ // na lama o sangue se mistura à terra pisoteada: borda mais quebrada, cor escura de barro com sangue, manchas de terra por cima
+ float L=uLama,t=.72+.16*sin(a*3.+vS*40.)+.1*sin(a*7.+vS*17.)+L*.12*sin(a*13.+vS*29.);if(r>t)discard;
+ vec3 c=r<t*.55?vec3(.2,.02,.02):vec3(.36,.03,.03);
+ float terra=L*(.55+.35*step(.5,fract(sin(dot(floor(vWd.xz*28.),vec2(12.9898,78.233)))*43758.5453)));
+ c=mix(c,vec3(.17,.07,.045),terra);
+ o=vec4(c*(sombra(vWd)>.5?.62:1.),1.);}`);
 const pSgP=prog(`layout(location=0)in vec3 aP;uniform mat4 uVP;uniform float uPs;void main(){gl_Position=uVP*vec4(aP,1.);gl_PointSize=uPs;}`,
 `out vec4 o;void main(){o=vec4(.36,.03,.03,1.);}`);
 const sgDecBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferData(gl.ARRAY_BUFFER,(8000+600)*20,gl.DYNAMIC_DRAW);
@@ -253,7 +263,7 @@ const sgPtVAO=vao(()=>{gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.enableVertexAtt
 const sgTmp=new Float32Array((8000+600)*5);
 function sangueDesenha(){const t=performance.now(),dt=Math.min(.05,(t-(SG.last||t))/1000);SG.last=t;sanguePasso(dt);
  let n=SG.nd;sgTmp.set(SG.dec.subarray(0,n*5));for(const p of SG.pocas.values()){if(n>=8600)break;sgTmp.set(p,n*5);n++}
- if(n){gl.useProgram(pSgD);gl.uniformMatrix4fv(pSgD.u.uVP,false,VP);sombraUsa(pSgD);gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,sgTmp,0,n*5);
+ if(n){gl.useProgram(pSgD);gl.uniformMatrix4fv(pSgD.u.uVP,false,VP);gl.uniform1f(pSgD.u.uLama,typeof P!=='undefined'&&P.lama||0);sombraUsa(pSgD);gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,sgTmp,0,n*5);
   gl.bindVertexArray(sgDecVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,n)}
  if(SG.n){gl.useProgram(pSgP);gl.uniformMatrix4fv(pSgP.u.uVP,false,VP);gl.uniform1f(pSgP.u.uPs,Math.max(1,Math.min(3,.03/(2*halfH/lowH))));
   gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,SG.P,0,SG.n*6);gl.bindVertexArray(sgPtVAO);gl.drawArrays(gl.POINTS,0,SG.n)}}
