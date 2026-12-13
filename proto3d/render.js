@@ -15,7 +15,7 @@ layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in v
 uniform highp sampler2D uB;uniform mat4 uVP;uniform vec3 uL;uniform vec3 uMat[6];uniform vec3 uTeam[4];flat out vec3 vC;
 mat4 bm(int f,int b){int x=b*3;return transpose(mat4(texelFetch(uB,ivec2(x,f),0),texelFetch(uB,ivec2(x+1,f),0),texelFetch(uB,ivec2(x+2,f),0),vec4(0,0,0,1)));}
 void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),fl=int(iB.x+.5),fu=int(iB.y+.5);
- mat4 P=bm(fl,1);mat4 M=b==1?P:P*bm((b>=8&&b<=11)||b>=17?fl:fu,b);
+ mat4 P=bm(fl,1);mat4 M=b==1?P:P*bm((b>=8&&b<=11)||b==17||b==18?fl:fu,b);
  vec3 p=(M*vec4(aP,1.)).xyz,n=mat3(M)*aN;float c=cos(iA.z),s=sin(iA.z);
  vec3 w=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+vec3(iA.x,0.,iA.y);n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);
  gl_Position=uVP*vec4(w,1.);int t=int(iA.w+.5);

@@ -15,6 +15,7 @@ golpes pelas costas ${S.costas}   aparos ${S.aparos}   ganchos ${S.ganchos||0}  
 fazendo agora: ${lista(men.filter(m=>!m.down).reduce((a,m)=>(a[m.obj||'?']=(a[m.obj||'?']||0)+1,a),{}))}
 no chão: ${lista(men.filter(m=>m.down).reduce((a,m)=>{const k={cai:'caindo',ko:'desmaiados',morto:'mortos',consciente:'caídos acordados',levanta:'levantando',arrasta:'se arrastando',rendido:'rendidos'}[m.chao]||m.chao;a[k]=(a[k]||0)+1;return a},{}))||'ninguém'}   derrubados por empurrão ${S.derrubados||0}   pisoteio ${(S.pisoteio||0).toFixed(0)} s
 feridos de pé: mancando ${men.filter(m=>!m.down&&Math.max(m.ff.pD,m.ff.pE)>.15).length}   sem a acha ${men.filter(m=>!m.down&&m.larga).length}   tontos ${men.filter(m=>!m.down&&m.stun>0).length}   sem fôlego ${men.filter(m=>!m.down&&m.vento>0).length}   sangrando ${men.filter(m=>m.sangra>.0005&&m.chao!=='morto').length}   sem elmo ${men.filter(m=>!m.elmo).length}
+armas de uma mão: de espada ${men.filter(m=>!m.down&&m.sa&&m.sa.tipo==='espada').length}   acabando com caído (adaga) ${men.filter(m=>!m.down&&m.mata).length}   punhaladas em caídos ${S.punhaladas||0}   golpes de espada/adaga ${S.golpes1||0}
 fôlego médio ${(fo/(n||1)*100).toFixed(0)}%   medo médio ${(me/(n||1)*100).toFixed(0)}%
 golpes ${S.golpes}   sem espaço p/ golpear ${S.semEspaco}   acertos no inimigo ${S.acertos}   amigos atingidos ${S.amigos}
 acha travada: em corpo ${S.corpo}   em outra arma ${S.arma}   no chão ${S.chao}

@@ -22,9 +22,9 @@ const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4)o=sub(fb,sc
 
 // ================= esqueleto e poses =================
 // ossos: 0 raiz 1 pelve 2 lombar/abdome 3 cabeça 4 braçoD 5 antebraçoD 6 braçoE 7 antebraçoE 8 coxaD 9 canelaD 10 coxaE 11 canelaE 12 acha
-//        13 tórax 14 pescoço 15 clavícula D 16 clavícula E 17 pé D 18 pé E
-const NB=19, LA=0.29, LB=0.29, GRIP2=0.55, LC=0.45, LS=0.45;
-const BASE={fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
+//        13 tórax 14 pescoço 15 clavícula D 16 clavícula E 17 pé D 18 pé E 19 espada 20 adaga rondel
+const NB=21, LA=0.29, LB=0.29, GRIP2=0.55, LC=0.45, LS=0.45;
+const BASE={sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
 const GUARD={};
 const PORT={g:[-.12,.1,.22],d:nrm([.15,.95,.25]),e:[0,0,1]};
 function pose(o){const p={};for(const k in BASE)p[k]=Array.isArray(BASE[k])?BASE[k].slice():BASE[k];for(const k in o)p[k]=Array.isArray(o[k])?o[k].slice():o[k];p.d=nrm(p.d);return p}
@@ -90,7 +90,10 @@ function bake(P){
   const y1=nrm(sub(S,E)),z1=ortho(fw,y1,[0,1,0]),y2=nrm(sub(E,H)),z2=ortho(fw,y2,[0,1,0]);
   return[M4.B(crs(y1,z1),y1,z1,S),M4.B(crs(y2,z2),y2,z2,E)]};
  // mãos livres (largou a acha, rendido, arrastando): alvo no referencial do tórax
- [M[4],M[5]]=arm(-1,P.hR?M4.p(tor,P.hR):G,[-.35,-.85,-.25],15);[M[6],M[7]]=arm(1,P.hL?M4.p(tor,P.hL):add(G,sc(D,GRIP2)),[.35,-.85,-.25],16);
+ // armas de uma mão: na mão (sw/dg = g,d,e no corpo) ou na bainha
+ const um=(A,b,bain)=>{if(A){const Dd=nrm(A.d),Zz=ortho(A.e||[0,1,0],Dd,[0,0,1]);M[b]=M4.B(crs(Dd,Zz),Dd,Zz,A.g)}else M[b]=M4.mul(pel,M4.mul(M4.T(bain[0],bain[1],bain[2]),M4.RX(Math.PI)))};
+ um(P.sw,19,[.24,.1,-.04]);um(P.dg,20,[-.22,.07,.02]);
+ [M[4],M[5]]=arm(-1,P.hRb||(P.hR?M4.p(tor,P.hR):G),[-.35,-.85,-.25],15);[M[6],M[7]]=arm(1,P.hLb||(P.hL?M4.p(tor,P.hL):add(G,sc(D,GRIP2))),[.35,-.85,-.25],16);
  const pi=M4.inv(pel),rel=M.map((m,b)=>b===1?pel:M4.mul(pi,m));
  return{rel,M,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
 }
@@ -112,7 +115,11 @@ const ESS=[[2,2,0,.11,0,.34,.24,.22],[13,2,0,.13,0,.40,.30,.24],[1,2,0,0,0,.36,.
  [12,3,0,.71,0,.045,1.62,.045],[12,0,0,1.38,.09,.025,.28,.17]];
 const DET=[[13,2,-.23,.25,0,.16,.13,.22],[13,2,.23,.25,0,.16,.13,.22],[3,4,0,.14,.116,.15,.035,.01],[3,5,0,.28,-.02,.04,.07,.18],
  [5,1,0,-.28,0,.11,.08,.11],[7,1,0,-.28,0,.11,.08,.11],[17,1,0,-.04,.05,.11,.06,.25],[18,1,0,-.04,.05,.11,.06,.25],
- [12,1,0,1.38,-.06,.05,.06,.08],[12,0,0,1.6,0,.03,.2,.03],[12,1,0,-.13,0,.03,.07,.03],[13,5,0,.05,.121,.12,.4,.006],[1,5,0,-.02,.111,.12,.16,.006]];
+ [12,1,0,1.38,-.06,.05,.06,.08],[12,0,0,1.6,0,.03,.2,.03],[12,1,0,-.13,0,.03,.07,.03],
+ // espada de armar (lâmina ~0,78 m) e adaga rondel (lâmina ~0,3 m); bainhas na pelve: espada à esquerda, adaga à direita
+ [19,0,0,.47,0,.045,.78,.012],[19,1,0,.06,0,.2,.025,.03],[19,4,0,-.04,0,.03,.12,.03],[19,1,0,-.11,0,.045,.04,.045],
+ [20,0,0,.2,0,.022,.3,.022],[20,1,0,.04,0,.07,.015,.07],[20,3,0,-.03,0,.025,.1,.025],[20,1,0,-.09,0,.06,.015,.06],
+ [1,4,.24,-.33,-.04,.055,.8,.04],[1,4,-.22,-.12,.02,.04,.34,.04],[13,5,0,.05,.121,.12,.4,.006],[1,5,0,-.02,.111,.12,.16,.006]];
 const FACES=[[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0],[1,0,0]]];
 const vtx=[],idx=[];
 for(const bx of ESS.concat(DET)){const[b,m,cx,cy,cz,sx,sy,sz]=bx,h=[sx/2,sy/2,sz/2];
