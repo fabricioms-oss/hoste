@@ -333,11 +333,9 @@ function render(alpha){camera();fill(alpha);
 // ================= laço =================
 const DT=1/30;const hud=document.getElementById('hud');let last=performance.now(),frames=0,fpsT=0,fps=0,frameMs=0;
 // resolução automática: sempre pixel 2; engrossa só se o quadro passar de ~22 ms
-const AUTO={acc:0,n:0,bom:0};
-function autoPix(d){if(d<=0||d>250)return;AUTO.acc+=d;AUTO.n++;if(AUTO.acc<1000)return;const m=AUTO.acc/AUTO.n;AUTO.acc=0;AUTO.n=0;
- if(m>22&&pix<5){pix++;AUTO.bom=0;resize()}else if(m<18&&pix>2){if(++AUTO.bom>=4){pix--;AUTO.bom=0;resize()}}else AUTO.bom=0}
+
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
- autoPix(dt*1000);const t1=performance.now();render(paused?1:Math.min(1,(now-curT)/(1000*DT)));frameMs=performance.now()-t1;
+ const t1=performance.now();render(paused?1:Math.min(1,(now-curT)/(1000*DT)));frameMs=performance.now()-t1;
  frames++;fpsT+=dt;if(fpsT>=.5){fps=frames/fpsT;frames=0;fpsT=0;const S=simInfo.stats;
   hud.textContent=`FPS ${fps.toFixed(0)}   simulação ${simMsAvg.toFixed(1)} ms/passo (30/s, em Worker)   quadro ${frameMs.toFixed(1)} ms
 soldados ${simInfo.N}   na tela ${visN}   triângulos ${(lastTris/1e6).toFixed(2)} M   resolução interna ${lowW}×${lowH}

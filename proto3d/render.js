@@ -131,7 +131,7 @@ function sombraPassa(){if(!smFbo)smCria();luzCam();gl.bindFramebuffer(gl.FRAMEBU
  gl.colorMask(false,false,false,false);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);
  gl.useProgram(pSm);const U=pSm.u;gl.uniformMatrix4fv(U.uVP,false,LVP);if(U.uArm)gl.uniform1i(U.uArm,armadura);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);if(U.uB)gl.uniform1i(U.uB,0);
  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
- const lod=visN>250||QL.n>=1;gl.bindVertexArray(manVAO);gl.drawElementsInstanced(gl.TRIANGLES,lod?IM_LOD:IM_N,gl.UNSIGNED_SHORT,lod?0:IM_LOD*2,visN);   // sombra sem cor
+ const lod=false;gl.bindVertexArray(manVAO);gl.drawElementsInstanced(gl.TRIANGLES,lod?IM_LOD:IM_N,gl.UNSIGNED_SHORT,lod?0:IM_LOD*2,visN);   // sombra sem cor
  gl.cullFace(gl.BACK);gl.disable(gl.CULL_FACE);gl.colorMask(true,true,true,true)}
 function sombraUsa(p){gl.uniformMatrix4fv(p.u.uLVP,false,LVP);gl.uniform1i(p.u.uSM,3);gl.uniform1f(p.u.uSB,.0006)}
 
@@ -165,15 +165,9 @@ function camera(){const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
 let camE;
 
 // resolução automática: o visual é sempre pixel 2; só engrossa o pixel quando o quadro passa de ~22 ms e volta quando sobra folga
-const AUTO={t:0,acc:0,n:0,bom:0,min:2};
-// escada de qualidade: o pixel é o último a engrossar. Antes: sombra pelas caixas → 1024 → 512 → sem sombra nem oclusão.
-const QL={n:0},QSMS=[2048,2048,1024,512,512];
-function qualidade(n){QL.n=n;if(QSMS[n]!==SMS){SMS=QSMS[n];smCria()}}
-function autoPix(){const t=performance.now(),d=t-AUTO.t;AUTO.t=t;if(d<=0||d>250)return;AUTO.acc+=d;AUTO.n++;if(AUTO.acc<1000)return;
- const m=AUTO.acc/AUTO.n;AUTO.acc=0;AUTO.n=0;
- if(m>22){AUTO.bom=0;if(QL.n<4)qualidade(QL.n+1);else if(pix<4){pix++;resize()}}
- else if(m<18){if(++AUTO.bom>=4){AUTO.bom=0;if(pix>AUTO.min){pix--;resize()}else if(QL.n>0)qualidade(QL.n-1)}}else AUTO.bom=0}
-function render(alpha){autoPix();camera();fill(alpha);
+// qualidade sempre no máximo (pedido do Fabricio): pixel 2, sombra 2048 pelo corpo inteiro, oclusão ligada
+const QL={n:0};
+function render(alpha){camera();fill(alpha);
  gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,inst,0,visN*8);
  if(QL.n<4)sombraPassa();gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,QL.n<4?smTex:smVazio);gl.activeTexture(gl.TEXTURE0);
  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,lowW,lowH);gl.clearColor(.1,.1,.1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
