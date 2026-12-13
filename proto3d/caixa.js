@@ -445,7 +445,9 @@ function poseDePe(m){
  // pés vêm do chão (passoPes): o quadril baixa o bastante para a perna alcançar o pé mais afastado
  const pz=.1*m.peso*(1-k);let py=-(.05+.3*m.joelho)*(1-k)-.03*k;
  if(m.pes){const[fR,fL]=pesCorpo(m),[a,b]=m.pes,sw=Math.max(-.12,Math.min(.12,(fL[2]-fR[2])*.22))*k;
-  py=Math.min(py*(1-k)+m.pyW*k,m.pyW);
+  py=k>.5?m.pyW:Math.min(py*(1-2*k)+m.pyW*2*k,m.pyW);
+  // pé apoiado nunca fica fora do alcance: se o corpo se afastou, o quadril baixa já neste quadro
+  for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=Math.hypot(q[0]-hx-m.pxW,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07);if(need<py)py=need}
   // pelve gira com a perna da frente; tronco e cabeça compensam; inclina um pouco com a velocidade
   const r=Object.assign(pose({}),comum,{py:Math.max(-.45,py),pz,px:m.pxW,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
   r.pyaw-=sw;r.ty+=sw*.8;r.tp+=.06*Math.min(1.5,sp)*k;return r}
@@ -589,7 +591,7 @@ function guardar(m){m.sa=null;if(m.alc0!=null)m.alc=m.alc0;m.seg=null}
 // onde mirar: de pé, pela armadura; no chão, viseira ou axila do corpo deitado
 function pontoMira(m){const sa=m.sa,o=sa.o;if(!o)return null;
  if(o.down&&o.fall>=1){const B=bake(poseDe(o)).M;return toW(o,sa.reg==='cabeca'?M4.p(B[3],[0,.13,.14]):M4.p(B[13],[-.22,.12,.02]))}
- return toW(o,sa.ptB)}
+ return sa.ptB?toW(o,sa.ptB):null}
 function decideArma1(m,o,dist){const sa=m.sa;if(sa&&sa.tipo==='espada')return decideEspada(m,o,dist);if(!sa||sa.st!=='guarda'||m.cool>0||!o||o.down)return;
  if(dist>ARMA1[sa.tipo].alc+.3)return;const arm=P.arm[o.team],r=Math.random();
  if(arm==='placa'||sa.tipo==='adaga'){sa.tg='furo';sa.ptB=r<.35?[0,1.62,.14]:r<.8?[(r<.6?-1:1)*.21,1.32,.07]:[0,.82,.12]}
@@ -818,7 +820,9 @@ function passoEspada(m,dt){const sa=m.sa;sa.t+=dt;if(!sa.v){sa.v=sa.d;sa.w=0;sa.
 // até o alcance da perna: se o outro pé ainda está no ar, a perna segura o corpo e o empurrão vira desequilíbrio.
 // Cadência e passada (Murray 1964; marcha com carga: Knapik 1996): ~1,8 passos/s e ~0,75 m a 1,4 m/s.
 const PE_R=.74;
-function pesAlvo(m,x,z,sp,fr){const luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta',perto=m.tgt&&!m.flee&&Math.hypot(m.tgt.x-m.x,m.tgt.z-m.z)<3.2,k=luta||m.ajoelha?0:Math.min(1,Math.max(0,(sp-.25)/.5))*(perto?.55:1);
+// passada (calcanhar a calcanhar entre os dois pés) ~0,7 m andando; mais curta perto do inimigo
+function limPasso(m,p,o){const perto=m.tgt&&!m.flee&&Math.hypot(m.tgt.x-m.x,m.tgt.z-m.z)<3.2,L=perto?.5:.72,dx=p[0]-o[0],dz=p[1]-o[1],d=Math.hypot(dx,dz);return d<=L?p:[o[0]+dx*L/d,o[1]+dz*L/d]}
+function pesAlvo(m,x,z,sp,fr){const luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta',k=luta||m.ajoelha?0:Math.min(1,Math.max(0,(sp-.15)/.3));
  const pf=.3+.35*m.passo,R=[-.16+.05*k,(-.36-.08*Math.max(0,-m.peso))*(1-k)],L=[.14-.03*k,pf*(1-k)];
  const c=Math.cos(m.yaw),s=Math.sin(m.yaw),fx=m.vx*fr*k,fz=m.vz*fr*k;
  return[R,L].map(q=>[x+c*q[0]+s*q[1]+fx,z-s*q[0]+c*q[1]+fz])}
@@ -834,7 +838,7 @@ function passoPes(m,dt){if(m.down){m.pes=null;return}if(!m.pes)iniciaPes(m);
  const c=Math.cos(m.yaw),s=Math.sin(m.yaw),fw=[s,c];
  for(let i=0;i<2;i++){const f=pes[i];
   if(f.ar){f.t+=dt;const u=Math.min(1,f.t/f.dur);
-   if(u<.6)f.para=[f.para[0]+(alvo[i][0]-f.para[0])*Math.min(1,dt*8),f.para[1]+(alvo[i][1]-f.para[1])*Math.min(1,dt*8)];
+   if(u<.6)f.para=limPasso(m,[f.para[0]+(alvo[i][0]-f.para[0])*Math.min(1,dt*8),f.para[1]+(alvo[i][1]-f.para[1])*Math.min(1,dt*8)],pes[1-i].p);
    const w=u*u*(3-2*u),dl=Math.hypot(f.para[0]-f.de[0],f.para[1]-f.de[1]);f.p=[f.de[0]+(f.para[0]-f.de[0])*w,f.de[1]+(f.para[1]-f.de[1])*w];
    // altura do tornozelo: sai pela ponta, sobe cedo (pico ~40%), desce e toca de calcanhar
    f.h=Math.min(.1,.03+dl*.18)*Math.sin(Math.PI*Math.pow(u,.8));
@@ -846,7 +850,7 @@ function passoPes(m,dt){if(m.down){m.pes=null;return}if(!m.pes)iniciaPes(m);
    f.fp=f.fp<0?Math.min(0,f.fp+dt*2.5):f.fp+(sai-f.fp)*Math.min(1,dt*12);f.h=f.fp>0?.15*Math.sin(f.fp):.08*Math.sin(-f.fp)}}
  if(!pes[0].ar&&!pes[1].ar){const thr=.09+.2*Math.min(1,sp/1.4);let bi=-1,bv=0;
   for(let i=0;i<2;i++){const f=pes[i],e=Math.hypot(f.p[0]-agora[i][0],f.p[1]-agora[i][1]),r=Math.hypot(f.p[0]-m.x,f.p[1]-m.z)/PE_R,y=Math.abs(wrap(f.yaw-m.yaw))/.7,v=Math.max(e/thr,r/.9,y);if(v>bv){bv=v;bi=i}}
-  if(bv>1&&pes[1-bi].tc>.06){const f=pes[bi];f.ar=true;f.t=0;f.de=f.p.slice();f.para=alvo[bi].slice();f.dur=tsw*(bv>1.6?.75:1);f.fp0=f.fp}}
+  if(bv>1&&pes[1-bi].tc>.06){const f=pes[bi];f.ar=true;f.t=0;f.de=f.p.slice();f.para=limPasso(m,alvo[bi],pes[1-bi].p);f.dur=tsw*(bv>1.6?.75:1);f.fp0=f.fp}}
  // a perna de apoio segura o corpo: não passa do alcance
  for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;const dx=m.x-f.p[0],dz=m.z-f.p[1],d=Math.hypot(dx,dz);if(d<=PE_R)continue;
   const ux=dx/d,uz=dz/d,over=d-PE_R;
@@ -855,9 +859,9 @@ function passoPes(m,dt){if(m.down){m.pes=null;return}if(!m.pes)iniciaPes(m);
   const cx=Math.min(.02,over*.6);m.x-=ux*cx;m.z-=uz*cx;const vo=m.vx*ux+m.vz*uz;if(vo>0){m.vx-=ux*vo*.7;m.vz-=uz*vo*.7}
   m.equil=Math.max(0,(m.equil==null?1:m.equil)-over*2);stats.seguro=(stats.seguro||0)+1}
  // quadril: altura pelo pé de apoio (joelho quase reto), desloca para o lado dele; suavizado
- const fc=pesCorpo(m);let pyT=.02,pxT=0,nA=0;
+ const fc=pesCorpo(m);let pyT=.04,pxT=0,nA=0;
  for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;nA++;const q=fc[i],hx=i?.1:-.1,d=Math.hypot(q[0]-hx,q[2]);
-  pyT=Math.min(pyT,Math.sqrt(Math.max(.05,.88*.88-d*d))-.86+(q[1]-.07)-.012);pxT+=q[0]}
- pxT=nA===1?pxT*.3:0;m.pyW+=(pyT-m.pyW)*Math.min(1,dt*14);m.pxW+=(pxT-m.pxW)*Math.min(1,dt*8)}
+  const tras=q[2]<-.1?Math.min(.06,(-q[2]-.1)*.25):0;pyT=Math.min(pyT,Math.sqrt(Math.max(.05,.893*.893-d*d))-.86+(q[1]-.07)+tras);pxT+=q[0]}
+ pxT=nA===1?pxT*.3:0;m.pyW=pyT<m.pyW?pyT:m.pyW+(pyT-m.pyW)*Math.min(1,dt*10);m.pxW+=(pxT-m.pxW)*Math.min(1,dt*8)}
 // pés no referencial do corpo (para o desenho): [x, altura do tornozelo, z]
 function pesCorpo(m){return m.pes.map(f=>{const q=toB(m,[f.p[0],0,f.p[1]]);return[q[0],.07+(f.h||0),q[2]]})}
