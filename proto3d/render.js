@@ -118,9 +118,11 @@ const NGR=6;   // 0 sem armadura · 1 armadura sem elmo · 2..5 armadura com elm
 function grupoVis(g,ly){const A=g>=1,H=g>=2,hk=g-2,ros=!H||hk>=2,bv=!H||hk===3;
  return ly===0||(ly===1&&!A)||(ly===2&&A)||(ly===6&&H&&hk===0)||(ly===14&&H&&hk===2)||(ly===10&&H&&hk===0)||(ly===12&&H&&(hk===0||hk===2))||(ly===11&&H&&hk===1)||(ly===13&&H&&hk===3)
   ||(ly===9&&ros)||(ly===3&&!H)||(ly===7&&!H)||(ly===4&&bv)||(ly===8&&bv)}
-const GR_OFF=[],GR_N=[];
-const IMG=(()=>{const st=14,out=Array.from(IMU);for(let g=0;g<NGR;g++){GR_OFF.push(out.length);
- for(let i=IM_LOD;i<IMU.length;i+=3){const ly=Math.round(VMF[IMU[i]*st+st-1]);if(grupoVis(g,ly))out.push(IMU[i],IMU[i+1],IMU[i+2])}GR_N.push(out.length-GR_OFF[g])}
+// GR_OFF[nível][grupo]: nível 0 = malha completa, 1 = média (homem pequeno na tela)
+const GR_OFF=[[],[]],GR_N=[[],[]];
+const IMG=(()=>{const st=14,out=Array.from(IMU),fx=[[IM_LOD,IM_LOD+IM_N],[IM_LOD+IM_N,IM_LOD+IM_N+IM_M]];
+ for(let lv=0;lv<2;lv++)for(let g=0;g<NGR;g++){GR_OFF[lv].push(out.length);
+  for(let i=fx[lv][0];i<fx[lv][1];i+=3){const ly=Math.round(VMF[IMU[i]*st+st-1]);if(grupoVis(g,ly))out.push(IMU[i],IMU[i+1],IMU[i+2])}GR_N[lv].push(out.length-GR_OFF[lv][g])}
  return new Uint16Array(out)})();
 // ordena as instâncias por grupo (contagem estável) e guarda onde cada grupo começa
 const instS=new Float32Array(MAXI*8),GR_I=new Int32Array(NGR+1),grTmp=new Uint8Array(MAXI);
@@ -129,9 +131,9 @@ function grupoDe(o){const ib=Math.round(inst[o+7]),ak=(ib>>2)&3,A=armadura!==0&&
 function ordenaGrupos(){const c=new Int32Array(NGR+1);for(let i=0;i<visN;i++){const g=grupoDe(i*8);grTmp[i]=g;c[g+1]++}
  for(let g=0;g<NGR;g++)c[g+1]+=c[g];GR_I.set(c);const p=c.slice(0,NGR);
  for(let i=0;i<visN;i++){const g=grTmp[i];instS.set(inst.subarray(i*8,i*8+8),(p[g]++)*8)}}
-function desenhaGrupos(){for(let g=0;g<NGR;g++){const n=GR_I[g+1]-GR_I[g];if(!n)continue;const o=GR_I[g]*32;
+function desenhaGrupos(lv){lv=lv|0;for(let g=0;g<NGR;g++){const n=GR_I[g+1]-GR_I[g];if(!n)continue;const o=GR_I[g]*32;
   gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,o);gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,o+16);
-  gl.drawElementsInstanced(gl.TRIANGLES,GR_N[g],gl.UNSIGNED_SHORT,GR_OFF[g]*2,n)}
+  gl.drawElementsInstanced(gl.TRIANGLES,GR_N[lv][g],gl.UNSIGNED_SHORT,GR_OFF[lv][g]*2,n)}
  gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,16)}
 const manVAO=vao(()=>{buf(VMF);const F=56;for(const[l,n,o]of[[0,3,0],[1,3,12],[2,2,24],[5,3,32],[6,3,44]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,F,o)}
  buf(IMG,gl.ELEMENT_ARRAY_BUFFER);instAttr()});
@@ -163,11 +165,13 @@ function luzCam(){const sp=Math.max(.3,Math.sin(cam.pitch)),R=Math.max(halfW,hal
  const P=new Float32Array([1/R,0,0,0,0,1/R,0,0,0,0,-2/(F-N),0,0,0,-(F+N)/(F-N),1]);LVP=M4.mul(P,V);return R}
 // mesma regra da tela: longe o homem é desenhado com as caixas, então a sombra dele também
 function lodAgora(){const pxMan=1.8/(2*halfH)*lowH;return lodMode===1||(lodMode===0&&pxMan<22)}
+// nível da malha pelo tamanho do homem na tela (pixels da imagem baixa): 2 caixas (<22) · 1 média (<70) · 0 completa
+function nivelMalha(){const pxMan=1.8/(2*halfH)*lowH;return lodMode===1||(lodMode===0&&pxMan<22)?2:pxMan<70?1:0}
 function sombraPassa(){if(!smFbo)smCria();luzCam();gl.bindFramebuffer(gl.FRAMEBUFFER,smFbo);gl.viewport(0,0,SMS,SMS);gl.clear(gl.DEPTH_BUFFER_BIT);
  gl.colorMask(false,false,false,false);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);
  gl.useProgram(pSm);const U=pSm.u;gl.uniformMatrix4fv(U.uVP,false,LVP);if(U.uArm)gl.uniform1i(U.uArm,armadura);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);if(U.uB)gl.uniform1i(U.uB,0);
  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
- const lod=lodAgora();gl.bindVertexArray(manVAO);if(lod)gl.drawElementsInstanced(gl.TRIANGLES,IM_LOD,gl.UNSIGNED_SHORT,0,visN);else desenhaGrupos();   // sombra sem cor
+ const nv=nivelMalha();gl.bindVertexArray(manVAO);if(nv===2)gl.drawElementsInstanced(gl.TRIANGLES,IM_LOD,gl.UNSIGNED_SHORT,0,visN);else desenhaGrupos(nv);   // sombra sem cor
  gl.cullFace(gl.BACK);gl.disable(gl.CULL_FACE);gl.colorMask(true,true,true,true)}
 function sombraUsa(p){gl.uniformMatrix4fv(p.u.uLVP,false,LVP);gl.uniform1i(p.u.uSM,3);gl.uniform1f(p.u.uSB,.0006)}
 
@@ -224,9 +228,9 @@ function renderQ(alpha){camera();fill(alpha);
  sangueDesenha();
  gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;gl.uniformMatrix4fv(U.uVP,false,VP);sombraUsa(pMan);gl.uniform3fv(U.uL,SOL);
  gl.uniform3fv(U.uMat,MAT.flat());gl.uniform3fv(U.uPele,PELE.flat());gl.uniform3fv(U.uCab,CABELO.flat());gl.uniform3fv(U.uCam,CAMISA.flat());gl.uniform3fv(U.uCal,CALCA.flat());gl.uniform1i(U.uArm,armadura);gl.uniform3fv(U.uTeam,TEAM.flat());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
- const useLod=lodAgora(),cnt=useLod?IM_LOD:IM_N;
- gl.bindVertexArray(manVAO);if(useLod)gl.drawElementsInstanced(gl.TRIANGLES,IM_LOD,gl.UNSIGNED_SHORT,0,visN);else desenhaGrupos();gl.disable(gl.CULL_FACE);
- lastTris=useLod?visN*IM_LOD/3:[...Array(NGR).keys()].reduce((t,g)=>t+(GR_I[g+1]-GR_I[g])*GR_N[g]/3,0);
+ const nv=nivelMalha(),useLod=nv===2;
+ gl.bindVertexArray(manVAO);if(useLod)gl.drawElementsInstanced(gl.TRIANGLES,IM_LOD,gl.UNSIGNED_SHORT,0,visN);else desenhaGrupos(nv);gl.disable(gl.CULL_FACE);
+ lastTris=useLod?visN*IM_LOD/3:[...Array(NGR).keys()].reduce((t,g)=>t+(GR_I[g+1]-GR_I[g])*GR_N[nv][g]/3,0);
  gl.bindFramebuffer(gl.FRAMEBUFFER,postFbo);gl.viewport(0,0,lowW,lowH);gl.disable(gl.DEPTH_TEST);
  gl.useProgram(pPost);const Q=pPost.u;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,colTex);gl.uniform1i(Q.uC,0);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depTex);gl.uniform1i(Q.uD,1);gl.uniform1i(Q.uS,1);gl.uniform1i(Q.uF,flags);

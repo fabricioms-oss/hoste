@@ -295,8 +295,11 @@ function bate(m,c){const I=inercia(),w=hyp(m.waz*Math.cos(m.el),m.wel),r=Math.ma
  m.waz*=-.2;m.wel*=-.2;m.vext*=-.2;if(m.st==='golpe'){m.st='volta';m.t=0}}
 
 function subpasso(dt0,kk){const I=inercia(),gt=gTorq();
- for(const m of men){if(m.sa&&!m.down)passoArma1(m,dt0);if(m.down||m.larga){if(!m.sa||m.down)m.seg=null;continue}m.seg=shaft(m,m.az,m.el,m.ext)}
+ for(const m of men){if(m.sa&&!m.down)passoArma1(m,dt0);if(m.down||m.larga){if(!m.sa||m.down)m.seg=null;continue}if(m.calmo&&kk)continue;m.seg=shaft(m,m.az,m.el,m.ext)}
  for(const m of men){if(m.down||m.larga)continue;
+  if(m.calmo){if(kk)continue;const dt=dt0*Math.max(1,Math.ceil(1/120/dt0))*4,k=Math.min(1,dt*6);   // calmo: acha vai para a guarda/marcha, sem colisão fina
+   m.az+=wrap(m.tAz-m.az)*k;m.el+=(m.tEl-m.el)*k;m.ext+=(m.tExt-m.ext)*k;m.waz=m.wel=m.vext=0;m.mao+=((m.tMao||0)-(m.mao||0))*k;
+   const gT=[-.15,1.15,.2];if(m.g)for(let i=0;i<3;i++){m.g[i]+=(gT[i]-m.g[i])*k;m.vg[i]=0}m.seg=shaft(m,m.az,m.el,m.ext);continue}
   // mãos perseguem a pose da técnica (mola amortecida); se o novo lugar bate em algo, ficam
   {const A=poseAlvo(m);let gT=A?A.g:[-.15,1.15,.2];
    // no golpe as mãos andam junto com a acha: o alvo das mãos vai da pose de recuo à de golpe conforme o arco já percorrido
@@ -413,6 +416,12 @@ function passoCorpos(dt){
  // vizinhos por grade de 4 m (antes era todo mundo contra todo mundo): nb até 4 m (decisões), nbw até 2,6 m (colisão da acha)
  // grade em vetores (ordenação por contagem, estável): mesma vizinhança e mesma ordem de antes, sem Map
  vizinhos();
+ // física em níveis: quem não tem inimigo de pé a 3,5 m, não está golpeando nem se recuperando há 1 s fica "calmo":
+ // o corpo continua com contato, empurrão e aperto normais; só a acha deixa de ser integrada a 120 Hz com colisão
+ // (vai para a posição de marcha/guarda) — volta ao normal assim que alguém chega perto
+ for(const m of men){if(m.down){m.calmo=false;m.calmoT=0;continue}let ag=m.st==='preparo'||m.st==='golpe'||m.st==='volta'||!!m.sa||m.larga||(m.trans&&m.trans.t<m.trans.dur)||m.tropeco>0||m.stun>0||!!m.mata;
+  if(!ag)for(const f of m.nb){if(f.team!==m.team&&!f.down){const dx=f.x-m.x,dz=f.z-m.z;if(dx*dx+dz*dz<12.25){ag=true;break}}}
+  if(ag){m.calmoT=0;m.calmo=false}else{m.calmoT=(m.calmoT||0)+dt;m.calmo=P.niveis!==false&&m.calmoT>1}}
  for(const m of men){if(m.flash>0)m.flash-=dt;
   if(m.trans)m.trans.t+=dt;sangrar(m,dt);
   if(m.down){passoChao(m,dt);continue}
@@ -449,7 +458,7 @@ function passoCorpos(dt){
  for(let it=0;it<4;it++){contatoCaidos();for(const a of men){if(a.down&&a.fall>.5)continue;for(const b of a.nbw){if(b.idx<a.idx||b.down&&b.fall>.5)continue;
   const dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz;if(d2<4*BODY_R*BODY_R&&d2>1e-12){const d=Math.sqrt(d2);const pen=(2*BODY_R-d)/2/d;a.x-=dx*pen;a.z-=dz*pen;b.x+=dx*pen;b.z+=dz*pen;a.press+=pen*d*4;b.press+=pen*d*4}}}}
  contatoCaidos();for(const m of men){if(m.down)continue;const mv=Math.abs(m.x-(m.lx||0))+Math.abs(m.z-(m.lz||0))+Math.abs(wrap(m.yaw-(m.lyaw||0)));
-  if(mv>.01||((m.idx+frameN)&1)){liberar(m);m.lx=m.x;m.lz=m.z;m.lyaw=m.yaw}}   // parado: confere em quadros alternados
+  if(!m.calmo&&(mv>.01||((m.idx+frameN)&1))){liberar(m);m.lx=m.x;m.lz=m.z;m.lyaw=m.yaw}}   // parado: confere em quadros alternados
  // velocidade vem do deslocamento, mas empurrão de contato não vira arremesso: limite de corrida de homem armado (~4 m/s)
  for(const m of men){if(m.down)continue;m.vx=(m.x-m.ox)/dt;m.vz=(m.z-m.oz)/dt;{const v=hyp(m.vx,m.vz);if(v>4||!isFinite(v)){const k=isFinite(v)?4/v:0;m.vx*=k;m.vz*=k}}m.press=Math.min(1,m.press);m.stam=Math.max(0,m.stam-m.press*dt*.06/P.folego)}}
 

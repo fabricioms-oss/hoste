@@ -12,7 +12,7 @@ const REST=bake(pose({ls:.08,rs:-.08})).M;
 function paiDe(b,p){const q=PAI[b];if(q===b)return p;return M4.p(M4.inv(REST[q]),M4.p(REST[b],p))}
 // prim: anéis ao longo de um eixo do osso ('y' ou 'z'); anel = [pos, raio1, raio2, desl1, desl2, peso do pai]
 //  eixo y: raio1 = x, raio2 = z, desl = (x? não) → desl1 = z, desl2 = x; eixo z: raio1 = x, raio2 = y, desl1 = y, desl2 = x
-function prim(b,mat,cam,an,eixo,N){N=N||((b>=4&&b<=11)||b===17||b===18||b===14?6:8);const base=VM.length/14,P=[],T=[];
+function prim(b,mat,cam,an,eixo,N){N=N||((b>=4&&b<=11)||b===17||b===18||b===14?6:8);N=Math.max(3,Math.round(N*NK));const base=VM.length/14,P=[],T=[];
  for(const[a,r1,r2,o1,o2]of an)for(let k=0;k<N;k++){const t=(k+.5)/N*Math.PI*2,c=Math.cos(t)*r1,s=Math.sin(t)*r2;
   P.push(eixo==='z'?[c+(o2||0),s+(o1||0),a]:[c+(o2||0),a,s+(o1||0)])}
  const R=an.length;for(let i=0;i<R-1;i++)for(let k=0;k<N;k++){const a=i*N+k,b2=i*N+(k+1)%N,c=a+N,d=b2+N;T.push([a,c,b2],[b2,c,d])}
@@ -29,7 +29,7 @@ function prim(b,mat,cam,an,eixo,N){N=N||((b>=4&&b<=11)||b===17||b===18||b===14?6
  P.forEach((p,i)=>{const ring=Math.min(R-1,Math.floor(i/N)),w=i<R*N?(an[ring][5]||0):(i===P.length-1?(an[R-1][5]||0):(an[0][5]||0));
   const q=w>0?paiDe(b,p):p,n=nrm(nor[i]);VM.push(p[0],p[1],p[2],n[0],n[1],n[2],b,mat,q[0],q[1],q[2],PAI[b],w,cam)});
  for(const t of T)IM.push(base+t[0],base+t[1],base+t[2])}
-function elip(b,mat,cam,c,r,N){const an=[];const L=N&&N<8?4:6;for(let i=0;i<=L;i++){const f=-Math.cos(i/L*Math.PI),s=Math.sin(i/L*Math.PI);
+function elip(b,mat,cam,c,r,N){const an=[];const L=Math.max(3,Math.round((N&&N<8?4:6)*NK));for(let i=0;i<=L;i++){const f=-Math.cos(i/L*Math.PI),s=Math.sin(i/L*Math.PI);
  an.push([c[1]+f*r[1],r[0]*s,r[2]*s,c[2],c[0]])}prim(b,mat,cam,an,'y',N)}
 function caixa(bx,cam){const[b,m,cx,cy,cz,sx,sy,sz]=bx,h=[sx/2,sy/2,sz/2],base=VM.length/14;
  for(const[n,u,v]of FACES){const o=VM.length/14;for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const p=[0,1,2].map(i=>[cx,cy,cz][i]+(n[i]+u[i]*a+v[i]*c)*h[i]);
@@ -37,6 +37,9 @@ function caixa(bx,cam){const[b,m,cx,cy,cz,sx,sy,sz]=bx,h=[sx/2,sy/2,sz/2],base=V
 // 1) longe: as caixas de sempre (índices 0..IM_LOD)
 for(const bx of ESS)caixa(bx,0);
 const IM_LOD=IM.length;
+// o corpo é montado duas vezes: completo e médio (metade dos lados em cada anel) para quando o homem é pequeno na tela
+let NK=1;
+function corpoMalha(){
 // 2) corpo (pele e roupa de baixo)
 const C1=1,AR=2;
 prim(1,9,C1,[[-.15,.07,.07],[-.11,.13,.095],[-.05,.165,.11],[.03,.16,.105],[.08,.15,.1]],'y');               // quadril (calça)
@@ -102,7 +105,11 @@ prim(3,0,13,[[.11,.118,.126,-.005],[.19,.113,.12,-.008],[.26,.075,.08,-.01],[.29
 prim(3,0,13,[[.1,.2,.21,-.005],[.118,.205,.215,-.005]],'y',10);
 // 4) armas, bainhas (as mesmas caixas)
 for(const bx of ESS.concat(DET))if(bx[0]===12||bx[0]===19||bx[0]===20||bx[0]===21||bx[0]===22||(bx[0]===1&&bx[1]===4))caixa(bx,0);
+}
+NK=1;corpoMalha();
 const IM_N=IM.length-IM_LOD;
+NK=.5;corpoMalha();NK=1;
+const IM_M=IM.length-IM_LOD-IM_N;
 const VMF=new Float32Array(VM),IMU=new Uint16Array(IM);
 // cores por soldado (a paleta inclui todas): pele, cabelo, camisa de linho, calça de lã
 const PELE=[[.86,.68,.55],[.78,.58,.44],[.66,.47,.34],[.5,.35,.25]];
