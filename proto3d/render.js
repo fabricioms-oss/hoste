@@ -37,7 +37,12 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  gl_Position=uVP*vec4(w,1.);
  vec3 col=m==2?uTeam[t*2]:m==5?uTeam[t*2+1]:m==6?uPele[int(hs(sd,9u)*3.99)]:m==7?(hs(sd,11u)<.15?uCab[5]:uCab[int(hs(sd,10u)*4.99)])
   :m==8?uCam[int(hs(sd,12u)*3.99)]:m==9?uCal[int(hs(sd,13u)*5.99)]:uMat[m];if(ly==2&&m<2&&ak>0)col=ak==1?mix(uMat[1],uMat[0],.35):uCam[2]*.85;
- if(iB.z>0.)col=mix(col,vec3(1.,.93,.75),.65);if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=(m==0&&ly!=1)?1.:0.;}`,
+ int rg=(b==3||b==14)?0:(b==13||b==2||b==1)?1:(b==4||b==5||b==15)?2:(b==6||b==7||b==16)?3:(b==8||b==9||b==17)?4:(b==10||b==11||b==18)?5:-1;
+ float sv=rg>=0?float((ib>>(4+3*rg))&7)/7.:0.;int pal=(ib>>22)&3;
+ if((b==12&&aP.y>1.15)||(b==19&&aP.y>.1)||(b==20&&aP.y>.06)||(b==21&&aP.y>.85))sv=floor(iB.z*.5+.01)/7.;
+ if(sv>0.&&hs(sd^uint(gl_VertexID*7919+b*131),17u)<sv*.92)col=mix(col,vec3(.28,.025,.025),.9);    // sangue escorrido (por triângulo, como mancha)
+ if(m==6&&pal>0)col=mix(col,vec3(.78,.77,.76),.16*float(pal));                                  // palidez de quem perdeu sangue
+ if(mod(iB.z,2.)>.5)col=mix(col,vec3(1.,.93,.75),.65);if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=(m==0&&ly!=1)?1.:0.;}`,
 // luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
 `flat in vec3 vC;in vec3 vN;flat in float vM;uniform vec3 uL;out vec4 o;void main(){float l=dot(normalize(vN),uL);
  float lv=l>.45?1.:l>0.?.74:.52;if(vM>.5&&l>.88)lv=1.22;o=vec4(vC*lv,1.);}`);
@@ -64,10 +69,11 @@ void main(){ivec2 sz=textureSize(uC,0);ivec2 q=min(ivec2(gl_FragCoord.xy)/uS,sz-
 // paleta limitada: tons de luz de cada material + chão + sombras
 const MAT=[[.5,.52,.56],[.24,.24,.27],[0,0,0],[.44,.29,.15],[.05,.05,.06],[0,0,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0],COURO];
 const TEAM=[[.62,.13,.11],[.86,.7,.22],[.16,.25,.56],[.86,.86,.8]];
-const PAL=[];
+const PAL=[];const SANGUE_COR=[[.36,.03,.03],[.28,.025,.025],[.2,.02,.02],[.17,.05,.03]];
 {const lv=[.52,.74,1,1.22];for(const c of MAT.concat(TEAM,PELE,CABELO,CAMISA,CALCA)){if(!c[0]&&!c[1])continue;for(const l of lv)PAL.push(c.map(x=>Math.min(1,x*l)))}
  for(const c of[[.27,.37,.16],[.32,.41,.18],[.36,.45,.2],[.27,.21,.13],[.33,.25,.16],[.39,.3,.19]]){PAL.push(c);PAL.push(c.map(x=>x*.6))}
- PAL.push([.02,.02,.03],[.12,.1,.09],[1,.93,.75],[.2,.16,.12])}
+ PAL.push([.02,.02,.03],[.12,.1,.09],[1,.93,.75],[.2,.16,.12]);
+ for(const c of SANGUE_COR)for(const l of[.52,.74,1,1.22])PAL.push(c.map(x=>Math.min(1,x*l)))}
 // paleta por tabela 3D (32³): cada cor da tela vira a mais próxima da paleta numa só leitura, com quantas cores forem
 const lutTex=gl.createTexture();{const N=32,d=new Uint8Array(N*N*N*4);let o=0;
  for(let b=0;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++){const c=[(r+.5)/N,(g+.5)/N,(b+.5)/N];let bd=1e9,bc=c;
@@ -135,6 +141,7 @@ function render(alpha){autoPix();camera();fill(alpha);
  gl.useProgram(pGround);gl.uniformMatrix4fv(pGround.u.uVP,false,VP);gl.bindVertexArray(gVAO);gl.drawArrays(gl.TRIANGLES,0,6);
  gl.useProgram(pShadow);gl.uniformMatrix4fv(pShadow.u.uVP,false,VP);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.DST_COLOR,gl.ZERO);
  gl.bindVertexArray(shVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,aliveVis);gl.disable(gl.BLEND);gl.depthMask(true);
+ sangueDesenha();
  gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;gl.uniformMatrix4fv(U.uVP,false,VP);gl.uniform3fv(U.uL,nrm([.45,.8,.35]));
  gl.uniform3fv(U.uMat,MAT.flat());gl.uniform3fv(U.uPele,PELE.flat());gl.uniform3fv(U.uCab,CABELO.flat());gl.uniform3fv(U.uCam,CAMISA.flat());gl.uniform3fv(U.uCal,CALCA.flat());gl.uniform1i(U.uArm,armadura);gl.uniform3fv(U.uTeam,TEAM.flat());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
  const pxMan=1.8/(2*halfH)*lowH,useLod=lodMode===1||(lodMode===0&&pxMan<22),cnt=useLod?IM_LOD:IM_N;
@@ -146,4 +153,35 @@ function render(alpha){autoPix();camera();fill(alpha);
  gl.uniform1f(Q.uT,.35/(FAR-NEAR));gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_3D,lutTex);gl.uniform1i(Q.uLut,2);
  gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0)}
 
+
+// ================= sangue no chão e no ar =================
+// gotas voam com gravidade e viram manchas onde caem; poças crescem embaixo de quem está caído (raio pelo volume)
+const SG={n:0,P:new Float32Array(4000*6),dec:new Float32Array(8000*5),nd:0,id:0,pocas:new Map(),last:0};
+function sangueRecebe(L){if(!L)return;for(const e of L){
+ if(e[0]==='g'){if(SG.n>=4000)continue;const o=SG.n++*6;SG.P.set([e[1],e[2],e[3],e[4],e[5],e[6]],o)}
+ else if(e[0]==='j'){for(let i=0;i<e[4]&&SG.n<4000;i++){const a=Math.random()*6.283,v=e[5]*(.4+Math.random()*.8),o=SG.n++*6;SG.P.set([e[1],e[2],e[3],Math.cos(a)*v,.5+Math.random()*1.2,Math.sin(a)*v],o)}}
+ else if(e[0]==='p')SG.pocas.set(e[1],[e[2],e[3]+.004,e[4],e[5],(e[1]*.618)%1])}}
+function sangueChao(x,y,z,r){const o=(SG.id++%8000)*5;SG.dec.set([x,y+.005,z,r,Math.random()],o);SG.nd=Math.min(8000,SG.nd+1)}
+function sanguePasso(dt){let j=0;const P=SG.P;for(let i=0;i<SG.n;i++){const o=i*6;P[o+4]-=9.8*dt;P[o]+=P[o+3]*dt;P[o+1]+=P[o+4]*dt;P[o+2]+=P[o+5]*dt;
+  if(P[o+1]<=0){sangueChao(P[o],0,P[o+2],.025+Math.random()*.035);continue}if(j!==i)P.copyWithin(j*6,o,o+6);j++}SG.n=j}
+const pSgD=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;layout(location=4)in float iS;uniform mat4 uVP;out vec2 vQ;flat out float vS;
+void main(){vQ=aQ;vS=iS;gl_Position=uVP*vec4(iA.x+aQ.x*iA.w,iA.y,iA.z+aQ.y*iA.w,1.);}`,
+`in vec2 vQ;flat in float vS;out vec4 o;void main(){float a=atan(vQ.y,vQ.x),r=length(vQ);
+ float t=.72+.16*sin(a*3.+vS*40.)+.1*sin(a*7.+vS*17.);if(r>t)discard;o=vec4(r<t*.55?vec3(.2,.02,.02):vec3(.36,.03,.03),1.);}`);
+const pSgP=prog(`layout(location=0)in vec3 aP;uniform mat4 uVP;uniform float uPs;void main(){gl_Position=uVP*vec4(aP,1.);gl_PointSize=uPs;}`,
+`out vec4 o;void main(){o=vec4(.36,.03,.03,1.);}`);
+const sgDecBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferData(gl.ARRAY_BUFFER,(8000+600)*20,gl.DYNAMIC_DRAW);
+const sgDecVAO=vao(()=>{buf(new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,20,0);gl.vertexAttribDivisor(3,1);
+ gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,1,gl.FLOAT,false,20,16);gl.vertexAttribDivisor(4,1)});
+const sgPtBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.bufferData(gl.ARRAY_BUFFER,4000*24,gl.DYNAMIC_DRAW);
+const sgPtVAO=vao(()=>{gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0)});
+const sgTmp=new Float32Array((8000+600)*5);
+function sangueDesenha(){const t=performance.now(),dt=Math.min(.05,(t-(SG.last||t))/1000);SG.last=t;sanguePasso(dt);
+ let n=SG.nd;sgTmp.set(SG.dec.subarray(0,n*5));for(const p of SG.pocas.values()){if(n>=8600)break;sgTmp.set(p,n*5);n++}
+ if(n){gl.useProgram(pSgD);gl.uniformMatrix4fv(pSgD.u.uVP,false,VP);gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,sgTmp,0,n*5);
+  gl.bindVertexArray(sgDecVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,n)}
+ if(SG.n){gl.useProgram(pSgP);gl.uniformMatrix4fv(pSgP.u.uVP,false,VP);gl.uniform1f(pSgP.u.uPs,Math.max(1,Math.min(3,.03/(2*halfH/lowH))));
+  gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,SG.P,0,SG.n*6);gl.bindVertexArray(sgPtVAO);gl.drawArrays(gl.POINTS,0,SG.n)}}
+function sangueLimpa(){SG.n=0;SG.nd=0;SG.id=0;SG.pocas.clear()}
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='c')armadura^=1});  // C: mostra o corpo sem armadura (só o desenho)
