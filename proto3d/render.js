@@ -206,7 +206,14 @@ let camE;
 // resolução automática: o visual é sempre pixel 2; só engrossa o pixel quando o quadro passa de ~22 ms e volta quando sobra folga
 // qualidade sempre no máximo (pedido do Fabricio): pixel 2, sombra 2048 pelo corpo inteiro, oclusão ligada
 const QL={n:0};
-function render(alpha){camera();fill(alpha);
+// medidor: tempo da página por quadro e, onde o navegador deixa, tempo da placa de vídeo (consulta de tempo da GPU)
+const MED={js:0,gpu:-1,q:[],ext:gl.getExtension('EXT_disjoint_timer_query_webgl2')};
+function medeTexto(){return`página ${MED.js.toFixed(1)} ms · GPU ${MED.gpu<0?'sem medida':MED.gpu.toFixed(1)+' ms'} · triângulos ${(lastTris*2/1000|0)} mil`}
+function render(alpha){const t0=performance.now();let q=null;
+ if(MED.ext){for(let i=MED.q.length-1;i>=0;i--){const x=MED.q[i];if(gl.getQueryParameter(x,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(MED.ext.GPU_DISJOINT_EXT))MED.gpu+=(gl.getQueryParameter(x,gl.QUERY_RESULT)/1e6-Math.max(0,MED.gpu))*.2;gl.deleteQuery(x);MED.q.splice(i,1)}}
+  if(MED.q.length<4){q=gl.createQuery();gl.beginQuery(MED.ext.TIME_ELAPSED_EXT,q)}}
+ renderQ(alpha);if(q){gl.endQuery(MED.ext.TIME_ELAPSED_EXT);MED.q.push(q)}MED.js+=(performance.now()-t0-MED.js)*.1}
+function renderQ(alpha){camera();fill(alpha);
  ordenaGrupos();gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,instS,0,visN*8);
  if(QL.n<4)sombraPassa();gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,QL.n<4?smTex:smVazio);gl.activeTexture(gl.TEXTURE0);
  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,lowW,lowH);gl.clearColor(.1,.1,.1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
