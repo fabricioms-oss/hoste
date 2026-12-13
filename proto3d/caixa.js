@@ -394,14 +394,15 @@ function passoCorpos(dt){
   const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d<2*BODY_R&&d>1e-6){const pen=(2*BODY_R-d)/2/d;a.x-=dx*pen;a.z-=dz*pen;b.x+=dx*pen;b.z+=dz*pen;a.press+=pen*d*4;b.press+=pen*d*4}}}}
  contatoCaidos();for(const m of men){if(m.down)continue;const mv=Math.abs(m.x-(m.lx||0))+Math.abs(m.z-(m.lz||0))+Math.abs(wrap(m.yaw-(m.lyaw||0)));
   if(mv>.01||((m.idx+frameN)&1)){liberar(m);m.lx=m.x;m.lz=m.z;m.lyaw=m.yaw}}   // parado: confere em quadros alternados
- for(const m of men){if(m.down)continue;m.vx=(m.x-m.ox)/dt;m.vz=(m.z-m.oz)/dt;m.press=Math.min(1,m.press);m.stam=Math.max(0,m.stam-m.press*dt*.06/P.folego)}}
+ // velocidade vem do deslocamento, mas empurrão de contato não vira arremesso: limite de corrida de homem armado (~4 m/s)
+ for(const m of men){if(m.down)continue;m.vx=(m.x-m.ox)/dt;m.vz=(m.z-m.oz)/dt;{const v=Math.hypot(m.vx,m.vz);if(v>4||!isFinite(v)){const k=isFinite(v)?4/v:0;m.vx*=k;m.vz*=k}}m.press=Math.min(1,m.press);m.stam=Math.max(0,m.stam-m.press*dt*.06/P.folego)}}
 
 // caídos são obstáculos no chão: quem está de pé contorna; quem cai não cai dentro de outro caído
 function contatoCaidos(){const R=.3;
  for(const m of men){if(m.down&&m.fall>=1)continue;for(const c of m.nbw){if(!c.down||c.fall<=.5)continue;const[c0,c1]=caidoSeg(c);
   if(!m.down){const ex=c1[0]-c0[0],ez=c1[2]-c0[2],t=Math.max(0,Math.min(1,((m.x-c0[0])*ex+(m.z-c0[2])*ez)/(ex*ex+ez*ez))),dx=m.x-c0[0]-ex*t,dz=m.z-c0[2]-ez*t,d=Math.hypot(dx,dz);
-   if(d<R&&d>1e-6){const k=c.fall>=1?1:.5;m.x+=dx/d*(R-d)*k;m.z+=dz/d*(R-d)*k;if(k<1){c.x-=dx/d*(R-d)*.5;c.z-=dz/d*(R-d)*.5}}}
-  else{const[m0,m1]=caidoSeg(m),d=segDist(m0,m1,c0,c1);if(d<R){const mx=(m0[0]+m1[0]-c0[0]-c1[0])/2,mz=(m0[2]+m1[2]-c0[2]-c1[2])/2,l=Math.hypot(mx,mz)||1;m.x+=mx/l*(R-d);m.z+=mz/l*(R-d)}}}}}
+   if(d<R&&d>1e-6){const k=c.fall>=1?1:.5,q=Math.min(R-d,.03);m.x+=dx/d*q*k;m.z+=dz/d*q*k;if(k<1){c.x-=dx/d*q*.5;c.z-=dz/d*q*.5}}}
+  else{const[m0,m1]=caidoSeg(m),d=segDist(m0,m1,c0,c1);if(d<R){const mx=(m0[0]+m1[0]-c0[0]-c1[0])/2,mz=(m0[2]+m1[2]-c0[2]-c1[2])/2,l=Math.hypot(mx,mz)||1;const q=Math.min(R-d,.02);m.x+=mx/l*q;m.z+=mz/l*q}}}}}
 let decT=0,frameN=0;
 function passoCaixa(dtReal){const dt=dtReal*P.tempo;if(dt<=0)return;simT+=dt;
  for(const m of men){if(m.down)continue;m.dec+=dt;if(m.dec>=m.reac){decide(m,m.dec);m.dec=0}}
@@ -481,28 +482,28 @@ function cair(o,estilo,depois,m,lado){if(o.down)return;const tr={from:poseDe(o),
 function mudaChao(m,novo,dur){m.trans={from:poseDe(m),t:0,dur:dur||.6};m.chao=novo;m.tc=0}
 function renderSe(m,o){if(m.down)return;m.trans={from:poseDe(m),t:0,dur:.7};m.down=true;m.chao='rendido';m.fall=.4;m.tc=0;m.flee=false;if(o)m.yaw=Math.atan2(o.x-m.x,o.z-m.z);stats.rendidos=(stats.rendidos||0)+1}
 function passoChao(m,dt){m.tc+=dt;m.vx*=.9;m.vz*=.9;
- if(m.chao==='cai'){m.x+=m.vx*dt;m.z+=m.vz*dt;m.fall=Math.min(1,m.fall+dt/(m.estilo==='desaba'?1.1:.8));
+ if(m.chao==='cai'){const v=Math.hypot(m.vx,m.vz);if(v>3){m.vx*=3/v;m.vz*=3/v}m.x+=m.vx*dt;m.z+=m.vz*dt;m.fall=Math.min(1,m.fall+dt/(m.estilo==='desaba'?1.1:.8));
   if(m.fall>=1){m.chao=m.depois;m.tc=0;if(m.chao==='morto'){stats.mortos=(stats.mortos||0)+1;stats.fx.morte_golpe=(stats.fx.morte_golpe||0)+1}}return}
  if(m.chao==='morto')return;
  if(m.sangue<.45){m.chao='morto';stats.mortos=(stats.mortos||0)+1;stats.fx.morte_sangue=(stats.fx.morte_sangue||0)+1;return}
  // pisoteado: quem está de pé em cima do corpo machuca o tronco
- let pis=0,inim=0,amig=0,ex=0,ez=0;const lying=m.fall>=1,[c0,c1]=caidoSeg(m);
+ let pis=0,inim=0,amig=0,ex=0,ez=0,cola=0;const lying=m.fall>=1,[c0,c1]=caidoSeg(m);
  for(const o of m.nb){if(o.down)continue;const dx=o.x-m.x,dz=o.z-m.z,d=Math.hypot(dx,dz);
   if(lying&&segDist([o.x,.12,o.z],[o.x,.13,o.z],c0,c1)<.3){pis++;m.ff.tro+=dt*.03*(1+3*o.press)}
-  if(o.team!==m.team&&d<2.5){inim++;ex-=dx/(d*d+.1);ez-=dz/(d*d+.1)}else if(o.team===m.team&&d<3)amig++}
+  if(d<.7)cola++;if(o.team!==m.team&&d<2.5){inim++;ex-=dx/(d*d+.1);ez-=dz/(d*d+.1)}else if(o.team===m.team&&d<3)amig++}
  if(pis){stats.pisoteio=(stats.pisoteio||0)+dt;atualizaFerido(m)}
  if(m.chao==='ko'){m.ko-=dt;if(m.ko<=0&&m.sangue>.6)mudaChao(m,'consciente',.8);return}
  if(m.sangue<.6){m.ko=999;mudaChao(m,'ko',.8);return}
  if(m.chao==='rendido')return;
  const pernas=Math.max(m.ff.pD,m.ff.pE)<.8;
  if(m.chao==='levanta'){if(pis||inim&&m.tc<.3){mudaChao(m,'consciente',.5);return}
-  if(m.tc>2.2/m.fPerna){m.trans={from:poseDe(m),t:0,dur:.5};m.down=false;m.chao=null;m.fall=0;m.st='guarda';m.equil=.6;m.stun=0;
+  if(m.tc>2.2/m.fPerna){m.trans={from:poseDe(m),t:0,dur:.5};m.down=false;m.chao=null;m.fall=0;m.ox=m.x;m.oz=m.z;m.vx=m.vz=0;m.st='guarda';m.equil=.6;m.stun=0;
    const a=m.armaChao;if(a&&m.fBraco>.45&&Math.hypot(a.x-m.x,a.z-m.z)<1.8){m.larga=false;m.armaChao=null;m.az=0;m.el=OMBRO;m.ext=0;m.waz=m.wel=m.vext=0}}return}
  if(m.tc<1+m.temp)return;   // zonzo da queda
  if(inim&&!amig&&m.fear>.45){renderSe(m,null);let b=null,bd=9;for(const o of m.nb)if(o.team!==m.team&&!o.down){const d=Math.hypot(o.x-m.x,o.z-m.z);if(d<bd){bd=d;b=o}}if(b)m.yaw=Math.atan2(b.x-m.x,b.z-m.z);return}
- if(m.chao==='consciente'){if(pernas&&!pis&&!inim&&m.sangue>.65){mudaChao(m,'levanta',Math.min(1.4,1.3/m.fPerna));return}
+ if(m.chao==='consciente'){if(pernas&&!pis&&!cola&&!inim&&m.sangue>.65){mudaChao(m,'levanta',Math.min(1.4,1.3/m.fPerna));return}
   if(m.tc>2&&(inim||!pernas)){m.chao='arrasta';m.tc=0}return}
- if(m.chao==='arrasta'){if(pernas&&!inim&&!pis&&m.tc>3&&m.sangue>.65){mudaChao(m,'levanta',1.3);return}
+ if(m.chao==='arrasta'){if(pernas&&!inim&&!pis&&!cola&&m.tc>3&&m.sangue>.65){mudaChao(m,'levanta',1.3);return}
   // gira o corpo devagar (pés como pivô) até a cabeça apontar para longe do inimigo / para trás da própria linha; vai de cabeça
   const fw=m.team?-1:1;ex-=fw*.3;const alvo=Math.atan2(ex,ez),dv=Math.max(-.5*dt,Math.min(.5*dt,wrap(alvo-m.fd)));m.fd+=dv;m.yaw+=dv;
   const v=.22*m.fBraco*(m.ff.pD+m.ff.pE<1.2?1.3:1)*(.6+.4*Math.sin(m.tc*3.2));m.x+=Math.sin(m.fd)*v*dt;m.z+=Math.cos(m.fd)*v*dt}}
