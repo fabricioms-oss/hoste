@@ -78,10 +78,28 @@ for(const s of[-1,1]){const cl=s<0?15:16,ar=s<0?4:6,fo=s<0?5:7,th=s<0?8:10,sh=s<
  prim(sh,0,AR,[[-.06,.066,.072,-.005],[-.25,.056,.06],[-.42,.046,.05]],'y');                                   // grevas
  prim(ft,0,AR,[[-.09,.042,.037,-.032],[-.06,.056,.052,-.032],[.05,.06,.042,-.048],[.16,.047,.03,-.055],[.2,.012,.01,-.06]],'z'); // escarpe
 }
-// elmo (bacinete com viseira de bico) e penacho
-prim(3,0,6,[[-.02,.1,.11,-.005],[.05,.115,.125],[.14,.118,.128],[.22,.095,.105,-.01],[.29,.04,.045,-.015],[.31,.008,.008,-.015]],'y');
-prim(3,0,6,[[.07,.085,.08,.125],[.15,.045,.05,.115],[.2,.012,.012,.11]],'z');
-caixa([3,4,0,.165,.125,.1,.016,.07],6);caixa([3,5,0,.31,-.02,.04,.07,.18],6);
+// elmos de 1415 (efígies e bronzes tumulares ingleses e franceses c. 1400–1420; Wallace Collection A69, Churburg 13; Gravett,
+// "English Medieval Knight 1400–1500"). Camadas por tipo, escolhido por soldado no shader:
+//  6 casco pontudo do bacinete (tipo 0) · 14 casco do bacinete aberto (tipo 2) · 10 viseira de focinho "cara de porco" (tipo 0) · 12 camal de malha (tipos 0 e 2)
+//  11 grande bacinete: casco redondo até o pescoço com gorjal de placa e viseira arredondada (tipo 1)
+//  13 chapéu de ferro dos arqueiros (tipo 3). Rosto aparece no bacinete aberto e no chapéu de ferro.
+// casco do bacinete: desce bem atrás e dos lados, ponta no alto puxada para trás
+prim(3,0,6,[[-.04,.104,.112,-.012],[.04,.116,.124,-.004],[.13,.119,.128,-.006],[.21,.1,.108,-.02],[.27,.06,.066,-.032],[.315,.018,.02,-.042],[.33,.002,.002,-.045]],'y');
+// bacinete aberto (tipo 2): mesmo casco, mas a borda da frente sobe e recua e o rosto fica de fora
+prim(3,0,14,[[-.04,.1,.1,-.065],[.04,.112,.108,-.06],[.13,.12,.126,-.026],[.21,.1,.108,-.024],[.27,.06,.066,-.034],[.315,.018,.02,-.042],[.33,.002,.002,-.045]],'y');
+// viseira de focinho: cone para a frente e um pouco para baixo, articulada dos lados; fendas dos olhos e furos de respiro
+prim(3,0,10,[[.07,.108,.098,.12],[.12,.09,.08,.108],[.18,.058,.05,.095],[.235,.024,.022,.085],[.255,.004,.004,.082]],'z');
+caixa([3,4,.042,.168,.125,.052,.011,.05],10);caixa([3,4,-.042,.168,.125,.052,.011,.05],10);
+caixa([3,4,0,.1,.205,.03,.008,.02],10);caixa([3,0,.112,.13,.03,.016,.03,.03],10);caixa([3,0,-.112,.13,.03,.016,.03,.03],10);
+// camal (malha presa à borda do bacinete, cai sobre os ombros)
+prim(3,1,12,[[-.04,.11,.118,-.01],[-.09,.12,.125,-.005],[-.14,.155,.14],[-.18,.19,.155,-.005]],'y');
+// grande bacinete: casco redondo e fechado até o pescoço, gorjal de placa sobre os ombros, viseira arredondada
+prim(3,0,11,[[-.18,.19,.155],[-.14,.14,.13],[-.08,.112,.118],[0,.112,.12,-.004],[.09,.12,.128,-.006],[.17,.115,.122,-.012],[.24,.088,.094,-.02],[.29,.045,.05,-.026],[.312,.004,.004,-.03]],'y');
+prim(3,0,11,[[.075,.112,.12,.11],[.12,.096,.1,.1],[.165,.06,.064,.09],[.185,.01,.01,.088]],'z');
+caixa([3,4,0,.17,.135,.1,.011,.05],11);caixa([3,4,.03,.095,.17,.012,.03,.02],11);caixa([3,4,-.03,.095,.17,.012,.03,.02],11);
+// chapéu de ferro: copa e aba larga
+prim(3,0,13,[[.11,.118,.126,-.005],[.19,.113,.12,-.008],[.26,.075,.08,-.01],[.295,.02,.022,-.012],[.3,.002,.002,-.012]],'y');
+prim(3,0,13,[[.1,.2,.21,-.005],[.118,.205,.215,-.005]],'y',10);
 // 4) armas, bainhas (as mesmas caixas)
 for(const bx of ESS.concat(DET))if(bx[0]===12||bx[0]===19||bx[0]===20||bx[0]===21||bx[0]===22||(bx[0]===1&&bx[1]===4))caixa(bx,0);
 const IM_N=IM.length-IM_LOD;

@@ -1113,7 +1113,7 @@ function criaArqueiros(){const n=P.arqueiros|0;if(!n)return;const ing=men.filter
  const xs=ing.map(m=>m.x),z0=Math.max(...ing.map(m=>m.z)),nc=Math.ceil(n/3);
  for(const lado of[-1,1])for(let i=0;i<n;i++){const c=i%nc,r=Math.floor(i/nc),x=(lado<0?Math.min(...xs)-1.5-c*1.0:Math.max(...xs)+1.5+c*1.0)+(Math.random()-.5)*.2,z=z0+1.5+r*1.1-c*.3;
   const m=novo(0,x,z,0,r);m.col=-1;m.hx=x;m.hz=z;temperamento(m,1);m.papel='cacador';m.arq=true;m.arm='gambeson';m.arqFase='atira';m.solto=true;m.tArco=Math.random()*5;
-  m.semMalho=Math.random()<.25;m.massa=(m.massa||1)*.85;men.push(m)}}
+  m.semMalho=Math.random()<.25;if(Math.random()<.3)m.elmo=false;m.massa=(m.massa||1)*.85;men.push(m)}}
 function decideArqueiro(m,dt){if(m.down)return true;
  if(m.arqFase==='atira'){m.tgt=null;m.foe=null;m.st='marcha';m.tArco-=dt;if(m.tArco<0)m.tArco+=5+Math.random()*1.5;
   let perto=9;for(const o of m.nb)if(o.team!==m.team&&!o.down)perto=Math.min(perto,Math.hypot(o.x-m.x,o.z-m.z));
@@ -1169,7 +1169,7 @@ function sangrarF(m,dt){const F=m.feridas;if(!F||!F.length||m.chao==='morto'){m.
  const pr=Math.max(.25,Math.min(1,(m.sangue-.35)/.5));ext*=pr;int*=pr;
  m.sangra=ext+int;m.sangue-=(ext+int)*dt;m.sgExt=(m.sgExt||0)+ext*dt;m.sgT=(m.sgT||0)+dt;
  // mancha: o sangue escorre pela armadura de onde saiu para baixo (tronco → pernas; pescoço → tronco)
- const mc=m.mancha||(m.mancha=[0,0,0,0,0,0]),L=ext*dt*5/.25;
+ const mc=m.mancha||(m.mancha=[0,0,0,0,0,0]),L=ext*dt*5/.6;
  for(const w of F){if(w.ext<=0)continue;const q=L*(w.ext/Math.max(1e-9,ext/pr))||0,i=REG_I[w.reg];mc[i]=Math.min(1,mc[i]+q);
   if(w.reg==='cabeca')mc[1]=Math.min(1,mc[1]+q*.6);if(w.reg==='tronco'){mc[4]=Math.min(1,mc[4]+q*.35);mc[5]=Math.min(1,mc[5]+q*.35)}}
  if(m.down&&m.poca&&m.poca.vol>.15){mc[1]=Math.min(1,mc[1]+dt*.01);mc[4]=Math.min(1,mc[4]+dt*.008);mc[5]=Math.min(1,mc[5]+dt*.008)}

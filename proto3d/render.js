@@ -14,7 +14,7 @@ const pMan=prog(`
 layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec2 aBM;layout(location=3)in vec4 iA;layout(location=4)in vec4 iB;
 layout(location=5)in vec3 aQ;layout(location=6)in vec3 aW;
 uniform highp sampler2D uB;uniform mat4 uVP;uniform vec3 uL;uniform vec3 uMat[11];uniform vec3 uTeam[4];uniform int uArm;
-uniform vec3 uPele[4];uniform vec3 uCab[6];uniform vec3 uCam[4];uniform vec3 uCal[6];flat out vec3 vC;out vec3 vN;flat out float vM;
+uniform vec3 uPele[4];uniform vec3 uCab[6];uniform vec3 uCam[4];uniform vec3 uCal[6];flat out vec3 vC;out vec3 vN;flat out float vM;out vec3 vWp;
 mat4 bm(int f,int b){int x=b*3;return transpose(mat4(texelFetch(uB,ivec2(x,f),0),texelFetch(uB,ivec2(x+1,f),0),texelFetch(uB,ivec2(x+2,f),0),vec4(0,0,0,1)));}
 float hs(uint s,uint k){uint h=s*747796405u+k*2891336453u+12345u;h^=h>>16;h*=2246822519u;h^=h>>13;h*=3266489917u;h^=h>>16;return float(h&65535u)/65535.;}
 // forma do corpo por soldado: largura do tronco, barriga, músculo dos membros (só o desenho; a física segue as caixas)
@@ -26,42 +26,53 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  int tw=int(iA.w+.5),t=tw&1,ib=int(iB.w+.5);uint sd=uint(tw>>1);
  int cab=hs(sd,1u)<.12?0:hs(sd,2u)<.6?1:2,bar=hs(sd,3u)<.35?0:hs(sd,4u)<.6?1:2;
  int ak=(ib>>2)&3;bool A=uArm!=0&&ak!=3,H=A&&(ib&2)==0;
- bool vis=ly==0||(ly==1&&!A)||(ly==2&&A)||(ly==6&&H)||(ly==9&&!H)||(ly==3&&cab>0&&!H)||(ly==7&&cab==2&&!H)||(ly==4&&bar>0&&!H)||(ly==8&&bar==2&&!H);
- if(!vis){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0);vN=vec3(0,1,0);vM=0.;return;}
+ int hk=ak>=2?3:int(hs(sd,21u)*2.99);bool ros=!H||hk>=2,bv=!H||hk==3;
+ bool vis=ly==0||(ly==1&&!A)||(ly==2&&A)||(ly==6&&H&&hk==0)||(ly==14&&H&&hk==2)||(ly==10&&H&&hk==0)||(ly==12&&H&&(hk==0||hk==2))||(ly==11&&H&&hk==1)||(ly==13&&H&&hk==3)
+  ||(ly==9&&ros)||(ly==3&&cab>0&&!H)||(ly==7&&cab==2&&!H)||(ly==4&&bar>0&&bv)||(ly==8&&bar==2&&bv);
+ if(!vis){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0);vN=vec3(0,1,0);vM=0.;vWp=vec3(0);return;}
  float alt=.94+.12*hs(sd,5u),gx=.92+.2*hs(sd,6u),gb=.25*hs(sd,7u)*hs(sd,7u),gm=.9+.25*hs(sd,8u);
  mat4 P=bm(fl,1);bool leg=(b>=8&&b<=11)||b==17||b==18;mat4 M=b==1?P:P*bm(leg?fl:fu,b);
  vec3 p=(M*vec4(forma(aP,b,gx,gb,gm),1.)).xyz,n=mat3(M)*aN;
  if(aW.y>0.){bool lp=(pb>=8&&pb<=11)||pb==17||pb==18;mat4 Q=pb==1?P:P*bm(lp?fl:fu,pb);p=mix(p,(Q*vec4(forma(aQ,pb,gx,gb,gm),1.)).xyz,aW.y);}
  p*=alt;float c=cos(iA.z),s=sin(iA.z);
  vec3 w=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+vec3(iA.x,0.,iA.y);n=normalize(vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z));
- gl_Position=uVP*vec4(w,1.);
+ gl_Position=uVP*vec4(w,1.);vWp=w+n*.035;
  vec3 col=m==2?uTeam[t*2]:m==5?uTeam[t*2+1]:m==6?uPele[int(hs(sd,9u)*3.99)]:m==7?(hs(sd,11u)<.15?uCab[5]:uCab[int(hs(sd,10u)*4.99)])
   :m==8?uCam[int(hs(sd,12u)*3.99)]:m==9?uCal[int(hs(sd,13u)*5.99)]:uMat[m];if(ly==2&&m<2&&ak>0)col=ak==1?mix(uMat[1],uMat[0],.35):uCam[2]*.85;
  int rg=(b==3||b==14)?0:(b==13||b==2||b==1)?1:(b==4||b==5||b==15)?2:(b==6||b==7||b==16)?3:(b==8||b==9||b==17)?4:(b==10||b==11||b==18)?5:-1;
  float sv=rg>=0?float((ib>>(4+3*rg))&7)/7.:0.;int pal=(ib>>22)&3;
  if((b==12&&aP.y>1.15)||(b==19&&aP.y>.1)||(b==20&&aP.y>.06)||(b==21&&aP.y>.85))sv=floor(iB.z*.5+.01)/7.;
- if(sv>0.&&hs(sd^uint(gl_VertexID*7919+b*131),17u)<sv*.92)col=mix(col,vec3(.28,.025,.025),.9);    // sangue escorrido (por triângulo, como mancha)
+ if(sv>0.&&hs(sd^uint(gl_VertexID*7919+b*131),17u)<sv*.62)col=mix(col,vec3(.28,.025,.025),.9);    // sangue escorrido (por triângulo, como mancha)
  if(m==6&&pal>0)col=mix(col,vec3(.78,.77,.76),.16*float(pal));                                  // palidez de quem perdeu sangue
  if(mod(iB.z,2.)>.5)col=mix(col,vec3(1.,.93,.75),.65);if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=(m==0&&ly!=1)?1.:0.;}`,
 // luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
-`flat in vec3 vC;in vec3 vN;flat in float vM;uniform vec3 uL;out vec4 o;void main(){float l=dot(normalize(vN),uL);
- float lv=l>.45?1.:l>0.?.74:.52;if(vM>.5&&l>.88)lv=1.22;o=vec4(vC*lv,1.);}`);
-const pGround=prog(`layout(location=0)in vec2 aG;uniform mat4 uVP;out vec2 vW;void main(){vW=aG;gl_Position=uVP*vec4(aG.x,0.,aG.y,1.);}`,
+`flat in vec3 vC;in vec3 vN;flat in float vM;in vec3 vWp;uniform vec3 uL;out vec4 o;uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;
+float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
+void main(){float l=dot(normalize(vN),uL);
+ float lv=l>.45?1.:l>0.?.74:.52;if(vM>.5&&l>.88)lv=1.22;if(l>0.&&sombra(vWp)>.5)lv=min(lv,.6);o=vec4(vC*lv,1.);}`);
+const pGround=prog(`layout(location=0)in vec2 aG;uniform mat4 uVP;out vec2 vW;
+void main(){vW=aG;gl_Position=uVP*vec4(aG.x,0.,aG.y,1.);}`,
 `in vec2 vW;out vec4 o;
+uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;
+float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 void main(){vec2 q=floor(vW*3.)/3.;float n=vn(q*.07)*.55+vn(q*.5)*.3+h(q)*.15;
  float mud=max(smoothstep(.5,.65,vn(q*.04+7.)),(1.-smoothstep(4.,22.,abs(vW.y)))*.85);
- vec3 g=mix(vec3(.27,.37,.16),vec3(.36,.45,.2),n),md=mix(vec3(.27,.21,.13),vec3(.39,.3,.19),n);o=vec4(mix(g,md,step(.5,mud+n*.3-.15)),1.);}`);
-const pShadow=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;uniform mat4 uVP;out vec2 vQ;void main(){vQ=aQ;gl_Position=uVP*vec4(iA.x+aQ.x*.42,.01,iA.y+aQ.y*.42,1.);}`,
-`in vec2 vQ;out vec4 o;void main(){if(dot(vQ,vQ)>1.)discard;o=vec4(vec3(.6),1.);}`);
+ vec3 g=mix(vec3(.27,.37,.16),vec3(.36,.45,.2),n),md=mix(vec3(.27,.21,.13),vec3(.39,.3,.19),n);o=vec4(mix(g,md,step(.5,mud+n*.3-.15))*(sombra(vec3(vW.x,.02,vW.y))>.5?.5:1.),1.);}`);
+const pShadow=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;uniform mat4 uVP;out vec2 vQ;void main(){vQ=aQ;gl_Position=uVP*vec4(iA.x+aQ.x*.3,.01,iA.y+aQ.y*.3,1.);}`,
+`in vec2 vQ;out vec4 o;void main(){if(dot(vQ,vQ)>1.)discard;o=vec4(vec3(.82),1.);}`);
 const pPost=prog(`const vec2 V[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(V[gl_VertexID],0,1);}`,
-`uniform sampler2D uC;uniform highp sampler2D uD;uniform int uS;uniform int uF;uniform float uT;uniform highp sampler3D uLut;out vec4 o;
+`uniform sampler2D uC;uniform highp sampler2D uD;uniform int uS;uniform int uF;uniform float uT;uniform float uZ;uniform highp sampler3D uLut;out vec4 o;
 const float BY[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 void main(){ivec2 sz=textureSize(uC,0);ivec2 q=min(ivec2(gl_FragCoord.xy)/uS,sz-1);vec3 c=texelFetch(uC,q,0).rgb;
  if((uF&1)!=0){float d=texelFetch(uD,q,0).r;ivec2 m=sz-1;
   float dm=max(max(texelFetch(uD,min(q+ivec2(1,0),m),0).r,texelFetch(uD,max(q-ivec2(1,0),0),0).r),max(texelFetch(uD,min(q+ivec2(0,1),m),0).r,texelFetch(uD,max(q-ivec2(0,1),0),0).r));
-  if(dm-d>uT)c*=.5;}
+  if(dm-d>uT)c*=.5;
+  // escurecimento entre corpos (oclusão pela profundidade): vizinhos mais perto da câmera, entre 8 cm e 1,5 m, tapam a luz ambiente
+  float oc=0.;const ivec2 K[8]=ivec2[8](ivec2(3,0),ivec2(-3,0),ivec2(0,3),ivec2(0,-3),ivec2(5,5),ivec2(-5,5),ivec2(5,-5),ivec2(-5,-5));
+  for(int i=0;i<8;i++){float e=(d-texelFetch(uD,clamp(q+K[i],ivec2(0),m),0).r)*uZ;oc+=e>.08&&e<1.5?1.:0.;}
+  if(d<.9999)c*=1.-.32*smoothstep(2.,7.,oc);}
  if((uF&2)!=0)c+=(BY[(q.x&3)+(q.y&3)*4]/16.-.47)*.07;
  if((uF&4)!=0)c=texture(uLut,clamp(c,0.,1.)*(31./32.)+.5/32.).rgb;
  o=vec4(c,1.);}`);
@@ -100,6 +111,26 @@ const boneTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,boneTex);
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,NB*3,NROWS,0,gl.RGBA,gl.FLOAT,boneData);
 for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
 
+
+// ================= sombra pelo sol: mapa de profundidade visto da luz, só sobre a área da tela =================
+let SMS=2048,smTex=null,smFbo=null,LVP=new Float32Array(16);
+function smCria(){if(smFbo){gl.deleteFramebuffer(smFbo);gl.deleteTexture(smTex)}smTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,smTex);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,SMS,SMS,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);texNearest();
+ smFbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,smFbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,smTex,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
+const SOL=nrm([.5,.62,.4]);
+function luzCam(){const sp=Math.max(.3,Math.sin(cam.pitch)),R=Math.max(halfW,halfH/sp)+3,f=sc(SOL,-1),r=nrm(crs(f,[0,1,0])),u=crs(r,f);
+ const tex=2*R/SMS,c=[cam.x,0,cam.z],cr=Math.round(dot(c,r)/tex)*tex,cu=Math.round(dot(c,u)/tex)*tex,cf=dot(c,f);
+ const ts=add(add(sc(r,cr),sc(u,cu)),sc(f,cf)),e=sub(ts,sc(f,80));
+ const V=new Float32Array([r[0],u[0],-f[0],0,r[1],u[1],-f[1],0,r[2],u[2],-f[2],0,-dot(r,e),-dot(u,e),dot(f,e),1]),N=1,F=160;
+ const P=new Float32Array([1/R,0,0,0,0,1/R,0,0,0,0,-2/(F-N),0,0,0,-(F+N)/(F-N),1]);LVP=M4.mul(P,V);return R}
+function sombraPassa(){if(!smFbo)smCria();luzCam();gl.bindFramebuffer(gl.FRAMEBUFFER,smFbo);gl.viewport(0,0,SMS,SMS);gl.clear(gl.DEPTH_BUFFER_BIT);
+ gl.colorMask(false,false,false,false);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);
+ gl.useProgram(pMan);const U=pMan.u;gl.uniformMatrix4fv(U.uVP,false,LVP);gl.uniform1i(U.uArm,armadura);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
+ gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
+ const lod=visN>250;gl.bindVertexArray(manVAO);gl.drawElementsInstanced(gl.TRIANGLES,lod?IM_LOD:IM_N,gl.UNSIGNED_SHORT,lod?0:IM_LOD*2,visN);
+ gl.cullFace(gl.BACK);gl.disable(gl.CULL_FACE);gl.colorMask(true,true,true,true)}
+function sombraUsa(p){gl.uniformMatrix4fv(p.u.uLVP,false,LVP);gl.uniform1i(p.u.uSM,3);gl.uniform1f(p.u.uSB,.0006)}
+
 // alvo de baixa resolução
 let lodMode=0,flags=5,visN=0,aliveVis=0,lastTris=0;
 let pix=2,lowW=0,lowH=0,fbo=null,colTex=null,depTex=null;
@@ -133,16 +164,17 @@ let camE;
 const AUTO={t:0,acc:0,n:0,bom:0,min:2};
 function autoPix(){const t=performance.now(),d=t-AUTO.t;AUTO.t=t;if(d<=0||d>250)return;AUTO.acc+=d;AUTO.n++;if(AUTO.acc<1000)return;
  const m=AUTO.acc/AUTO.n;AUTO.acc=0;AUTO.n=0;
- if(m>22&&pix<4){pix++;AUTO.bom=0;resize()}else if(m<18&&pix>AUTO.min){if(++AUTO.bom>=4){pix--;AUTO.bom=0;resize()}}else AUTO.bom=0}
+ if(m>22&&SMS>1024){SMS=1024;smCria();AUTO.bom=0}else if(m>22&&pix<4){pix++;AUTO.bom=0;resize()}else if(m<18&&pix>AUTO.min){if(++AUTO.bom>=4){pix--;AUTO.bom=0;resize()}}else AUTO.bom=0}
 function render(alpha){autoPix();camera();fill(alpha);
  gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,inst,0,visN*8);
+ sombraPassa();gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,smTex);gl.activeTexture(gl.TEXTURE0);
  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,lowW,lowH);gl.clearColor(.1,.1,.1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
- gl.useProgram(pGround);gl.uniformMatrix4fv(pGround.u.uVP,false,VP);gl.bindVertexArray(gVAO);gl.drawArrays(gl.TRIANGLES,0,6);
+ gl.useProgram(pGround);gl.uniformMatrix4fv(pGround.u.uVP,false,VP);sombraUsa(pGround);gl.bindVertexArray(gVAO);gl.drawArrays(gl.TRIANGLES,0,6);
  gl.useProgram(pShadow);gl.uniformMatrix4fv(pShadow.u.uVP,false,VP);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.DST_COLOR,gl.ZERO);
  gl.bindVertexArray(shVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,aliveVis);gl.disable(gl.BLEND);gl.depthMask(true);
  sangueDesenha();
- gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;gl.uniformMatrix4fv(U.uVP,false,VP);gl.uniform3fv(U.uL,nrm([.45,.8,.35]));
+ gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;gl.uniformMatrix4fv(U.uVP,false,VP);sombraUsa(pMan);gl.uniform3fv(U.uL,SOL);
  gl.uniform3fv(U.uMat,MAT.flat());gl.uniform3fv(U.uPele,PELE.flat());gl.uniform3fv(U.uCab,CABELO.flat());gl.uniform3fv(U.uCam,CAMISA.flat());gl.uniform3fv(U.uCal,CALCA.flat());gl.uniform1i(U.uArm,armadura);gl.uniform3fv(U.uTeam,TEAM.flat());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
  const pxMan=1.8/(2*halfH)*lowH,useLod=lodMode===1||(lodMode===0&&pxMan<22),cnt=useLod?IM_LOD:IM_N;
  gl.bindVertexArray(manVAO);gl.drawElementsInstanced(gl.TRIANGLES,cnt,gl.UNSIGNED_SHORT,useLod?0:IM_LOD*2,visN);gl.disable(gl.CULL_FACE);
@@ -150,7 +182,7 @@ function render(alpha){autoPix();camera();fill(alpha);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.DEPTH_TEST);
  gl.useProgram(pPost);const Q=pPost.u;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,colTex);gl.uniform1i(Q.uC,0);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depTex);gl.uniform1i(Q.uD,1);gl.uniform1i(Q.uS,pix);gl.uniform1i(Q.uF,flags);
- gl.uniform1f(Q.uT,.35/(FAR-NEAR));gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_3D,lutTex);gl.uniform1i(Q.uLut,2);
+ gl.uniform1f(Q.uT,.35/(FAR-NEAR));gl.uniform1f(Q.uZ,FAR-NEAR);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_3D,lutTex);gl.uniform1i(Q.uLut,2);
  gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0)}
 
 
@@ -164,10 +196,13 @@ function sangueRecebe(L){if(!L)return;for(const e of L){
 function sangueChao(x,y,z,r){const o=(SG.id++%8000)*5;SG.dec.set([x,y+.005,z,r,Math.random()],o);SG.nd=Math.min(8000,SG.nd+1)}
 function sanguePasso(dt){let j=0;const P=SG.P;for(let i=0;i<SG.n;i++){const o=i*6;P[o+4]-=9.8*dt;P[o]+=P[o+3]*dt;P[o+1]+=P[o+4]*dt;P[o+2]+=P[o+5]*dt;
   if(P[o+1]<=0){sangueChao(P[o],0,P[o+2],.025+Math.random()*.035);continue}if(j!==i)P.copyWithin(j*6,o,o+6);j++}SG.n=j}
-const pSgD=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;layout(location=4)in float iS;uniform mat4 uVP;out vec2 vQ;flat out float vS;
-void main(){vQ=aQ;vS=iS;gl_Position=uVP*vec4(iA.x+aQ.x*iA.w,iA.y,iA.z+aQ.y*iA.w,1.);}`,
-`in vec2 vQ;flat in float vS;out vec4 o;void main(){float a=atan(vQ.y,vQ.x),r=length(vQ);
- float t=.72+.16*sin(a*3.+vS*40.)+.1*sin(a*7.+vS*17.);if(r>t)discard;o=vec4(r<t*.55?vec3(.2,.02,.02):vec3(.36,.03,.03),1.);}`);
+const pSgD=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;layout(location=4)in float iS;uniform mat4 uVP;out vec2 vQ;flat out float vS;out vec3 vWd;
+void main(){vQ=aQ;vS=iS;vWd=vec3(iA.x+aQ.x*iA.w,iA.y+.02,iA.z+aQ.y*iA.w);gl_Position=uVP*vec4(iA.x+aQ.x*iA.w,iA.y,iA.z+aQ.y*iA.w,1.);}`,
+`in vec2 vQ;flat in float vS;in vec3 vWd;out vec4 o;
+uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;
+float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
+void main(){float a=atan(vQ.y,vQ.x),r=length(vQ);
+ float t=.72+.16*sin(a*3.+vS*40.)+.1*sin(a*7.+vS*17.);if(r>t)discard;o=vec4((r<t*.55?vec3(.2,.02,.02):vec3(.36,.03,.03))*(sombra(vWd)>.5?.62:1.),1.);}`);
 const pSgP=prog(`layout(location=0)in vec3 aP;uniform mat4 uVP;uniform float uPs;void main(){gl_Position=uVP*vec4(aP,1.);gl_PointSize=uPs;}`,
 `out vec4 o;void main(){o=vec4(.36,.03,.03,1.);}`);
 const sgDecBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferData(gl.ARRAY_BUFFER,(8000+600)*20,gl.DYNAMIC_DRAW);
@@ -179,7 +214,7 @@ const sgPtVAO=vao(()=>{gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.enableVertexAtt
 const sgTmp=new Float32Array((8000+600)*5);
 function sangueDesenha(){const t=performance.now(),dt=Math.min(.05,(t-(SG.last||t))/1000);SG.last=t;sanguePasso(dt);
  let n=SG.nd;sgTmp.set(SG.dec.subarray(0,n*5));for(const p of SG.pocas.values()){if(n>=8600)break;sgTmp.set(p,n*5);n++}
- if(n){gl.useProgram(pSgD);gl.uniformMatrix4fv(pSgD.u.uVP,false,VP);gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,sgTmp,0,n*5);
+ if(n){gl.useProgram(pSgD);gl.uniformMatrix4fv(pSgD.u.uVP,false,VP);sombraUsa(pSgD);gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,sgTmp,0,n*5);
   gl.bindVertexArray(sgDecVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,n)}
  if(SG.n){gl.useProgram(pSgP);gl.uniformMatrix4fv(pSgP.u.uVP,false,VP);gl.uniform1f(pSgP.u.uPs,Math.max(1,Math.min(3,.03/(2*halfH/lowH))));
   gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,SG.P,0,SG.n*6);gl.bindVertexArray(sgPtVAO);gl.drawArrays(gl.POINTS,0,SG.n)}}
