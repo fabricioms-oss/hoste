@@ -71,7 +71,7 @@ for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.
 
 // alvo de baixa resolução
 let lodMode=2,flags=5,visN=0,aliveVis=0,lastTris=0;
-let pix=3,lowW=0,lowH=0,fbo=null,colTex=null,depTex=null;
+let pix=2,lowW=0,lowH=0,fbo=null,colTex=null,depTex=null;
 function texNearest(){for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
 function resize(){lowW=Math.max(64,Math.floor(innerWidth/pix));lowH=Math.max(48,Math.floor(innerHeight/pix));
@@ -98,7 +98,12 @@ function camera(){const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
  VP=M4.mul(P,V);camR=r;camU=u;camF=f;camE=e}
 let camE;
 
-function render(alpha){camera();fill(alpha);
+// resolução automática: o visual é sempre pixel 2; só engrossa o pixel quando o quadro passa de ~22 ms e volta quando sobra folga
+const AUTO={t:0,acc:0,n:0,bom:0,min:2};
+function autoPix(){const t=performance.now(),d=t-AUTO.t;AUTO.t=t;if(d<=0||d>250)return;AUTO.acc+=d;AUTO.n++;if(AUTO.acc<1000)return;
+ const m=AUTO.acc/AUTO.n;AUTO.acc=0;AUTO.n=0;
+ if(m>22&&pix<4){pix++;AUTO.bom=0;resize()}else if(m<18&&pix>AUTO.min){if(++AUTO.bom>=4){pix--;AUTO.bom=0;resize()}}else AUTO.bom=0}
+function render(alpha){autoPix();camera();fill(alpha);
  gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,inst,0,visN*8);
  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,lowW,lowH);gl.clearColor(.1,.1,.1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
