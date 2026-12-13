@@ -554,7 +554,8 @@ function poseFerido(m,p){const f=m.ff,lm=f.pD-f.pE;
  if(m.stun>0){p.tr+=.18*Math.sin(simT*4+m.cdev*5);p.tp+=.1}
  if(m.larga&&m.armaChao){Object.assign(p,armaNoChao(m));p.hR=[-.18,.3,.32];p.hL=[.2,.35,.3]}
  if(m.ajoelha)Object.assign(p,{fR:null,fL:null,py:-.48,pz:0,rs:0,rk:1.57,ls:1.45,lk:1.5,tp:.5,np:.4});
- if(m.sa){const sa=m.sa,A={g:sa.g,d:sa.d,e:[0,1,0]};if(sa.sacada){if(sa.tipo==='espada')p.sw=A;else p.dg=A}p.hRb=sa.g;
+ if(m.sa&&m.sa.tipo==='espada'&&m.sa.v&&!m.ajoelha){const sa=m.sa,q=espadaPose(m);if(sa.sacada)p.sw={g:q.og,d:q.d,e:sa.e};p.hRb=sa.g;p.hLb=q.hL;p.hR=p.hL=null;p.ty=(p.ty||0)+sa.tw;p.tp=(p.tp||0)+sa.tpp}
+ else if(m.sa){const sa=m.sa,A={g:sa.g,d:sa.d,e:[0,1,0]};if(sa.sacada){if(sa.tipo==='espada')p.sw=A;else p.dg=A}p.hRb=sa.g;
   p.hLb=m.ajoelha&&sa.tipo==='adaga'&&(sa.st==='arma'||sa.st==='golpe')?add(sa.g,[.06,.04,-.03]):[.18,m.ajoelha?.8:1.12,.3];p.hR=p.hL=null}
  return p}
 function mistura(a,b,u){const r={};for(const k in b){let x=a[k],y=b[k];
@@ -577,12 +578,12 @@ function guardar(m){m.sa=null;if(m.alc0!=null)m.alc=m.alc0;m.seg=null}
 function pontoMira(m){const sa=m.sa,o=sa.o;if(!o)return null;
  if(o.down&&o.fall>=1){const B=bake(poseDe(o)).M;return toW(o,sa.reg==='cabeca'?M4.p(B[3],[0,.13,.14]):M4.p(B[13],[-.22,.12,.02]))}
  return toW(o,sa.ptB)}
-function decideArma1(m,o,dist){const sa=m.sa;if(!sa||sa.st!=='guarda'||m.cool>0||!o||o.down)return;
+function decideArma1(m,o,dist){const sa=m.sa;if(sa&&sa.tipo==='espada')return decideEspada(m,o,dist);if(!sa||sa.st!=='guarda'||m.cool>0||!o||o.down)return;
  if(dist>ARMA1[sa.tipo].alc+.3)return;const arm=P.arm[o.team],r=Math.random();
  if(arm==='placa'||sa.tipo==='adaga'){sa.tg='furo';sa.ptB=r<.35?[0,1.62,.14]:r<.8?[(r<.6?-1:1)*.21,1.32,.07]:[0,.82,.12]}
  else if(r<.5){sa.tg='corte';sa.ptB=[(Math.random()-.5)*.2,1.62,.05]}else{sa.tg='furo';sa.ptB=[0,1.3,.13]}
  sa.o=o;sa.st='arma';sa.t=0;sa.acertou=false;stats.golpes1=(stats.golpes1||0)+1}
-function passoArma1(m,dt){const sa=m.sa,k=ARMA1[sa.tipo];sa.t+=dt;
+function passoArma1(m,dt){if(m.sa.tipo==='espada'&&!m.ajoelha)return passoEspada(m,dt);const sa=m.sa,k=ARMA1[sa.tipo];sa.t+=dt;
  const gG=[sa.lado*.12,m.ajoelha?.85:1.18,.36];let ht=gG,dT=null;
  if(sa.st==='saca'){if(sa.t<k.saca*.5){ht=PUNHO[sa.tipo];dT=[0,-1,0]}else{if(!sa.sacada){sa.sacada=true;sa.d=[0,1,0]}ht=gG;dT=nrm([0,.6,1])}if(sa.t>k.saca){sa.st='guarda';sa.t=0}}
  else if(sa.st==='guarda'||sa.st==='volta'){const o=m.mata||m.tgt;dT=o?nrm(sub(toB(m,[o.x,m.ajoelha?.3:1.3,o.z]),gG)):[0,.3,1];if(sa.st==='volta'&&sa.t>.35){sa.st='guarda';m.cool=m.mata?.15:.4+Math.random()*.6}}
@@ -708,3 +709,93 @@ function pegada(m,dt){if(m.pgap==null){m.pgap=GRIP2;m.troca=0;m.faceAng=0;m.tPga
  const df=wrap(m.tFace-m.faceAng);m.faceAng+=Math.max(-9*dt,Math.min(9*dt,df));
  m.regrip=Math.abs(dtr)>.04||Math.abs(df)>.3;
  if(m.regrip){stats.trocasPega=(stats.trocasPega||0)+dt}}
+
+// ================= espada (de mão e meia) com armadura =================
+// Fontes: Fiore dei Liberi, Flos Duellatorum/Getty (1400–10), "spada en arme"; Ringeck/Liechtenauer, Kampffechten
+// zu Fuß (c.1440); Talhoffer 1459/1467. Contra placa o corte não entra: meia-espada (mão esquerda no meio da lâmina)
+// e estocada nas frestas (viseira, axila, virilha, palma da manopla); ou Mordschlag: segura pela lâmina e bate com
+// o punho/cruz como martelo na cabeça. Contra malha, gibão ou sem armadura: cortes de cima (Oberhau/Zornhau),
+// de baixo (Unterhau), na horizontal (Mittelhau), e estocada.
+// Massa (espadas de mão e meia c.1400–1450, 1,2–1,5 kg): lâmina 0,95 kg com centro a 0,33 m da mão (afina para a
+// ponta), cruz 0,12 kg, punho 0,1 kg, pomo 0,25 kg a 0,2 m atrás da mão → ponto de equilíbrio ~12 cm à frente
+// da cruz; inércia em torno da mão ~0,15 kg·m². Girar a espada custa torque: com uma mão ~28 N·m, com duas ~50 N·m
+// (as mãos afastadas fazem alavanca). Pegada pela lâmina (Mordschlag) leva o peso para longe das mãos: ~0,35 kg·m².
+const ESPD={L:.86,m:1.42,I:.153,Im:.35,Ibr:.1,r:.65};
+// pegadas: posição de cada mão ao longo da espada (0 = logo abaixo da cruz; + = para a ponta), torque
+const PEG_E={uma:{R:0,L:null,tq:28},duas:{R:0,L:-.12,tq:50},meia:{R:0,L:.45,tq:45},mord:{R:.62,L:.42,tq:50}};
+// técnicas: pegada, mão (corpo do atacante) e direção de "ataque" (ponta; no Mordschlag, o punho) na armação,
+// giro do tronco na armação e no golpe, alvo no outro (corpo dele), tipo de ferimento
+const TEC_E={
+ oberhau:{peg:'duas',h:[-.2,1.52,-.02],v:[-.3,.62,-.72],tw:[-.45,.35],tp:[-.1,.2],alvo:[[.05,1.62,.05],[-.15,1.4,.08]],tg:'corte'},
+ oberhauE:{peg:'duas',h:[.2,1.5,-.02],v:[.32,.62,-.7],tw:[.4,-.3],tp:[-.1,.2],alvo:[[-.05,1.62,.05],[.15,1.4,.08]],tg:'corte'},
+ unterhau:{peg:'duas',h:[-.28,.92,-.02],v:[-.45,-.55,-.7],tw:[-.4,.25],tp:[.05,-.05],alvo:[[.12,1.1,.1],[-.1,.85,.1]],tg:'corte'},
+ mittelhau:{peg:'duas',h:[-.34,1.28,-.04],v:[-.85,.15,-.5],tw:[-.55,.4],tp:[0,.1],alvo:[[-.05,1.3,.1],[-.05,1.55,.08]],tg:'corte'},
+ estocada:{peg:'duas',h:[-.12,1.05,.12],v:[.05,.25,1],tw:[-.2,.1],tp:[0,.25],alvo:[[0,1.62,.14],[0,1.3,.13]],tg:'furo'},
+ meia:{peg:'meia',h:[-.14,1.12,.12],v:[.08,.3,1],tw:[-.25,.15],tp:[0,.3],alvo:[[0,1.62,.14],[-.21,1.32,.07],[.21,1.32,.07],[0,.82,.12]],tg:'furo'},
+ mord:{peg:'mord',h:[-.16,1.55,.02],v:[-.35,.55,-.75],tw:[-.45,.35],tp:[-.15,.3],alvo:[[0,1.66,.03]],tg:'impacto'},
+ umaCima:{peg:'uma',h:[-.25,1.55,-.05],v:[-.35,.6,-.7],tw:[-.4,.3],tp:[-.1,.15],alvo:[[.05,1.62,.05],[-.15,1.4,.08]],tg:'corte'},
+ umaPonta:{peg:'uma',h:[-.15,1.15,.05],v:[0,.2,1],tw:[-.3,.15],tp:[0,.2],alvo:[[0,1.62,.14],[0,1.3,.13]],tg:'furo'},
+};
+const GUARDA_E={duas:{h:[-.12,1.12,.22],v:[.05,.55,.83]},meia:{h:[-.14,1.1,.15],v:[.1,.45,.88]},uma:{h:[-.16,1.15,.2],v:[.05,.6,.8]},mord:{h:[-.14,1.25,.15],v:[-.05,.35,-.93]}};
+function rodaPara(v,alvo,maxAng){const c=Math.max(-1,Math.min(1,dot(v,alvo))),ang=Math.acos(c);if(ang<=maxAng)return alvo.slice();
+ let perp=sub(alvo,sc(v,c));if(len(perp)<1e-5)perp=ortho([0,1,0],v,[1,0,0]);perp=nrm(perp);return nrm(add(sc(v,Math.cos(maxAng)),sc(perp,Math.sin(maxAng))))}
+function escolheTecE(m,o){const arm=P.arm[o.team],duas=Math.min(m.ff.bD,m.ff.bE)<.6&&Math.max(m.ff.bD,m.ff.bE)<.6,r=Math.random();
+ if(m.sa.forca)return m.sa.forca;
+ if(!duas)return arm==='placa'?'umaPonta':r<.6?'umaCima':'umaPonta';
+ const ult=m.sa.ult,tab=arm==='placa'?{meia:.55,mord:.3,oberhau:.1,estocada:.05}:arm==='malha'?{oberhau:.25,oberhauE:.15,unterhau:.15,mittelhau:.12,estocada:.18,meia:.15}
+  :{oberhau:.28,oberhauE:.18,unterhau:.18,mittelhau:.2,estocada:.16};
+ let s=0;for(const k in tab)s+=tab[k]*(k===ult?.4:1);let x=Math.random()*s;for(const k in tab){x-=tab[k]*(k===ult?.4:1);if(x<=0)return k}return'oberhau'}
+function decideEspada(m,o,dist){const sa=m.sa;if(sa.st!=='guarda'||m.cool>0||!o||o.down)return;if(dist>ESPD.L+.55)return;
+ const k=escolheTecE(m,o),T=TEC_E[k];sa.tec=k;sa.ult=k;sa.tg=T.tg;sa.ptB=T.alvo[Math.random()*T.alvo.length|0];sa.o=o;sa.acertou=false;
+ sa.st=sa.peg!==T.peg?'troca':'arma';sa.t=0;sa.pegNova=T.peg;stats.golpes1=(stats.golpes1||0)+1;(stats.tecE||(stats.tecE={}))[k]=(stats.tecE[k]||0)+1}
+// mãos e espada no corpo: og = origem (cruz), sv = direção de ataque (ponta; no Mordschlag, o punho)
+function espadaPose(m){const sa=m.sa,pg=PEG_E[sa.peg],d=sa.peg==='mord'?sc(sa.v,-1):sa.v,og=sub(sa.g,sc(d,pg.R));
+ const hL=pg.L!=null?add(og,sc(d,pg.L)):sa.st==='golpe'?[.24,1.0,.08]:[.22,1.12,.28];return{og,d,hL}}
+function passoEspada(m,dt){const sa=m.sa;sa.t+=dt;if(!sa.v){sa.v=sa.d;sa.w=0;sa.peg=Math.min(m.ff.bD,m.ff.bE)<.6&&Math.max(m.ff.bD,m.ff.bE)<.6?'duas':'uma';sa.tw=0;sa.tpp=0;sa.e=[1,0,0]}
+ const T=sa.tec?TEC_E[sa.tec]:null,pg=PEG_E[sa.peg],I=(sa.peg==='mord'?ESPD.Im:ESPD.I)+ESPD.Ibr;
+ let ht=null,vT=null,twT=0,tpT=0,cheio=false;const Gd=GUARDA_E[sa.peg];
+ if(sa.st==='saca'){if(sa.t<.35){ht=PUNHO.espada;vT=[0,-1,0]}else{if(!sa.sacada){sa.sacada=true;sa.v=[0,1,0]}ht=Gd.h;vT=nrm(Gd.v)}if(sa.t>.7){sa.st='guarda';sa.t=0}}
+ else if(sa.st==='guarda'||sa.st==='volta'){const o=m.tgt;ht=Gd.h;vT=nrm(Gd.v);
+  if(o&&sa.peg!=='mord'){const alvo=toB(m,[o.x,1.45,o.z]);vT=nrm(add(sc(nrm(sub(alvo,ht)),.6),sc(nrm(Gd.v),.4)))}
+  if(sa.st==='volta'&&sa.t>.4){sa.st='guarda';sa.t=0;m.cool=.35+Math.random()*.6}}
+ else if(sa.st==='troca'){ // trocar a pegada: a mão esquerda solta e pega de novo (abertura de ~0,35 s)
+  ht=sa.g;vT=sa.v;if(sa.t>.35){sa.peg=sa.pegNova;sa.st='arma';sa.t=0;stats.trocaEsp=(stats.trocaEsp||0)+1;
+   if(sa.peg==='mord'||sa.pegAnt==='mord')sa.v=sc(sa.v,-1);sa.pegAnt=sa.peg}}
+ else{const P_=pontoMira(m);if(!P_){sa.st='volta';sa.t=0}else{const pb=toB(m,P_);
+  if(sa.st==='arma'){ht=T.h;vT=nrm(T.v);twT=T.tw[0];tpT=T.tp[0];if(sa.t>.32&&Math.acos(Math.max(-1,Math.min(1,dot(sa.v,vT))))<.3||sa.t>1.0){sa.st='golpe';sa.t=0;sa.w0=sa.v}}
+  else{twT=T.tw[1];tpT=T.tp[1];cheio=true;
+   if(T.tg==='corte'||T.tg==='impacto'){ // corte: o arco sai da armação, passa pelo alvo e segue (balístico)
+    const rr=sa.peg==='mord'?.72:ESPD.r,ombro=[T.h[0]>0?.18:-.18,1.42,0],dir=nrm(sub(pb,ombro));
+    const fim=nrm(add(dir,sc(sub(dir,sa.w0),.7)));vT=fim;ht=add(sub(pb,sc(dir,rr)),sc(dir,.12))}
+   else{vT=nrm(sub(pb,sa.g));ht=sub(pb,sc(vT,sa.peg==='meia'?.55:ESPD.L*.7))}
+   if(sa.t>.5){sa.st='volta';sa.t=0}}}}
+ // tronco gira junto (o golpe vem do quadril e dos ombros)
+ sa.tw+=(twT-sa.tw)*Math.min(1,dt*(cheio?9:5));sa.tpp+=(tpT-sa.tpp)*Math.min(1,dt*(cheio?8:5));
+ // mão: mola com força limitada (a espada pesa na mão)
+ const F=(cheio?300:200)*m.fBraco*(.4+.6*m.stam)*(sa.peg==='uma'?.7:1),amax=F/(ESPD.m+2.5),kp=cheio?450:130,kd=2*Math.sqrt(kp);
+ if(ht){let a=sub(sc(sub(ht,sa.g),kp),sc(sa.vg,kd));const al=len(a),lim=amax;if(al>lim)a=sc(a,lim/al);sa.vg=add(sa.vg,sc(a,dt))}
+ const vl=len(sa.vg);if(vl>7)sa.vg=sc(sa.vg,7/vl);
+ // giro: torque limitado ÷ inércia; no golpe acelera até passar do alvo, fora dele controla e freia
+ let v2=sa.v;if(vT){const ang=Math.acos(Math.max(-1,Math.min(1,dot(sa.v,vT)))),aMax=pg.tq*m.fBraco*(.4+.6*m.stam)/I;
+  let acc=cheio&&ang>.25?aMax:Math.max(-aMax,Math.min(aMax,40*ang-2*Math.sqrt(40)*sa.w));sa.w=Math.max(0,sa.w+acc*dt);
+  if(!cheio)sa.w=Math.min(sa.w,sa.st==='arma'?11:6);const mov=Math.min(ang,sa.w*dt);if(ang-mov<1e-3&&!cheio)sa.w*=.5;
+  const nv=rodaPara(sa.v,vT,mov);if(mov>1e-4)sa.e=nrm(add(sc(sa.e,.6),sc(nrm(crs(sub(nv,sa.v),nv)),.4)));v2=nv}
+ const g2=add(sa.g,sc(sa.vg,dt));
+ if(!sa.sacada){sa.g=g2;sa.v=v2;sa.d=v2;return}
+ // contato: lâmina (ou punho no Mordschlag) contra corpos, chão e outras armas
+ const pgN=PEG_E[sa.peg],d=sa.peg==='mord'?sc(v2,-1):v2,og=sub(g2,sc(d,pgN.R));
+ const A=toW(m,sa.peg==='mord'?add(og,sc(d,.06)):add(og,sc(d,.08))),B=toW(m,sa.peg==='mord'?add(og,sc(d,-.2)):add(og,sc(d,ESPD.L)));
+ let hit=null,bloq=B[1]<.02||dentroCorpo(m,B,-.02,false);
+ for(const o of m.nbw){if(bloq||hit)break;if(o.down&&o.fall>.5)continue;if(segDist(A,B,[o.x,0,o.z],[o.x,1.8,o.z])>.75)continue;
+  const t=segCorpo(o,A,B,.02,true);if(t>=0){hit={o,p:add(A,sc(sub(B,A),t)),b:ossoHit};break}
+  if(o.seg&&segDist(A,B,o.seg[0],o.seg[1])<.04){hit={arma:o,p:B};break}}
+ if(!hit&&!bloq){sa.g=g2;sa.v=v2;sa.d=v2;m.seg=[A,B];return}
+ const gol=sa.st==='golpe';
+ if(hit&&hit.o&&gol&&!sa.acertou){const o=hit.o,r=Math.max(.2,len(sub(hit.p,toW(m,g2)))),vp=sa.w*r+len(sa.vg);
+  // energia: giro (espada + braços) e a mão empurrando; meia-espada e estocada levam o corpo atrás da ponta
+  const E=sa.tg==='furo'?.5*(sa.peg==='meia'?6:3)*Math.pow(len(sa.vg)+sa.w*.1,2):.5*I*sa.w*sa.w+.5*(ESPD.m+1)*vl*vl;
+  if(vp>1.2&&E>3){sa.acertou=true;const costas=Math.cos(wrap(Math.atan2(m.x-o.x,m.z-o.z)-o.yaw))<-.3,res=ferir(o,m,hit,sa.tg,E,costas);
+   if(o.team===m.team)stats.amigos++;else stats.acertos++;
+   evento(hit.p,`espada ${sa.tec}: ${E|0} J → ${res}`,'#fd6')}}
+ else if(hit&&hit.arma&&gol)stats.aparos++;
+ sa.vg=sc(sa.vg,-.15);sa.w*=-.0;if(gol){sa.st='volta';sa.t=0}}
