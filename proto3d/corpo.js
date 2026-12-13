@@ -24,7 +24,7 @@ const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4)o=sub(fb,sc
 // ossos: 0 raiz 1 pelve 2 lombar/abdome 3 cabeça 4 braçoD 5 antebraçoD 6 braçoE 7 antebraçoE 8 coxaD 9 canelaD 10 coxaE 11 canelaE 12 acha
 //        13 tórax 14 pescoço 15 clavícula D 16 clavícula E 17 pé D 18 pé E 19 espada 20 adaga rondel
 const NB=21, LA=0.29, LB=0.29, GRIP2=0.55, LC=0.45, LS=0.45;
-const BASE={roll:0,rz:0,sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
+const BASE={pv:1,roll:0,rz:0,sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
 const GUARD={};
 const PORT={g:[-.12,.1,.22],d:nrm([.15,.95,.25]),e:[0,0,1]};
 function pose(o){const p={};for(const k in BASE)p[k]=Array.isArray(BASE[k])?BASE[k].slice():BASE[k];for(const k in o)p[k]=Array.isArray(o[k])?o[k].slice():o[k];p.d=nrm(p.d);return p}
@@ -59,7 +59,8 @@ function ik2(S,T,pole,a,b,dmin){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1)
 function bake(P){
  // queda: o corpo gira em volta dos pés na direção do empurrão (fd = direção no corpo, fa = quanto já tombou)
  // roll: giro do corpo em volta do próprio eixo (rolar de costas para de bruços); rz: desloca a raiz (o quadril fica onde está)
- const root=P.fa!=null?M4.mul(M4.T(0,P.ry,P.rz||0),M4.mul(M4.RY(P.fd-Math.PI),M4.mul(M4.RX(-P.fa),M4.mul(M4.RY(Math.PI-P.fd),M4.RY(P.roll||0))))):M4.mul(M4.T(0,P.ry,0),M4.RX(P.rp));
+ const ph=P.pv?.95+P.py:0;   // pv: gira em volta do quadril (quedas e levantar), senão em volta dos pés
+ const root=P.fa!=null?M4.mul(M4.T(0,P.ry+ph,P.rz||0),M4.mul(M4.RY(P.fd-Math.PI),M4.mul(M4.RX(-P.fa),M4.mul(M4.RY(Math.PI-P.fd),M4.mul(M4.RY(P.roll||0),M4.T(0,-ph,0)))))):M4.mul(M4.T(0,P.ry,0),M4.RX(P.rp));
  const pel=M4.mul(root,M4.mul(M4.T(0,.95+P.py,P.pz||0),M4.mul(M4.RY(P.pyaw),M4.RX(P.pp))));
  // coluna em duas partes, dentro dos limites
  const tw=clampR(P.ty,-ROM.twist,ROM.twist),fx=clampR(P.tp,ROM.ext,ROM.flex),sd=clampR(P.tr,-ROM.side,ROM.side);
@@ -74,7 +75,9 @@ function bake(P){
    const y1=nrm(sub(Hp,K)),z1=ortho(fwd,y1,[0,0,1]),y2=nrm(sub(K,A)),z2=ortho(fwd,y2,[0,0,1]);
    return[M4.B(crs(y1,z1),y1,z1,Hp),M4.B(crs(y2,z2),y2,z2,K),A]}
   const th=M4.mul(pel,M4.mul(M4.T(sx,-.02,0),M4.RX(-s))),sh=M4.mul(th,M4.mul(M4.T(0,-.45,0),M4.RX(k)));return[th,sh,M4.p(sh,[0,-.45,0])]};
- let aR,aL;[M[8],M[9],aR]=pe(-.1,P.fR,P.rs,P.rk);[M[10],M[11],aL]=pe(.1,P.fL,P.ls,P.lk);
+ // pés plantados sobem junto quando o homem está em cima de corpos (ry)
+ const fRy=P.fR&&P.ry?[P.fR[0],P.fR[1]+P.ry,P.fR[2]]:P.fR,fLy=P.fL&&P.ry?[P.fL[0],P.fL[1]+P.ry,P.fL[2]]:P.fL;
+ let aR,aL;[M[8],M[9],aR]=pe(-.1,fRy,P.rs,P.rk);[M[10],M[11],aL]=pe(.1,fLy,P.ls,P.lk);
  // pés: chatos no chão (só o giro do corpo); de calcanhar levantado quando o tornozelo sobe
  const ft=(A,hl)=>M4.mul(M4.T(A[0],A[1],A[2]),M4.mul(M4.RY(pyw*.6),M4.RX(-clampR(hl,0,.87))));
  M[17]=ft(aR,P.fR?Math.max(0,aR[1]-.07)*4:0);M[18]=ft(aL,P.fL?Math.max(0,aL[1]-.07)*4:0);

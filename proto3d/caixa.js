@@ -112,7 +112,7 @@ function segCorpo(o,a,b,f,bracos){const qa=toB(o,a),qb=toB(o,b);let best=2;
 function dentroCorpoVelho(o,p,f){const q=toB(o,p),x=Math.abs(q[0]),z=Math.abs(q[2]),y=q[1];
  return(y>1.0&&y<1.49&&x<.2+f&&z<.12+f)||(y>1.38&&y<1.52&&x<.31+f&&z<.11+f)||(y>=1.52&&y<1.78&&x<.105+f&&z<.115+f)||(y>.85&&y<=1.0&&x<.18+f&&z<.11+f)}
 const W0=-.1,W1=1.7,PROP_R=[-.1,-.05,.7,.9,1.1,1.3,1.5,1.7];   // a mão de trás fica perto do fim do cabo (Meyer, JdlH)
-function caidoSeg(c){return[[c.x,.12,c.z],[c.x+Math.sin(c.fd)*1.5,.12,c.z+Math.cos(c.fd)*1.5]]}
+function caidoSeg(c){const s=Math.sin(c.fd)*.85,k=Math.cos(c.fd)*.85,h=(c.hBase||0)+.12;return[[c.x-s,h,c.z-k],[c.x+s,h,c.z+k]]}
 // testa a acha inteira (cabo, haste e cabeça) numa posição; devolve o primeiro obstáculo
 function pertoAmigo(m,az,el,ext,mao=m.mao||0){let[g,d]=wgeo(az,el,ext,m);g=sub(g,sc(d,mao));for(const o of m.nbw){if(o.team!==m.team||o.down)continue;
  if(segDist(toW(m,add(g,sc(d,.6))),toW(m,add(g,sc(d,1.7))),[o.x,0,o.z],[o.x,1.8,o.z])>.5)continue;
@@ -143,7 +143,7 @@ const DIRS=[[0,'de cima',1],[45,'diagonal esq.',.85],[-45,'diagonal dir.',.95],[
 //  varrida baixa nas pernas. Cada uma é um caminho testado pela física; vence a de maior efeito esperado.
 function planejar(m,o){
  const alvoP=y=>{const tb=toB(m,[o.x,y,o.z]),bx=tb[0]-PIV[0],bz=tb[2]-PIV[2];return[Math.atan2(bx,bz),Math.atan2(tb[1]-PIV[1],Math.hypot(bx,bz))]};
- const alto=o.el>1.0,[azT,elT]=alvoP(1.45),[azF,elF]=alvoP(1.6),[azL,elL]=alvoP(.45),H=humor(m),A=1.7*H.amp,B=.7,arm=ARM[P.arm[o.team]];
+ const ho=o.hPe||0,alto=o.el>1.0,[azT,elT]=alvoP(1.45+ho),[azF,elF]=alvoP(1.6+ho),[azL,elL]=alvoP(.45+ho),H=humor(m),A=1.7*H.amp,B=.7,arm=ARM[P.arm[o.team]];
  const tau=P.forca*m.fBraco*(.35+.65*m.stam)*(m.encurr?1.3:1)*cadeiaDe(m,true),cands=[];
  const caminho=(ini,fim,n)=>{const r=[];for(let i=1;i<=n;i++){const u=i/n;r.push([ini[0]+wrap(fim[0]-ini[0])*u,ini[1]+(fim[1]-ini[1])*u,ini[2]+(fim[2]-ini[2])*u,fim[3]])}return r};
  const testa=(ini,fim,fator,linear)=>{const cur=[m.az,m.el,m.ext,fim[3]];let pts=[],start=cur,acel=0,hit=null,bloq=null,armas=0;
@@ -384,7 +384,9 @@ function passoCorpos(dt){
   if(m.st==='guarda'||m.st==='marcha')m.stam=Math.min(1,m.stam+dt*.05*P.folego);
   corpoAtivo(m,dt);alvoAngulos(m);
   const fw=m.team?-1:1;let[dvx,dvz]=vontade(m,fw);
-  if(!m.flee){dvx*=m.h.vel;dvz*=m.h.vel}dvx*=m.fPerna;dvz*=m.fPerna;if(m.congela>0){dvx*=.1;dvz*=.1}
+  if(!m.flee){dvx*=m.h.vel;dvz*=m.h.vel}dvx*=m.fPerna;dvz*=m.fPerna;
+  {const hh=m.hPe||0;if(hh>.05){const k=Math.max(.3,1-hh*1.3);dvx*=k;dvz*=k}   // pisa em corpos: devagar, procurando apoio
+   const sp=Math.hypot(m.vx,m.vz);if(sp>.5){const sb=altura(m.x+m.vx*.35,m.z+m.vz*.35)-hh;if(sb>.15&&Math.random()<dt*sp*sb*(m.flee?1.2:.5)){stats.tropecoCorpo=(stats.tropecoCorpo||0)+1;cair(m,'tropeco','consciente',null);continue}}}if(m.congela>0){dvx*=.1;dvz*=.1}
   if(m.aperto>0)m.aperto-=dt;
   // amigo logo à frente no caminho: não empurra às cegas, só com a pressão ajustável (o esmagamento continua possível)
   const vd=Math.hypot(dvx,dvz);if(vd>.3&&!m.flee){for(const f of m.nb){if(f.team!==m.team||f.down)continue;const fx=f.x-m.x,fz=f.z-m.z,fd=Math.hypot(fx,fz);
@@ -392,6 +394,8 @@ function passoCorpos(dt){
   // espaço para o braço: afasta-se de amigos colados dos lados
   if(!m.flee)for(const f of m.nb){if(f.team!==m.team||f.down)continue;const fx=m.x-f.x,fz=m.z-f.z,fd=Math.hypot(fx,fz);if(fd<.85&&fd>1e-3){dvx+=fx/fd*(.85-fd)*2;dvz+=fz/fd*(.85-fd)*2}}
   if(m.stun>0){dvx*=.2;dvz*=.2}
+  // monte alto demais vira parede: não se sobe mais de ~45 cm de uma vez
+  {const d=Math.hypot(dvx,dvz);if(d>.05){const ux=dvx/d,uz=dvz/d;if(altura(m.x+ux*.3,m.z+uz*.3)-(m.hPe||0)>.45){dvx-=ux*d;dvz-=uz*d;if(Math.hypot(m.vx,m.vz)>.1){const vn=m.vx*ux+m.vz*uz;if(vn>0){m.vx-=ux*vn;m.vz-=uz*vn}}}}}
   let ax=dvx-m.vx,az=dvz-m.vz;const am=Math.hypot(ax,az),lim=3*dt;if(am>lim){ax*=lim/am;az*=lim/am}m.vx+=ax;m.vz+=az;
   const o=m.tgt,sp=Math.hypot(m.vx,m.vz),face=m.flee&&sp>.3?Math.atan2(m.vx,m.vz):o&&Math.hypot(o.x-m.x,o.z-m.z)<4?Math.atan2(o.x-m.x,o.z-m.z):sp>.3?Math.atan2(m.vx,m.vz):m.yaw;
   const gmax=(m.st==='golpe'?1.2:m.h.giro),yt=Math.max(-gmax,Math.min(gmax,wrap(face-m.yaw)*6));m.yv+=Math.max(-14*dt,Math.min(14*dt,yt-m.yv));m.yaw+=m.yv*dt;
@@ -405,23 +409,22 @@ function passoCorpos(dt){
  for(const m of men){if(m.down)continue;m.vx=(m.x-m.ox)/dt;m.vz=(m.z-m.oz)/dt;{const v=Math.hypot(m.vx,m.vz);if(v>4||!isFinite(v)){const k=isFinite(v)?4/v:0;m.vx*=k;m.vz*=k}}m.press=Math.min(1,m.press);m.stam=Math.max(0,m.stam-m.press*dt*.06/P.folego)}}
 
 // caídos são obstáculos no chão: quem está de pé contorna; quem cai não cai dentro de outro caído
-function contatoCaidos(){const R=.3;
- for(const m of men){if(m.down&&m.fall>=1)continue;for(const c of m.nbw){if(!c.down||c.fall<=.5||m.mata===c)continue;   // quem vai acabar com o caído passa por cima dele
-const[c0,c1]=caidoSeg(c);
-  if(!m.down){const ex=c1[0]-c0[0],ez=c1[2]-c0[2],t=Math.max(0,Math.min(1,((m.x-c0[0])*ex+(m.z-c0[2])*ez)/(ex*ex+ez*ez))),dx=m.x-c0[0]-ex*t,dz=m.z-c0[2]-ez*t,d=Math.hypot(dx,dz);
-   if(d<R&&d>1e-6){const k=c.fall>=1?1:.5,q=Math.min(R-d,.03);m.x+=dx/d*q*k;m.z+=dz/d*q*k;if(k<1){c.x-=dx/d*q*.5;c.z-=dz/d*q*.5}}}
-  else{const[m0,m1]=caidoSeg(m),d=segDist(m0,m1,c0,c1);if(d<R){const mx=(m0[0]+m1[0]-c0[0]-c1[0])/2,mz=(m0[2]+m1[2]-c0[2]-c1[2])/2,l=Math.hypot(mx,mz)||1;const q=Math.min(R-d,.02);m.x+=mx/l*q;m.z+=mz/l*q}}}}}
+// corpo caindo bate em quem está de pé e escora nele (os dois se empurram um pouco); deitados não empurram: empilham (montaPilhas)
+function contatoCaidos(){const R=.32;
+ for(const c of men){if(!c.down||c.chao!=='cai'||c.fall<.3)continue;const[c0,c1]=caidoSeg(c),mid=[(c0[0]+c1[0])/2,0,(c0[2]+c1[2])/2];
+  for(const m of c.nbw){if(m.down||m.mata===c)continue;const ex=c1[0]-mid[0],ez=c1[2]-mid[2],t=Math.max(0,Math.min(1,((m.x-mid[0])*ex+(m.z-mid[2])*ez)/(ex*ex+ez*ez))),dx=m.x-mid[0]-ex*t,dz=m.z-mid[2]-ez*t,d=Math.hypot(dx,dz);
+   if(d<R&&d>1e-6){const q=Math.min(R-d,.02);m.x+=dx/d*q*.6;m.z+=dz/d*q*.6;c.x-=dx/d*q*.4;c.z-=dz/d*q*.4;m.equil-=q*.5}}}}
 let decT=0,frameN=0;
 function passoCaixa(dtReal){const dt=dtReal*P.tempo;if(dt<=0)return;simT+=dt;
  for(const m of men){if(m.down)continue;m.dec+=dt;if(m.dec>=m.reac){decide(m,m.dec);m.dec=0}}
- passoCorpos(dt);const n=Math.max(1,Math.ceil(dt/(1/120)));frameN++;for(let k=0;k<n;k++)subpasso(dt/n,k);
+ montaPilhas(dt);passoCorpos(dt);const n=Math.max(1,Math.ceil(dt/(1/120)));frameN++;for(let k=0;k<n;k++)subpasso(dt/n,k);
  for(const e of eventos)e.t+=dtReal;eventos=eventos.filter(e=>e.t<3);
  for(const m of men){if(m.down)continue;m.wph=(m.wph+Math.hypot(m.vx,m.vz)*dt/1.62)%1}}
 
 // pose desenhada a partir do estado físico
-function poseDe(m){let p=m.down?poseChao(m):poseBase(m);
+function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.chao!=='rendido')p.ry=(p.ry||0)+m.hBase;
  if(m.trans&&m.trans.t<m.trans.dur){const u=m.trans.t/m.trans.dur;p=mistura(m.trans.from,p,u*u*(3-2*u))}return p}
-function poseBase(m){return poseFerido(m,poseDePe(m))}
+function poseBase(m){const p=poseFerido(m,poseDePe(m));if(m.hPe)p.ry=(p.ry||0)+m.hPe;return p}
 function poseDePe(m){
  const sp=Math.hypot(m.vx,m.vz),a=m.wph*Math.PI*2,s=Math.sin(a),c=Math.cos(a),luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta'||m.tropeco>0,k=luta?0:Math.min(1,sp/.6);
  // quadril gira primeiro, o tronco vem depois e ainda acompanha a acha; o tronco inclina com o golpe e com o peso da acha
@@ -486,11 +489,12 @@ function largar(o){const[g,d]=wgeo(o.az,o.el,o.ext,o),p=toW(o,g),c=Math.cos(o.ya
 // queda: para onde o empurrão leva; quem desmaia desaba pelos joelhos, quem perde o apoio tomba duro
 function cair(o,estilo,depois,m,lado){if(o.down)return;if(o.mata){o.mata.matador=null;o.mata=null}o.ajoelha=false;o.sa=null;const tr={from:poseDe(o),t:0,dur:.2};if(!o.larga)largar(o);
  const sp=Math.hypot(o.vx,o.vz);o.fd=lado?o.yaw+lado*Math.PI/2:sp>.25?Math.atan2(o.vx,o.vz):m?Math.atan2(o.x-m.x,o.z-m.z):o.yaw+Math.PI;
- o.down=true;o.fall=0;o.chao='cai';o.roll0=0;o.estilo=estilo;o.depois=depois;o.tc=0;o.tq=simT;o.trans=tr;o.flee=false;stats.caidos++}
+ o.down=true;o.fall=0;o.chao='cai';o.roll0=0;o.estilo=estilo;o.depois=depois;o.queda=tipoQueda(o,estilo,lado);o.ladoQ=lado||(wrap(o.fd-o.yaw)>0?1:-1);o.giro=o.queda==='lado'?o.ladoQ*(.6+Math.random()*.6):0;stats.quedas=stats.quedas||{};stats.quedas[o.queda]=(stats.quedas[o.queda]||0)+1;o.tc=0;o.tq=simT;o.trans=tr;o.flee=false;stats.caidos++}
 function mudaChao(m,novo,dur){m.trans={from:poseDe(m),t:0,dur:dur||.6};m.chao=novo;m.tc=0}
 function renderSe(m,o){if(m.down)return;if(m.mata){m.mata.matador=null;m.mata=null}m.ajoelha=false;if(m.sa)guardar(m);m.trans={from:poseDe(m),t:0,dur:.7};m.down=true;m.chao='rendido';m.fall=.4;m.tc=0;m.flee=false;if(o)m.yaw=Math.atan2(o.x-m.x,o.z-m.z);stats.rendidos=(stats.rendidos||0)+1}
 function passoChao(m,dt){m.tc+=dt;m.vx*=.9;m.vz*=.9;
- if(m.chao==='cai'){const v=Math.hypot(m.vx,m.vz);if(v>3){m.vx*=3/v;m.vz*=3/v}m.x+=m.vx*dt;m.z+=m.vz*dt;m.fall=Math.min(1,m.fall+dt/(m.estilo==='desaba'?1.1:.8));
+ if(m.chao==='cai'){const v=Math.hypot(m.vx,m.vz);if(v>3){m.vx*=3/v;m.vz*=3/v}m.x+=m.vx*dt;m.z+=m.vz*dt;m.vx*=Math.exp(-dt*2.5);m.vz*=Math.exp(-dt*2.5);const dq=QDUR[m.queda]||1;m.fall=Math.min(1,m.fall+dt/dq);
+  if(m.giro){const g=m.giro*dt/dq;m.yaw+=g;m.fd+=g}   // pancada de lado: o corpo gira com ela
   if(m.fall>=1){m.chao=m.depois;m.tc=0;if(m.chao==='morto'){stats.mortos=(stats.mortos||0)+1;stats.fx.morte_golpe=(stats.fx.morte_golpe||0)+1}}return}
  if(m.chao==='morto')return;
  if(m.sangue<.45){m.chao='morto';stats.mortos=(stats.mortos||0)+1;stats.fx.morte_sangue=(stats.fx.morte_sangue||0)+1;return}
@@ -505,7 +509,7 @@ function passoChao(m,dt){m.tc+=dt;m.vx*=.9;m.vz*=.9;
  if(m.chao==='rendido')return;
  const pernas=Math.max(m.ff.pD,m.ff.pE)<.8;
  if(m.chao==='levanta'){if(pis||inim&&m.tc<.3){mudaChao(m,'consciente',.5);return}
-  if(m.tc>m.levDur){const k=poseLevanta(m,pose({}));k.rz=0;m.x+=Math.sin(m.yaw)*LEV_RZ;m.z+=Math.cos(m.yaw)*LEV_RZ;m.trans={from:k,t:0,dur:.6};m.down=false;m.chao=null;m.fall=0;m.ox=m.x;m.oz=m.z;m.vx=m.vz=0;m.st='guarda';m.equil=.6;m.stun=0;
+  if(m.tc>m.levDur){const k=poseLevanta(m,pose({}));k.rz=0;k.ry=(k.ry||0)+(m.hBase||0);m.x+=Math.sin(m.yaw)*LEV_RZ;m.z+=Math.cos(m.yaw)*LEV_RZ;m.trans={from:k,t:0,dur:.6};m.down=false;m.hPe=m.hBase||0;m.chao=null;m.fall=0;m.ox=m.x;m.oz=m.z;m.vx=m.vz=0;m.st='guarda';m.equil=.6;m.stun=0;
    const a=m.armaChao;if(a&&m.fBraco>.45&&Math.hypot(a.x-m.x,a.z-m.z)<1.8){m.larga=false;m.armaChao=null;m.az=0;m.el=OMBRO;m.ext=0;m.waz=m.wel=m.vext=0}}return}
  if(m.tc<1+m.temp)return;   // zonzo da queda
  if(inim&&!amig&&m.fear>.45){renderSe(m,null);let b=null,bd=9;for(const o of m.nb)if(o.team!==m.team&&!o.down){const d=Math.hypot(o.x-m.x,o.z-m.z);if(d<bd){bd=d;b=o}}if(b)m.yaw=Math.atan2(b.x-m.x,b.z-m.z);return}
@@ -521,10 +525,8 @@ const H_LADO=s=>[s*.33,-.28,.06];
 function poseChao(m){const p=pose({}),L=wrap(m.fd-m.yaw),costas=Math.abs(wrap(L-(m.roll0||0)))>Math.PI/2,t=m.tc,f=m.chao==='cai'?m.fall:1;p.fd=L;
  if(m.armaChao)Object.assign(p,armaNoChao(m));
  if(m.chao==='rendido')return Object.assign(p,{fa:0,py:-.5,rs:0,ls:0,rk:1.57,lk:1.57,tp:.1,np:.3,hR:[-.24,.55,.18],hL:[.24,.57,.18]});
- // corpo durante e depois da queda
- if(m.estilo==='desaba'){const k=Math.min(1,f/.45),u=Math.max(0,(f-.45)/.55);
-  const v=1-u;Object.assign(p,{py:-.45*k*v,rs:.9*k*v+.25*u,ls:.8*k*v+.1*u,rk:1.7*k*v+.6*u,lk:1.6*k*v+.35*u,fa:Math.PI/2*u*u,ry:.13*Math.sin(Math.PI/2*u),tp:.35*k*(1-u),hp:.3*k,hR:[-.33,.1-.35*u,.15],hL:[.33,.1-.35*u,.15]})}
- else Object.assign(p,{fa:Math.PI/2*f*f,ry:.13*f*f,rk:.15+.25*f,lk:.15,rs:-.15*f,tp:-.15*f,hR:[-.26,.05+.2*f,.25],hL:[.26,.05+.2*f,.25]});
+ // corpo durante e depois da queda: etapas por tipo de queda (QUEDA); deitado = última etapa
+ Object.assign(p,poseQueda(m,f));
  p.roll=m.roll0||0;
  if(m.chao==='levanta')return poseLevanta(m,p);
  if(m.chao==='cai')return p;
@@ -533,7 +535,7 @@ function poseChao(m){const p=pose({}),L=wrap(m.fd-m.yaw),costas=Math.abs(wrap(L-
   const f2=m.ff,mao=f2.pD+f2.pE>f2.tro?[-.12,-.45,.2]:f2.cab>f2.tro?[-.1,.42,.15]:[-.1,.05,.2];
   return Object.assign(p,{rk:p.rk+.35*Math.max(0,w),lk:p.lk+.3*Math.max(0,-w),hR:mao,hL:H_LADO(1),nk:.4*w})}
  if(m.chao==='arrasta'){const a=Math.sin(m.tc*3.2+m.cdev*7);
-  if(costas)return Object.assign(p,{rk:.9+.6*a,lk:.9-.6*a,rs:.6+.3*a,ls:.6-.3*a,py:-.15,hR:[-.3,-.3,-.1],hL:[.3,-.3,-.1],np:.4});   // de costas: empurra com as pernas
+  if(costas)return Object.assign(p,{rk:.9+.6*a,lk:.9-.6*a,rs:.6+.3*a,ls:.6-.3*a,hR:[-.3,-.3,-.1],hL:[.3,-.3,-.1],np:.4});   // de costas: empurra com as pernas
   return Object.assign(p,{rk:.3,lk:.25,hR:[-.25,.42+.18*a,.2],hL:[.25,.42-.18*a,.2],np:-.5})}   // de bruços: puxa com os braços
  return p}
 function armaNoChao(m){const a=m.armaChao,c=Math.cos(m.yaw),s=Math.sin(m.yaw);return{gb:toB(m,[a.x,.05,a.z]),db:[c*a.dx-s*a.dz,0,s*a.dx+c*a.dz],eb:[0,1,0],mao:0}}
@@ -615,7 +617,7 @@ function procuraCaido(m){const o=m.mata;
  for(const f of m.nb){if(f.team===m.team)continue;const d=Math.hypot(f.x-m.x,f.z-m.z);if(!f.down&&d<3.2)return false;
   if(f.down&&f.fall>=1&&f.chao!=='morto'&&f.chao!=='rendido'&&!f.matador&&d<bd){bd=d;best=f}}
  if(!best)return false;m.mata=best;best.matador=m;m.tgt=best;return true}
-function lugarMata(m,o){const hx=o.x+Math.sin(o.fd)*1.15,hz=o.z+Math.cos(o.fd)*1.15,px=Math.cos(o.fd),pz=-Math.sin(o.fd),s=(m.x-hx)*px+(m.z-hz)*pz>0?1:-1;return[hx+px*.5*s,hz+pz*.5*s]}
+function lugarMata(m,o){const hx=o.x+Math.sin(o.fd)*.35,hz=o.z+Math.cos(o.fd)*.35,px=Math.cos(o.fd),pz=-Math.sin(o.fd),s=(m.x-hx)*px+(m.z-hz)*pz>0?1:-1;return[hx+px*.5*s,hz+pz*.5*s]}
 function ajoelhar(m){if(m.ajoelha)return;m.trans={from:poseDe(m),t:0,dur:.5};m.ajoelha=true;m.vx=m.vz=0;
  if(!m.larga){largar(m);m.soltouAcha=true}if(m.sa&&m.sa.tipo!=='adaga')guardar(m);sacar(m,'adaga')}
 function terminaMata(m){if(m.mata)m.mata.matador=null;m.mata=null;if(m.ajoelha){m.trans={from:poseDe(m),t:0,dur:.5};m.ajoelha=false}
@@ -629,14 +631,62 @@ function terminaMata(m){if(m.mata)m.mata.matador=null;m.mata=null;if(m.ajoelha){
 // com as mãos e sobe. De bruços pula o rolamento; de lado rola só um quarto. Com armadura é igual, só mais lento.
 // Na partida o corpo passa a ser descrito com o rumo na direção da cabeça (yaw = fd) e o giro no próprio eixo (roll):
 // a mesma pose, sem salto. O quadril fica no mesmo lugar do chão do começo ao fim (rz), e no fim o homem é movido para lá.
-const LEV_RZ=.65;
+const LEV_RZ=0;
 function iniciaLevanta(m){const L=wrap(m.fd-m.yaw);m.yaw=m.fd;m.roll0=wrap(-L+(m.roll0||0));m.trans=null;m.chao='levanta';m.tc=0;
  const rola=Math.abs(m.roll0)>.3;m.levDur=(rola?3.4:2.6)/Math.sqrt(Math.max(.3,m.fPerna))/(.7+.3*m.stam)}
 function poseLevanta(m,base){const u=Math.min(1,m.tc/(m.levDur||3)),rola=Math.abs(m.roll0||0)>.3,ss=x=>x*x*(3-2*x);
- const K1=Object.assign({},base,{roll:0,fd:0,fa:Math.PI/2,ry:.13,rz:0,py:0,rs:0,ls:0,rk:.15,lk:.15,tp:0,hR:[-.26,.22,.28],hL:[.26,.22,.28],np:-.4,nk:0});
- const K2=Object.assign({},K1,{ry:.5,py:-.3,rs:1.57,ls:1.57,rk:1.57,lk:1.57,hR:[-.2,.28,.52],hL:[.2,.28,.52],np:-.6});
- const K3=Object.assign({},K2,{fa:0,ry:0,rz:LEV_RZ,py:-.48,rs:0,rk:1.57,ls:1.45,lk:1.5,tp:.35,hR:[-.1,-.32,.42],hL:[.14,-.3,.42],np:-.2});
+ const K1=Object.assign({},base,{roll:0,fd:0,fa:Math.PI/2,ry:0,rz:0,py:-.82,rs:0,ls:0,rk:.15,lk:.15,tp:0,hR:[-.26,.22,.28],hL:[.26,.22,.28],np:-.4,nk:0});
+ const K2=Object.assign({},K1,{ry:0,py:-.45,rs:1.57,ls:1.57,rk:1.57,lk:1.57,hR:[-.2,.28,.52],hL:[.2,.28,.52],np:-.6});
+ const K3=Object.assign({},K2,{fa:0,ry:0,rz:0,py:-.48,rs:0,rk:1.57,ls:1.45,lk:1.5,tp:.35,hR:[-.1,-.32,.42],hL:[.14,-.3,.42],np:-.2});
  const K4=Object.assign({},K3,{py:-.06,rs:.08,rk:.2,ls:.15,lk:.22,tp:.15,hR:[-.22,-.3,.15],hL:[.22,-.3,.15],np:0});
  const seq=rola?[[0,base],[.24,K1],[.48,K2],[.74,K3],[1,K4]]:[[0,base],[.34,K2],[.68,K3],[1,K4]];
  for(let i=1;i<seq.length;i++)if(u<=seq[i][0]){const[a0,A]=seq[i-1],[a1,B]=seq[i];return mistura(A,B,ss((u-a0)/(a1-a0)))}
  return K4}
+
+// ================= quedas =================
+// Como as pessoas caem (estudos de queda em idosos e em artes marciais — ukemi; relatos de batalha):
+//  para trás: recua, dobra os joelhos, senta e deita de costas, queixo encolhido e mãos atrás para aparar;
+//  para a frente: os joelhos batem primeiro, as mãos vão à frente e aparam, depois o corpo se estende de bruços;
+//  de lado (pancada lateral): o corpo gira com o golpe, cruza as pernas, cai sobre o quadril e deita de lado;
+//  desmaio: sem reflexo de aparar — os joelhos cedem, o tronco desaba e tomba para onde pende, mãos soltas;
+//  perna que cede: cai sobre o joelho do lado ferido e tomba para esse lado.
+// Tudo gira em volta do quadril (pv), que desce até a altura do corpo deitado; o empurrão continua deslocando o corpo.
+const QDUR={costas:1.15,frente:.95,lado:1.05,desmaio:1.2,joelho:1.25};
+function tipoQueda(m,estilo,lado){if(estilo==='desaba')return'desmaio';if(lado)return'joelho';if(estilo==='tropeco')return'frente';
+ const L=Math.abs(wrap(m.fd-m.yaw));return L<.8?'frente':L>2.35?'costas':'lado'}
+function poseQueda(m,f){const q=m.queda||'costas',HP=Math.PI/2,ss=x=>x*x*(3-2*x),sd=m.ladoQ||1;let K;
+ if(q==='costas')K=[[0,{fa:0,py:-.06,rs:.1,rk:.25,ls:-.1,lk:.2,tp:.15,hR:[-.25,.05,.35],hL:[.25,.05,.35]}],
+  [.38,{fa:0,py:-.5,rs:1.0,rk:1.6,ls:.85,lk:1.45,tp:.45,hR:[-.25,.05,.45],hL:[.25,.05,.45]}],
+  [.66,{fa:.4,py:-.78,rs:1.3,rk:1.15,ls:1.2,lk:1.0,tp:.15,np:.5,hR:[-.3,-.38,-.15],hL:[.3,-.38,-.15]}],
+  [1,{fa:HP,py:-.82,rs:.05,rk:.45,ls:-.05,lk:.3,tp:0,np:.35,hR:[-.38,.1,.05],hL:[.38,.12,.05]}]];
+ else if(q==='frente'){const ap=m.depois!=='ko'&&m.depois!=='morto';K=[[0,{fa:0,py:-.05,tp:.2,hR:[-.2,.05,.4],hL:[.2,.05,.4]}],
+  [.4,{fa:.2,py:-.5,rs:.2,rk:1.5,ls:.1,lk:1.6,tp:.45,hR:ap?[-.22,.15,.5]:[-.25,-.3,.15],hL:ap?[.22,.15,.5]:[.25,-.3,.15]}],
+  [.68,{fa:1.0,py:-.5,rs:1.0,rk:1.57,ls:.95,lk:1.57,tp:.1,np:-.5,hR:ap?[-.22,.3,.5]:[-.3,-.2,.2],hL:ap?[.22,.3,.5]:[.3,-.2,.2]}],
+  [1,{fa:HP,py:-.82,rs:0,rk:.3,ls:0,lk:.2,tp:0,np:-.6,hR:ap?[-.3,.3,.2]:H_LADO(-1),hL:ap?[.3,.32,.2]:H_LADO(1)}]]}
+ else if(q==='lado')K=[[0,{fa:0,py:-.06,rs:.2,rk:.3,ls:-.1,lk:.2,tr:.3*sd}],
+  [.4,{fa:.35,py:-.35,rs:.45,rk:.9,ls:.1,lk:.5,tr:.35*sd,hR:[-.3,0,.25],hL:[.3,0,.25]}],
+  [.7,{fa:.85,py:-.72,rs:1.0,rk:1.0,ls:.6,lk:.8,tr:.2*sd,hR:[-.35,-.2,.1],hL:[.35,-.2,.1]}],
+  [1,{fa:HP,py:-.82,rs:.4,rk:.8,ls:.1,lk:.4,tr:0,np:.2,hR:[-.3,.3,.15],hL:[.3,-.25,.1]}]];
+ else if(q==='desmaio')K=[[0,{fa:0,py:-.05,np:.4}],
+  [.38,{fa:0,py:-.48,rs:.9,rk:1.75,ls:.85,lk:1.7,tp:.55,np:.7,hR:[-.25,-.35,.15],hL:[.25,-.35,.15]}],
+  [.6,{fa:.5,py:-.6,rs:1.1,rk:1.6,ls:1.0,lk:1.5,tp:.45,np:.7,hR:[-.28,-.33,.12],hL:[.28,-.33,.12]}],
+  [1,{fa:HP,py:-.82,rs:.5,rk:1.0,ls:.4,lk:.9,tp:.2,np:.4,hR:H_LADO(-1),hL:H_LADO(1)}]];
+ else{const dR=sd<0;K=[[0,{fa:0,py:-.06}],   // joelho: o lado ferido (sd -1 = direito) vai ao chão primeiro
+  [.42,{fa:.1,py:-.45,rs:dR?0:.75,rk:dR?1.57:.95,ls:dR?.75:0,lk:dR?.95:1.57,tr:.25*sd,tp:.2,hR:[-.25,-.1,.35],hL:[.25,-.1,.35]}],
+  [.72,{fa:.7,py:-.66,rs:dR?.3:.9,rk:1.3,ls:dR?.9:.3,lk:1.3,tr:.2*sd,hR:[-.32,-.25,.15],hL:[.32,-.25,.15]}],
+  [1,{fa:HP,py:-.82,rs:.3,rk:.7,ls:.2,lk:.5,np:.2,hR:[-.3,.25,.15],hL:[.3,-.2,.1]}]]}
+ const u=Math.min(1,f);for(let i=1;i<K.length;i++)if(u<=K[i][0]){const[a0,A]=K[i-1],[a1,B]=K[i];return mistura(A,B,ss((u-a0)/(a1-a0)))}
+ return K[K.length-1][1]}
+// ================= pilhas de corpos =================
+// Cada corpo deitado ocupa volume: uma grade de 20 cm guarda a altura do topo dos corpos. Quem cai depois deita por cima
+// (os montes de Azincourt). Quem está de pé pisa por cima, anda mais devagar e pode tropeçar.
+const HC=.2,ESP=.26;let ALT=new Map();
+const hk=(x,z)=>(Math.floor(x/HC)+50000)*100003+Math.floor(z/HC)+50000;
+function altura(x,z){return ALT.get(hk(x,z))||0}
+function montaPilhas(dt){ALT=new Map();const L=[];for(const m of men)if(m.down&&m.fall>.55&&m.chao!=='rendido')L.push(m);L.sort((a,b)=>a.tq-b.tq);
+ for(const m of L){const s=Math.sin(m.fd),c=Math.cos(m.fd),px=c,pz=-s;let h=0,hs=0,nh=0;const pts=[];
+  for(let i=-4;i<=4;i++){const t=i*.2;for(const w of[-.12,0,.12]){const x=m.x+s*t+px*w,z=m.z+c*t+pz*w;pts.push(x,z);const a=ALT.get(hk(x,z))||0;if(a>h)h=a;hs+=a;nh++}}
+  h=.55*h+.45*hs/nh;   // corpo não se equilibra numa quina: escorrega para a média do que está embaixo
+  m.hBase=(m.hBase||0)+(h-(m.hBase||0))*Math.min(1,dt*6);const top=m.hBase+ESP;
+  for(let i=0;i<pts.length;i+=2){const k=hk(pts[i],pts[i+1]);if(!(ALT.get(k)>=top))ALT.set(k,top)}}
+ for(const m of men)if(!m.down){const h=altura(m.x,m.z);m.hPe=(m.hPe||0)+(h-(m.hPe||0))*Math.min(1,dt*10)}else if(m.chao==='rendido'){m.hPe=0}}
