@@ -444,8 +444,11 @@ function poseDePe(m){
  // andando: passada por ângulos; parado ou lutando: pés plantados (IK), base larga, agacha pelos joelhos, peso de trás para frente
  // pés vêm do chão (passoPes): o quadril baixa o bastante para a perna alcançar o pé mais afastado
  const pz=.1*m.peso*(1-k);let py=-(.05+.3*m.joelho)*(1-k)-.03*k;
- if(m.pes){const[fR,fL]=pesCorpo(m);for(const[f,hx]of[[fR,-.1],[fL,.1]]){const d=Math.hypot(f[0]-hx,f[2]-pz),need=Math.sqrt(Math.max(.05,.87*.87-d*d))-.86+f[1]-.07;if(need<py)py=need}
-  return Object.assign(pose({}),comum,{py:Math.max(-.45,py),pz,fR,fL})}
+ if(m.pes){const[fR,fL]=pesCorpo(m),[a,b]=m.pes,sw=Math.max(-.12,Math.min(.12,(fL[2]-fR[2])*.22))*k;
+  py=Math.min(py*(1-k)+m.pyW*k,m.pyW);
+  // pelve gira com a perna da frente; tronco e cabeça compensam; inclina um pouco com a velocidade
+  const r=Object.assign(pose({}),comum,{py:Math.max(-.45,py),pz,px:m.pxW,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
+  r.pyaw-=sw;r.ty+=sw*.8;r.tp+=.06*Math.min(1.5,sp)*k;return r}
  const pf=.3+.35*m.passo;
  return Object.assign(pose({}),comum,{py,pz,fL:[.14,.07,pf],fR:[-.16,.07,-.36-.08*Math.max(0,-m.peso)]})}
 // cabeça da acha no mundo para um conjunto de ângulos (para desenhar os arcos)
@@ -815,27 +818,46 @@ function passoEspada(m,dt){const sa=m.sa;sa.t+=dt;if(!sa.v){sa.v=sa.d;sa.w=0;sa.
 // até o alcance da perna: se o outro pé ainda está no ar, a perna segura o corpo e o empurrão vira desequilíbrio.
 // Cadência e passada (Murray 1964; marcha com carga: Knapik 1996): ~1,8 passos/s e ~0,75 m a 1,4 m/s.
 const PE_R=.74;
-function pesAlvo(m,x,z,sp,fr){const luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta',k=luta||m.ajoelha?0:Math.min(1,Math.max(0,(sp-.25)/.5));
+function pesAlvo(m,x,z,sp,fr){const luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta',perto=m.tgt&&!m.flee&&Math.hypot(m.tgt.x-m.x,m.tgt.z-m.z)<3.2,k=luta||m.ajoelha?0:Math.min(1,Math.max(0,(sp-.25)/.5))*(perto?.55:1);
  const pf=.3+.35*m.passo,R=[-.16+.05*k,(-.36-.08*Math.max(0,-m.peso))*(1-k)],L=[.14-.03*k,pf*(1-k)];
  const c=Math.cos(m.yaw),s=Math.sin(m.yaw),fx=m.vx*fr*k,fz=m.vz*fr*k;
  return[R,L].map(q=>[x+c*q[0]+s*q[1]+fx,z-s*q[0]+c*q[1]+fz])}
-function iniciaPes(m){m.pes=pesAlvo(m,m.x,m.z,0,0).map(p=>({p,ar:false,t:0,de:p,para:p,dur:.3}))}
+function iniciaPes(m){m.pes=pesAlvo(m,m.x,m.z,0,0).map(p=>({p,yaw:m.yaw,ar:false,t:0,tc:1,de:p,para:p,dur:.3,h:0,fp:0}));m.pyW=-.03;m.pxW=0}
+// Ciclo da marcha (Perry 1992; Winter 1991): calcanhar toca com a ponta para cima, o pé rola e assenta (joelho ~15°);
+// o corpo passa por cima do pé de apoio (o quadril sobe no meio do apoio e desce no apoio duplo, ~4–5 cm);
+// o calcanhar de trás descola e o pé sai pela ponta; no balanço o joelho dobra (~60°) para o pé não raspar no chão.
+// A pelve gira (~±6°) e desloca para o lado do pé de apoio (~3 cm); o tronco gira ao contrário.
 function passoPes(m,dt){if(m.down){m.pes=null;return}if(!m.pes)iniciaPes(m);
- const sp=Math.hypot(m.vx,m.vz),fp=Math.max(.5,m.fPerna==null?1:m.fPerna),tsw=Math.max(.2,Math.min(.38,.36-.07*sp))/fp;
- const alvo=pesAlvo(m,m.x+m.vx*tsw,m.z+m.vz*tsw,sp,.12),agora=pesAlvo(m,m.x,m.z,sp,0),pes=m.pes;
- for(let i=0;i<2;i++){const f=pes[i];if(!f.ar)continue;f.t+=dt;const u=Math.min(1,f.t/f.dur);
-  if(u<.6)f.para=[f.para[0]+(alvo[i][0]-f.para[0])*Math.min(1,dt*8),f.para[1]+(alvo[i][1]-f.para[1])*Math.min(1,dt*8)];
-  const w=u*u*(3-2*u);f.p=[f.de[0]+(f.para[0]-f.de[0])*w,f.de[1]+(f.para[1]-f.de[1])*w];f.h=.09*Math.sin(Math.PI*u)*Math.min(1,.4+sp);
-  if(u>=1){f.ar=false;f.h=0;f.p=f.para.slice();stats.passos=(stats.passos||0)+1}}
+ const sp=Math.hypot(m.vx,m.vz),fp=Math.max(.5,m.fPerna==null?1:m.fPerna),placa=P.arm[m.team]==='placa'?1.08:1;
+ const tsw=Math.max(.24,Math.min(.4,.4-.06*sp))*placa/fp;
+ const alvo=pesAlvo(m,m.x+m.vx*tsw,m.z+m.vz*tsw,sp,.1),agora=pesAlvo(m,m.x,m.z,sp,0),pes=m.pes;
+ const c=Math.cos(m.yaw),s=Math.sin(m.yaw),fw=[s,c];
+ for(let i=0;i<2;i++){const f=pes[i];
+  if(f.ar){f.t+=dt;const u=Math.min(1,f.t/f.dur);
+   if(u<.6)f.para=[f.para[0]+(alvo[i][0]-f.para[0])*Math.min(1,dt*8),f.para[1]+(alvo[i][1]-f.para[1])*Math.min(1,dt*8)];
+   const w=u*u*(3-2*u),dl=Math.hypot(f.para[0]-f.de[0],f.para[1]-f.de[1]);f.p=[f.de[0]+(f.para[0]-f.de[0])*w,f.de[1]+(f.para[1]-f.de[1])*w];
+   // altura do tornozelo: sai pela ponta, sobe cedo (pico ~40%), desce e toca de calcanhar
+   f.h=Math.min(.1,.03+dl*.18)*Math.sin(Math.PI*Math.pow(u,.8));
+   f.fp=dl<.08?0:u<.15?f.fp0+(.55-f.fp0)*u/.15:u<.6?.55*(1-(u-.15)/.45):-.28*(u-.6)/.4;
+   f.yaw=f.yaw+wrap(m.yaw-f.yaw)*Math.min(1,dt*10);
+   if(u>=1){f.ar=false;f.p=f.para.slice();f.tc=0;f.fp=dl<.08?0:-.28;stats.passos=(stats.passos||0)+1}}
+  else{f.tc+=dt;// apoio: assenta o pé depois do calcanhar; o de trás descola o calcanhar antes de sair
+   const tras=-((f.p[0]-m.x)*fw[0]+(f.p[1]-m.z)*fw[1]),outro=pes[1-i],sai=!outro.ar&&sp>.3?Math.max(0,Math.min(.55,(tras-.16)*3)):0;
+   f.fp=f.fp<0?Math.min(0,f.fp+dt*2.5):f.fp+(sai-f.fp)*Math.min(1,dt*12);f.h=f.fp>0?.15*Math.sin(f.fp):.08*Math.sin(-f.fp)}}
  if(!pes[0].ar&&!pes[1].ar){const thr=.09+.2*Math.min(1,sp/1.4);let bi=-1,bv=0;
-  for(let i=0;i<2;i++){const f=pes[i],e=Math.hypot(f.p[0]-agora[i][0],f.p[1]-agora[i][1]),r=Math.hypot(f.p[0]-m.x,f.p[1]-m.z)/PE_R,v=Math.max(e/thr,r/.9);if(v>bv){bv=v;bi=i}}
-  if(bv>1){const f=pes[bi];f.ar=true;f.t=0;f.de=f.p.slice();f.para=alvo[bi].slice();f.dur=tsw*(bv>1.6?.75:1)}}
+  for(let i=0;i<2;i++){const f=pes[i],e=Math.hypot(f.p[0]-agora[i][0],f.p[1]-agora[i][1]),r=Math.hypot(f.p[0]-m.x,f.p[1]-m.z)/PE_R,y=Math.abs(wrap(f.yaw-m.yaw))/.7,v=Math.max(e/thr,r/.9,y);if(v>bv){bv=v;bi=i}}
+  if(bv>1&&pes[1-bi].tc>.06){const f=pes[bi];f.ar=true;f.t=0;f.de=f.p.slice();f.para=alvo[bi].slice();f.dur=tsw*(bv>1.6?.75:1);f.fp0=f.fp}}
  // a perna de apoio segura o corpo: não passa do alcance
  for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;const dx=m.x-f.p[0],dz=m.z-f.p[1],d=Math.hypot(dx,dz);if(d<=PE_R)continue;
   const ux=dx/d,uz=dz/d,over=d-PE_R;
-  if(!pes[1-i].ar){f.ar=true;f.t=0;f.de=f.p.slice();f.para=alvo[i].slice();f.dur=tsw*.7;stats.tropecos=(stats.tropecos||0)+1;continue}
-  if(over>.25){const o=pes[1-i];o.ar=false;o.h=0;o.p=o.para.slice();f.ar=true;f.t=0;f.de=f.p.slice();f.para=alvo[i].slice();f.dur=tsw*.7;stats.tropecos=(stats.tropecos||0)+1;continue}
+  if(!pes[1-i].ar){f.ar=true;f.t=0;f.de=f.p.slice();f.para=alvo[i].slice();f.dur=tsw*.7;f.fp0=f.fp;stats.tropecos=(stats.tropecos||0)+1;continue}
+  if(over>.25){const o=pes[1-i];o.ar=false;o.h=0;o.fp=0;o.tc=0;o.p=o.para.slice();f.ar=true;f.t=0;f.de=f.p.slice();f.para=alvo[i].slice();f.dur=tsw*.7;f.fp0=f.fp;stats.tropecos=(stats.tropecos||0)+1;continue}
   const cx=Math.min(.02,over*.6);m.x-=ux*cx;m.z-=uz*cx;const vo=m.vx*ux+m.vz*uz;if(vo>0){m.vx-=ux*vo*.7;m.vz-=uz*vo*.7}
-  m.equil=Math.max(0,(m.equil==null?1:m.equil)-over*2);stats.seguro=(stats.seguro||0)+1}}
+  m.equil=Math.max(0,(m.equil==null?1:m.equil)-over*2);stats.seguro=(stats.seguro||0)+1}
+ // quadril: altura pelo pé de apoio (joelho quase reto), desloca para o lado dele; suavizado
+ const fc=pesCorpo(m);let pyT=.02,pxT=0,nA=0;
+ for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;nA++;const q=fc[i],hx=i?.1:-.1,d=Math.hypot(q[0]-hx,q[2]);
+  pyT=Math.min(pyT,Math.sqrt(Math.max(.05,.88*.88-d*d))-.86+(q[1]-.07)-.012);pxT+=q[0]}
+ pxT=nA===1?pxT*.3:0;m.pyW+=(pyT-m.pyW)*Math.min(1,dt*14);m.pxW+=(pxT-m.pxW)*Math.min(1,dt*8)}
 // pés no referencial do corpo (para o desenho): [x, altura do tornozelo, z]
-function pesCorpo(m){const ry=m.hPe||0;return m.pes.map(f=>{const q=toB(m,[f.p[0],0,f.p[1]]);return[q[0],.07+(f.h||0),q[2]]})}
+function pesCorpo(m){return m.pes.map(f=>{const q=toB(m,[f.p[0],0,f.p[1]]);return[q[0],.07+(f.h||0),q[2]]})}
