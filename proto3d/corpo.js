@@ -25,7 +25,10 @@ const hyp=(a,b,c=0)=>Math.sqrt(a*a+b*b+c*c);
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],sc=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]),nrm=a=>sc(a,1/(len(a)||1));
 const crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4)o=sub(fb,sc(ax,dot(fb,ax)));return nrm(o)};
+const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4){
+ o=sub(fb,sc(ax,dot(fb,ax)));
+ if(len(o)<1e-4)o=crs(ax,Math.abs(ax[0])<.8?[1,0,0]:[0,0,1]);
+}return nrm(o)};
 
 // ================= esqueleto e poses =================
 // ossos: 0 raiz 1 pelve 2 lombar/abdome 3 cabeça 4 braçoD 5 antebraçoD 6 braçoE 7 antebraçoE 8 coxaD 9 canelaD 10 coxaE 11 canelaE 12 acha
@@ -60,9 +63,9 @@ function ik(S,T,pole){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1));d=Math.m
 const ROM={twist:.79,flex:1.4,ext:-.44,side:.61,nYaw:1.22,nFlex:.79,nExt:-.96,elbowMin:.17,kneeMax:2.36};
 const clampR=(v,a,b)=>Math.max(a,Math.min(b,v));
 // IK de dois ossos com comprimentos próprios (a = osso de cima, b = de baixo); dobra para o lado do polo
-function ik2(S,T,pole,a,b,dmin){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1));d=Math.min(a+b-1e-3,Math.max(dmin||.05,d));
+function ik2(S,T,pole,a,b,dmin){let dv=sub(T,S),d=len(dv);const n=d>1e-6?sc(dv,1/d):[0,-1,0];d=Math.min(a+b-1e-3,Math.max(dmin||.05,d));
  const ca=(a*a+d*d-b*b)/(2*a*d),sa=Math.sqrt(Math.max(0,1-ca*ca));const p=ortho(pole,n,[0,-1,0]);
- const E=add(S,add(sc(n,a*ca),sc(p,a*sa)));const H=add(E,sc(nrm(sub(T,E)),b));return[E,H]}
+ const E=add(S,add(sc(n,a*ca),sc(p,a*sa)));const H=add(S,sc(n,d));return[E,H]}
 const BAKE_Z0=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1];
 // Encaixes de repouso só para o desenho. A simulação continua usando M.
 const bainhaVisual=[
@@ -120,7 +123,8 @@ function bake(P){
  const haste=!P.hRb&&!P.hR&&!P.hLb&&!P.hL;
  const arm=(side,T,pole,cb)=>{const C=M4.p(tor,[side*.04,.2,0]);const S0=M4.p(tor,[side*.22,.22,0]);
   const hi=clampR((dot(sub(T,S0),up)+.05)/.45,0,1),back=clampR(-dot(sub(T,S0),fw)/.35,0,1);
-  const el=.42*hi,rt=.35*back;
+  const recuo=side===P.ladoOmbro?(P.reacaoOmbro||0):0;
+  const el=.42*hi+Math.abs(recuo)*.35,rt=.35*back+recuo;
   const cl=M4.mul(tor,M4.mul(M4.T(side*.04,.2,0),M4.mul(M4.RY(side*rt),M4.RZ(side*el))));M[cb]=cl;
   // cotovelo: com a mão baixa aponta para baixo e para trás; com a mão acima do ombro abre para o lado e sobe (como no golpe de cima real)
   // o cotovelo nunca aponta para dentro do corpo (abdução/adução horizontal do ombro): componente para fora mínima

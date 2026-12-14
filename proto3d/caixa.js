@@ -533,7 +533,7 @@ function poseDePe(m){
   for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=hyp(q[0]-hx-m.pxW,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07);if(need<py)py=need}
   // pelve gira com a perna da frente; tronco e cabeça compensam; inclina um pouco com a velocidade
   const r=Object.assign(pose({}),comum,{py:Math.max(-.22,py),pz,px:m.pxW,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
-  r.pyaw-=sw;r.ty+=sw*.8;r.tp+=.06*Math.min(1.5,sp)*k;return r}
+  r.pyaw-=sw;r.ty+=sw*1.25;r.tr-=m.pxW*.72*k;r.tp+=.06*Math.min(1.5,sp)*k;return r}
  const pf=.3+.35*m.passo;
  return Object.assign(pose({}),comum,{py,pz,fL:[.14,.07,pf],fR:[-.16,.07,-.36-.08*Math.max(0,-m.peso)]})}
 // cabeça da acha no mundo para um conjunto de ângulos (para desenhar os arcos)
@@ -553,7 +553,7 @@ function fresta(o,c,reg){const q=toB(o,c.p),ax=Math.abs(q[0]);
  if(q[1]>1.2&&q[1]<1.42&&ax>.13&&ax<.3)return'axila';
  if(q[1]>.72&&q[1]<.92&&ax<.14&&q[2]>0)return'virilha';return null}
 function ferir(o,m,c,tipo,E,costas,regForce,gapF){
- const reg=regForce||regiaoDe(o,c),f=o.ff;o.ultHit={reg,y:c&&c.p?c.p[1]-(o.hPe||0):1.2,costas:!!costas,tipo,E,t:simT,dx:m?o.x-m.x:0,dz:m?o.z-m.z:0};let armN=armDe(o);if(reg==='cabeca'&&!o.elmo)armN='nenhuma';
+ const reg=regForce||regiaoDe(o,c),f=o.ff;o.ultHit={reg,yaw:o.yaw,y:c&&c.p?c.p[1]-(o.hPe||0):1.2,costas:!!costas,tipo,E,t:simT,dx:m?o.x-m.x:0,dz:m?o.z-m.z:0};let armN=armDe(o);if(reg==='cabeca'&&!o.elmo)armN='nenhuma';
  let A=ARM[armN],gap=null;const txt=[];
  if(gapF){gap=gapF;A=ARM.malha}else if(tipo==='furo'&&armN==='placa'&&!regForce){gap=fresta(o,c,reg);if(gap)A=ARM.malha}
  if(!A[tipo]||!isFinite(E))return'—';const d=Math.max(0,E*A[tipo]-12)/80*(costas?1.3:1)*(reg==='cabeca'?1.2:reg==='tronco'?1:1.4);
@@ -1083,6 +1083,7 @@ function iniciaPes(m){m.pes=pesAlvo(m,m.x,m.z,0,0).map(p=>({p,yaw:m.yaw,ar:false
 // o corpo passa por cima do pé de apoio (o quadril sobe no meio do apoio e desce no apoio duplo, ~4–5 cm);
 // o calcanhar de trás descola e o pé sai pela ponta; no balanço o joelho dobra (~60°) para o pé não raspar no chão.
 // A pelve gira (~±6°) e desloca para o lado do pé de apoio (~3 cm); o tronco gira ao contrário.
+function alturaApoio(a){return (a>0?.21:.085)*Math.sin(Math.abs(a))}
 function passoPes(m,dt){if(m.down){m.pes=null;return}if(!m.pes)iniciaPes(m);
  const sp=hyp(m.vx,m.vz),fp=Math.max(.5,m.fPerna==null?1:m.fPerna),placa=armDe(m)==='placa'?1.08:1;
  const tsw=Math.max(.24,Math.min(.4,.4-.06*sp))*placa/fp;
@@ -1092,17 +1093,19 @@ function passoPes(m,dt){if(m.down){m.pes=null;return}if(!m.pes)iniciaPes(m);
   if(f.ar){f.t+=dt;const u=Math.min(1,f.t/f.dur);
    if(u<.6)f.para=limPasso(m,[f.para[0]+(alvo[i][0]-f.para[0])*Math.min(1,dt*8),f.para[1]+(alvo[i][1]-f.para[1])*Math.min(1,dt*8)],pes[1-i].p);
    const w=u*u*(3-2*u),dl=hyp(f.para[0]-f.de[0],f.para[1]-f.de[1]);f.p=[f.de[0]+(f.para[0]-f.de[0])*w,f.de[1]+(f.para[1]-f.de[1])*w];
-   // altura do tornozelo: sai pela ponta, sobe cedo (pico ~40%), desce e toca de calcanhar
-   f.h=Math.min(.1,.03+dl*.18)*Math.sin(Math.PI*Math.pow(u,.8));
-   f.fp=dl<.08?0:u<.15?f.fp0+(.55-f.fp0)*u/.15:u<.6?.55*(1-(u-.15)/.45):-.28*(u-.6)/.4;
+   // O tornozelo não desce abaixo da altura exigida pela rotação do pé.
+   const amplitude=Math.min(1,dl/.32),pico=.44*amplitude;
+   const fase=u<.2?u/.2:(u-.2)/.8,ease=fase*fase*(3-2*fase);
+   f.fp=u<.2?f.fp0+(pico-f.fp0)*ease:pico+(-.23*amplitude-pico)*ease;
+   f.h=alturaApoio(f.fp)+(.012+.054*amplitude)*16*u*u*(1-u)*(1-u);
    f.yaw=f.yaw+wrap(m.yaw-f.yaw)*Math.min(1,dt*10);
-   if(u>=1){f.ar=false;f.p=f.para.slice();f.tc=0;f.fp=dl<.08?0:-.28;stats.passos=(stats.passos||0)+1;
+   if(u>=1){f.ar=false;f.p=f.para.slice();f.tc=0;stats.passos=(stats.passos||0)+1;
     // pisou numa poça: as próximas passadas deixam pegadas de sangue cada vez mais fracas
     for(const o of m.nbw){const q=o.poca;if(!o.down||!q||q.vol<.03)continue;const r=Math.sqrt(q.vol*.001/.003/Math.PI);if(hyp(q.x-f.p[0],q.z-f.p[1])<r+.08){m.peSujo=8;break}}
     if(m.peSujo>0&&dl>.08){SGQ.push(['f',f.p[0],f.p[1],m.yaw,Math.min(1,m.peSujo/8)]);m.peSujo--}}}
   else{f.tc+=dt;// apoio: assenta o pé depois do calcanhar; o de trás descola o calcanhar antes de sair
    const tras=-((f.p[0]-m.x)*fw[0]+(f.p[1]-m.z)*fw[1]),outro=pes[1-i],sai=!outro.ar&&sp>.3?Math.max(0,Math.min(.55,(tras-.16)*3)):0;
-   f.fp=f.fp<0?Math.min(0,f.fp+dt*2.5):f.fp+(sai-f.fp)*Math.min(1,dt*12);f.h=f.fp>0?.15*Math.sin(f.fp):.08*Math.sin(-f.fp)}}
+   f.fp=f.fp<0?Math.min(0,f.fp+dt*2.5):f.fp+(sai-f.fp)*Math.min(1,dt*12);f.h=alturaApoio(f.fp)}}
  if(!pes[0].ar&&!pes[1].ar){const thr=.09+.2*Math.min(1,sp/1.4);let bi=-1,bv=0;
   for(let i=0;i<2;i++){const f=pes[i],e=hyp(f.p[0]-agora[i][0],f.p[1]-agora[i][1]),r=hyp(f.p[0]-m.x,f.p[1]-m.z)/PE_R,y=Math.abs(wrap(f.yaw-m.yaw))/.7,v=Math.max(e/thr,r/.9,y,hyp(f.p[0]-m.x,f.p[1]-m.z)/PASSO_R);if(v>bv){bv=v;bi=i}}
   if(bv>1&&pes[1-bi].tc>.06){const f=pes[bi];f.ar=true;f.t=0;f.de=f.p.slice();f.para=limPasso(m,alvo[bi],pes[1-bi].p);f.dur=tsw*(bv>1.6?.75:1);f.fp0=f.fp}}
@@ -1117,7 +1120,10 @@ function passoPes(m,dt){if(m.down){m.pes=null;return}if(!m.pes)iniciaPes(m);
  const fc=pesCorpo(m);let pyT=.04,pxT=0,nA=0;
  for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;nA++;const q=fc[i],hx=i?.1:-.1,d=hyp(q[0]-hx,q[2]);
   const tras=q[2]<-.1?Math.min(.06,(-q[2]-.1)*.25):0;pyT=Math.min(pyT,Math.sqrt(Math.max(.05,.893*.893-d*d))-.86+(q[1]-.07)+tras);pxT+=q[0]}
- pxT=nA===1?pxT*.3:0;m.pyW=pyT<m.pyW?pyT:m.pyW+(pyT-m.pyW)*Math.min(1,dt*10);m.pxW+=(pxT-m.pxW)*Math.min(1,dt*8)}
+ // Transfere o peso ao pé que fica plantado e amortece a troca de apoio.
+ pxT=nA===1?clampR(pxT*.32,-.045,.045):0;
+ m.pyW+=(pyT-m.pyW)*(1-Math.exp(-(pyT<m.pyW?18:10)*dt));
+ m.pxW+=(pxT-m.pxW)*(1-Math.exp(-11*dt))}
 // pés no referencial do corpo (para o desenho): [x, altura do tornozelo, z]
 function pesCorpo(m){return m.pes.map(f=>{const q=toB(m,[f.p[0],0,f.p[1]]);return[q[0],.07+(f.h||0),q[2]]})}
 
