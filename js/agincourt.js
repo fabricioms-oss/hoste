@@ -55,8 +55,8 @@ function atlasAgincourt(image) {
     }
     const lily = 'M0 18 Q-5 13 -2 6 C-22 10 -16 -17 -3 1 Q-4 -4 -6 -8 Q-5 -14 0 -20 Q5 -14 6 -8 L3 1 C16 -17 22 10 2 6 Q5 13 0 18Z M-9 2 H9 V6 H-9Z';
     const lion = 'M-14 -5 L-18 -9 L-14 -12 L-14 -16 L-10 -13 L-6 -15 L-5 -7 Q1 -6 8 -4 C22 -5 8 -12 7 -9 C1 -10 7 -17 15 -13 C23 -8 18 -2 13 -1 L15 8 L10 12 L5 12 L11 6 L6 3 L1 10 L-5 10 L1 3 L-9 2 L-15 12 H-21 L-15 4 L-12 0 L-23 -2 L-23 -6Z';
-    for (const x of [94,226]) for (const y of [75,133]) {
-      c.save(); c.translate(x,y);
+    for (const x of [107,213]) for (const y of [75,137]) {
+      c.save(); c.translate(x,y); if(english) c.scale(.82,.85);
       path(english ? lion : lily,english ? '#992225' : '#f0c465',english ? '#9b642b' : '#926633',1);
       c.restore();
     }
@@ -69,8 +69,8 @@ function atlasAgincourt(image) {
     c.restore();
     c.lineWidth = 3; c.strokeStyle = ink; c.stroke(cloth);
     c.drawImage(image,0,0,256,104,0,14,320,130);
-    if (english) for (const x of [56,264]) {
-      c.save(); c.translate(x,78);
+    if (english) for (const x of [87,233]) {
+      c.save(); c.translate(x,72);
       path('M-21 0 A21 21 0 1 1 21 0 A21 21 0 1 1 -21 0',steel(-21,42),ink,3);
       for(const [a,b] of [[0,0],[15,0],[-15,0],[0,15],[0,-15]]){
         c.beginPath(); c.arc(a,b,a||b?1.8:5,0,7); c.fillStyle=ink; c.fill();
@@ -81,5 +81,15 @@ function atlasAgincourt(image) {
   }
   body(false);
   body(true);
+  // Sapato articulado, mantendo a posição do tornozelo do atlas original.
+  c.save();
+  c.translate(480, 264);
+  path("M23 4 Q47 23 43 99 Q40 124 23 125 Q6 124 3 99 Q-1 23 23 4Z",steel(0,46),ink,3);
+  for (const y of [28,43,58,73,88]) {
+    const x = y < 40 ? 9 : 4;
+    path("M"+x+" "+y+" Q23 "+(y-17)+" "+(46-x)+" "+y,null,ink,3);
+  }
+  path("M8 101 Q23 77 38 101 Q35 121 23 121 Q11 121 8 101Z","#46342b",ink);
+  c.restore();
   return sheet;
 }

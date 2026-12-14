@@ -161,7 +161,8 @@ vec4 nationalPiece(vec4 pixels) {
 }
 void headF(vec2 p, float helm, int bits, vec3 team) {
   if ((bits & 96) != 0) L(sE(p - vec2(0., -.1), vec2(.035, .11)), (bits & 64) != 0 ? GOLD : team * 1.15 + .12);
-  if (SPR && helm >= 2.) { if (heraldry[I.z] > 0.) P(vec2(.5 + p.x / .245, .5 - p.y / .29), nationalPiece(vec4(328.,8.,472.,168.)));
+  if (SPR && helm >= 2.) {
+    if (heraldry[I.z] > 0.) P(vec2(.5 + p.x / .245, .5 - p.y / .29), nationalPiece(vec4(328.,8.,472.,168.)));
     else P(vec2(.5 + p.x / .27, .5 - p.y / .27), RH);
     return; }
   if (helm >= 2.) { L(sD(p, .118), STEEL * .92); L(max(abs(p.y - .075) - .008, abs(p.x) - .065), DARK); }
@@ -231,7 +232,8 @@ void man(vec2 p, int st, int bits, float ph, float kind, float spd, float seed, 
   if (!onHorse) { // pés sempre desenhados: parado, ficam sob o corpo
     float uL = gaitUp(gf, sf) * stepg, uR = gaitUp(gf + .5, sf) * stepg; // pé no ar fica um pouco maior visto de cima
     vec3 lc = plate ? cArm * .82 : mix(cTab, BOOT, .55); // perna do quadril ao pé: o passo não fica solto do corpo
-    if (SPR) { float lL = .27 * (1. + .15 * uL), lR = .27 * (1. + .15 * uR); P(vec2(.5 + (p - fL).x / (lL * .36), .45 - (p - fL).y / lL), RP); P(vec2(.5 + (p - fR).x / (lR * .36), .45 - (p - fR).y / lR), RP); }
+    if (SPR) { vec4 shoe = heraldry[I.z] > 0. ? vec4(480.,264.,526.,392.) / vec4(1024.,512.,1024.,512.) : RP;
+      float lL = .27 * (1. + .15 * uL), lR = .27 * (1. + .15 * uR); P(vec2(.5 + (p - fL).x / (lL * .36), .45 - (p - fL).y / lL), shoe); P(vec2(.5 + (p - fR).x / (lR * .36), .45 - (p - fR).y / lR), shoe); }
     else { L(sE(p - fL, vec2(.07, .12) * (1. + .15 * uL)), BOOT); L(sE(p - fR, vec2(.07, .12) * (1. + .15 * uR)), legw ? mix(BOOT, BLOOD, .55) : BOOT); }
     L(sC(p, vec2(-.1, -.02) + bo * .5, fL, .058), lc); L(sC(p, vec2(.1, -.02) + bo * .5, fR, .058), legw ? mix(lc, BLOOD, .45) : lc);
   }
