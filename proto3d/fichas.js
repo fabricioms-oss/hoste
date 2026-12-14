@@ -19,7 +19,7 @@ function fichaAtual(m){
 // A poça e o referencial das feridas participam da simulação mesmo fora da câmera.
 function atualizarFeridas(){
  for(const m of men)if(m.feridas.length||m.aperta){
-  m._M=bake(poseDe(m)).M;
+  m._M=bake(poseDe(m)).M;if(!m.down)caixasDeM(m,m._M);
   if(m.feridas.length)emiteSangue(m,m._M,m.idx);
  }
 }

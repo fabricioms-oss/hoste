@@ -49,10 +49,9 @@ function campo(){
 function vista(){
  if(!S)return;
  if(seguir&&S.selInfo){cam.x=S.selInfo[0];cam.z=S.selInfo[1]}
- const h=.9*innerHeight/cam.zoom;
- lodMode=h<24?2:h<69?1:0;
+ // qualidade máxima em qualquer zoom (regra do Fabricio): a caixa de areia não troca de malha pela distância
  idUI('seguir').textContent=seguir?'Soltar':'Seguir';
- const resumo=S.n+' soldados · '+['Detalhe','Fileiras','Campo'][lodMode]+' · '+Math.floor(S.tempo)+' s';
+ const resumo=S.n+' soldados · '+Math.floor(S.tempo)+' s';
  if(idUI('resumo').textContent!==resumo)idUI('resumo').textContent=resumo;
 }
 idUI('seguir').onclick=()=>{seguir=!seguir;if(seguir)cam.zoom=2.65};
