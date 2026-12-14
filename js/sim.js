@@ -1262,6 +1262,7 @@ function createSim(post) {
   }
   let gTime = 0;
   function frame() {
+    frameDirty = false;
     if (gallery) galleryStep();
     while (horns.length && time - horns[0].t > 3) horns.shift();
     // por soldado: [ângulo, estado | escolhido<<3 | montado<<4 | levantando<<5 | sangrando<<6 | combatendo<<7, fase da ação, ferida | perna<<2 | braço<<3 | flechas<<4 | sangue perdido<<6]
@@ -1335,16 +1336,19 @@ function createSim(post) {
   // ---------- relógio ----------
   let lastT = 0, acc = 0, simMs = 0, effSpeed = 1, timer = null, effAcc = 0, effT = 0;
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  // Comandos recebidos no mesmo intervalo compartilham um quadro.
+  let frameDirty = false;
   function loop() {
     const t = now(), dt = Math.min(.25, (t - lastT) / 1000); lastT = t;
     if (phase === 'run' && !paused) {
       acc += dt * speed; let n = 0; const t0 = now(), budget = 28;
       while (acc >= DT && now() - t0 < budget) { step(); acc -= DT; n++; }
       if (acc > DT * 4) acc = DT * 4;
+      if (n) frameDirty = true;
       if (n) simMs = simMs * .85 + (now() - t0) / n * .15;
       effAcc += n * DT; effT += dt; if (effT > 1) { effSpeed = effAcc / effT; effAcc = 0; effT = 0; }
     }
-    if (N) frame();
+    if (N && (frameDirty || gallery)) frame();
     timer = setTimeout(loop, 33);
   }
 
@@ -1374,9 +1378,9 @@ function createSim(post) {
   }
   function handle(m) {
     switch (m.t) {
-      case 'new': newBattle(m.cfg); if (!timer) { lastT = now(); loop(); } break;
-      case 'start': beginBattle(); break;
-      case 'pause': paused = m.v; break;
+      case 'new': gallery = null; newBattle(m.cfg); if (!timer) { lastT = now(); loop(); } break;
+      case 'start': frameDirty = true; beginBattle(); break;
+      case 'pause': frameDirty = true; paused = m.v; break;
       case 'gallery': {
         paused = true; gallery = []; m_tread = !!m.tread; const pick = (team, kitType, n) => { const r = []; for (let i = 0; i < N && r.length < n; i++) if (ALIVE[i] && TEAM[i] === team && KTYPE[KIT[i]] === kitType && !(F_GEN & FLAGS[i])) r.push(i); return r; };
         const foot = pick(0, 0, 40).filter(i => KMIS[KIT[i]] < 0), arch = pick(0, 1, 6), cav = pick(1, 2, 4), x0 = m.x, y0 = m.y, R = 2.2;
@@ -1392,8 +1396,8 @@ function createSim(post) {
         break;
       }
       case 'speed': speed = m.v; break;
-      case 'select': USEL.fill(0); for (const id of m.ids) USEL[id] = 1; break;
-      case 'orders': for (const o of m.list) { const u = units[o.id]; if (u && u.team === 0 || (aiBoth && u)) issue(u, o); } break;
+      case 'select': frameDirty = true; USEL.fill(0); for (const id of m.ids) USEL[id] = 1; break;
+      case 'orders': frameDirty = true; for (const o of m.list) { const u = units[o.id]; if (u && u.team === 0 || (aiBoth && u)) issue(u, o); } break;
       case 'find': { let r = null; for (let i = 0; i < N && !r; i++) if (ALIVE[i] && ST[i] === m.st && (m.w === undefined || WND[i] >= m.w) && (m.team === undefined || TEAM[i] === m.team) && (!m.fight || BST[i] >= 0) && (!m.legw || (FLAGS[i] & F_LEGW)) && (!m.f2 || (F2[i] & m.f2)) && (!m.stun || STN[i] > 0)) r = { x: X[i], y: Y[i] }; post(Object.assign({ t: 'found', req: m.req }, r || {})); break; }
       case 'recycle': if (m.pos && m.pos.length === N * 2) pool.pos.push(m.pos); if (m.col && m.col.length === N * 16) pool.col.push(m.col); break;
       case 'fear': wantFear = m.v; break;
