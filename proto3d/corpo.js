@@ -79,6 +79,12 @@ function bake(P){
  const root=P.fa!=null?M4.mul(M4.T(0,P.ry+ph,P.rz||0),M4.mul(M4.RY(P.fd-Math.PI),M4.mul(M4.RX(-P.fa),M4.mul(M4.RY(Math.PI-P.fd),M4.mul(M4.RY(P.roll||0),M4.T(0,-ph,0)))))):M4.mul(M4.T(0,P.ry,0),M4.RX(P.rp));
  let pel=M4.mul(root,M4.mul(M4.T(P.px||0,.95+P.py,P.pz||0),M4.mul(M4.RY(P.pyaw),M4.RX(P.pp))));
  if(P.obliquo)pel=M4.mul(pel,M4.RZ(P.obliquo));
+ // Corrige a altura da pelve antes de montar a coluna. O centro do
+ // joelho guarda a espessura da articulação sobre o apoio local.
+ if(P.piso!=null&&!P.fR&&!P.fL){
+  const joelho=(lado,a)=>pel[13]+lado*.1*pel[1]-(.02+LC*Math.cos(a))*pel[5]+LC*Math.sin(a)*pel[9];
+  pel[13]+=Math.max(0,P.piso+.054-Math.min(joelho(-1,P.rs),joelho(1,P.ls)));
+ }
  // coluna em duas partes, dentro dos limites
  const tw=clampR(P.ty,-ROM.twist,ROM.twist),fx=clampR(P.tp,ROM.ext,ROM.flex),sd=clampR(P.tr,-ROM.side,ROM.side);
  const abd=M4.mul(pel,M4.mul(M4.T(0,.05,0),M4.mul(M4.RY(tw*.3),M4.mul(M4.RX(fx*.55),M4.RZ(sd*.5)))));
@@ -92,7 +98,21 @@ function bake(P){
  const pe=(sx,f,s,k)=>{const Hp=M4.p(pel,[sx,-.02,0]);if(f){const[K,A]=ik2(Hp,f,fwd,LC,LS,.3);
    const y1=nrm(sub(Hp,K)),z1=ortho(fwd,y1,[0,0,1]),y2=nrm(sub(K,A)),z2=ortho(fwd,y2,[0,0,1]);
    return[M4.B(crs(y1,z1),y1,z1,Hp),M4.B(crs(y2,z2),y2,z2,K),A]}
-  const th=M4.mul(pel,M4.mul(M4.T(sx,-.02,0),M4.RX(-s))),sh=M4.mul(th,M4.mul(M4.T(0,-.45,0),M4.RX(k)));return[th,sh,M4.p(sh,[0,-.45,0])]};
+  const th=M4.mul(pel,M4.mul(M4.T(sx,-.02,0),M4.RX(-s))),sh=M4.mul(th,M4.mul(M4.T(0,-.45,0),M4.RX(k)));const A=M4.p(sh,[0,-LS,0]);
+  if(P.piso!=null&&A[1]<P.piso+.07){
+   A[1]=P.piso+.07;
+   const [K,H]=ik2(Hp,A,fwd,LC,LS,.3);
+   if(K[1]>=P.piso+.054){
+    const a=nrm(sub(Hp,K)),b=nrm(sub(K,H)),u=ortho(fwd,a,[0,0,1]),v=ortho(fwd,b,[0,0,1]);
+    return [M4.B(crs(a,u),a,u,Hp),M4.B(crs(b,v),b,v,K),H];
+   }
+   // Em genuflexão mantém o joelho no lugar e acomoda a canela.
+   const J=sh.slice(12,15),dy=A[1]-J[1],d=Math.sqrt(Math.max(0,LS*LS-dy*dy));
+   const dir=nrm([A[0]-J[0],0,A[2]-J[2]]);
+   const B=[J[0]+dir[0]*d,A[1],J[2]+dir[2]*d],e=nrm(sub(J,B)),z=ortho(sh.slice(8,11),e,fwd);
+   return [th,M4.B(crs(e,z),e,z,J),B];
+  }
+  return[th,sh,A]};
  // pés plantados sobem junto quando o homem está em cima de corpos (ry)
  const fRy=P.fR&&P.ry?[P.fR[0],P.fR[1]+P.ry,P.fR[2]]:P.fR,fLy=P.fL&&P.ry?[P.fL[0],P.fL[1]+P.ry,P.fL[2]]:P.fL;
  let aR,aL;[M[8],M[9],aR]=pe(-.1,fRy,P.rs,P.rk);[M[10],M[11],aL]=pe(.1,fLy,P.ls,P.lk);
@@ -140,6 +160,14 @@ function bake(P){
   }
   const limite=Math.min(.105,-Tl[1]*.55-.025)-Math.max(0,Tl[2]-.26)*2;
   if(side*Tl[0]<limite){Tl[0]=side*limite;T=M4.p(tor,Tl)}
+  // Na transição para o chão, as mãos passam pelos lados do abdômen.
+  if(P.noChao){
+   const local=M4.p(invTor,T);
+   const minimo=.235*clampR((.27-Math.abs(local[2]))/.14,0,1)*clampR((.4-local[1])/.18,0,1);
+   if(side*local[0]<minimo){local[0]=side*minimo;T=M4.p(tor,local)}
+  }
+  if(P.piso!=null&&(side<0?P.hR||P.hRb:P.hL||P.hLb)&&T[1]<P.piso+.055)
+   T=[T[0],P.piso+.055,T[2]];
   const hi=clampR((dot(sub(T,S0),up)+.05)/.45,0,1),back=clampR(-dot(sub(T,S0),fw)/.35,0,1);
   const recuo=side===P.ladoOmbro?(P.reacaoOmbro||0):0;
   const el=.42*hi+Math.abs(recuo)*.35,rt=.35*back+recuo;
@@ -150,7 +178,14 @@ function bake(P){
   // e para baixo, o antebraço sobe em pé diante do peito — não atravessa o rosto na horizontal
   const cruza=clampR((.12-Tl[0]*side)/.22,0,1)*clampR((Tl[1]+.1)/.3,0,1);
   let pl=add(sc(pole,1-hi),sc([side*.85,.3,-.12],hi));pl=add(sc(pl,1-cruza),sc([side*.15,-.55,.8],cruza));if(pl[0]*side<.1)pl=[side*.1,pl[1],pl[2]];pl=nrm(pl);
-  const S=M4.p(cl,[side*.18,.02,0]),axis=nrm(sub(T,S));
+  const S=M4.p(cl,[side*.18,.02,0]);
+  if(P.piso!=null&&T[1]<S[1]&&len(sub(T,S))<ROM.elbowMin){
+   // O limite de flexão não pode alongar a mão para dentro do solo.
+   const dx=T[0]-S[0],dz=T[2]-S[2],dy=T[1]-S[1],r=Math.hypot(dx,dz);
+   const d=Math.sqrt(Math.max(0,ROM.elbowMin**2-dy*dy));
+   T=[S[0]+d*(r>.001?dx/r:side),T[1],S[2]+d*(r>.001?dz/r:0)];
+  }
+  const axis=nrm(sub(T,S));
   // Oriente a dobra pelo lado externo quando a direção da mão coincide
   // com o polo. A projeção pura troca de sinal nessa singularidade.
   const frente=clampR((.24-side*Tl[0])/.19,0,1);

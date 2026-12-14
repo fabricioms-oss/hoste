@@ -100,13 +100,13 @@ function recuoCervical(M,ant,dt){
  for(const b of [4,5,6,7]){
   const A=M[b],d=sub(C,A.slice(12,15)),e=A.slice(4,7);
   const v=sub(d,sc(e,clampR(dot(d,e),b%2?-LB:-LA,0))),l=len(v);
-  if(l<.16)fuga=add(fuga,sc(v,(.16-l)/Math.max(.001,l)));
+  if(l<.18)fuga=add(fuga,sc(v,(.18-l)/Math.max(.001,l)));
  }
  let w=sc(crs(nrm(sub(C,N)),fuga),6);
  const limite=.20;
  if(len(w)>limite)w=sc(w,limite/len(w));
  if(ant&&dt>=0&&dt<.16){
-  const dif=sub(w,ant),max=dt*2.8;
+  const dif=sub(w,ant),max=dt*3.6;
   if(len(dif)>max)w=add(ant,sc(dif,max/len(dif)));
  }
  const a=len(w);
@@ -130,7 +130,7 @@ function poseVisual(m,p,r,t){
  const ant=m.visual,dt=ant?t-ant.t:0;
  // mdl compartilha as matrizes físicas até a primeira correção.
  if(q===p)for(let b=4;b<=7;b++)M[b]=M[b].slice();
- const volumes=[[M4.p(M[3],[0,.13,0]),.166],[M4.p(M[13],[0,.13,0]),.178],
+ const volumes=[[M4.p(M[3],[0,.13,0]),.182],[M4.p(M[13],[0,.13,0]),.178],
   [M4.p(M[2],[0,.11,0]),.16],[M[1].slice(12,15),.16]];
  m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes)};
  m.visual.cervical=recuoCervical(M,ant&&ant.cervical,dt);
