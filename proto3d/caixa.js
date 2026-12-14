@@ -508,16 +508,75 @@ function passoCaixa(dtReal){const dt=dtReal*P.tempo;if(dt<=0)return;simT+=dt;
  for(const m of men){passoPes(m,dt);if(m.down)continue;m.wph=(m.wph+hyp(m.vx,m.vz)*dt/1.62)%1}}
 
 // pose desenhada a partir do estado físico
-function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.chao!=='rendido')p.ry=(p.ry||0)+m.hBase;
- if(m.trans&&m.trans.t<m.trans.dur){const u=m.trans.t/m.trans.dur;p=mistura(m.trans.from,p,u*u*(3-2*u))}
+function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.chao!=='rendido'){
+  p.ry=(p.ry||0)+m.hBase;
+  if(m.chao==='arrasta')for(const h of [p.hRb,p.hLb])if(h)h[1]+=m.hBase;
+ }
+ if(m.trans&&m.trans.t<m.trans.dur){const u=m.trans.t/m.trans.dur;const a=m.trans.from;
+  // Ao mudar de referencial, interpola as duas mãos no espaço do corpo.
+  let ta,tb;
+  for(const k of ['hR','hL']){
+   const alvo=k+'b';
+   if(a[k]&&!a[alvo]&&p[alvo])a[alvo]=M4.p(ta||(ta=bake(a).M[13]),a[k]);
+   if(p[k]&&!p[alvo]&&a[alvo])p[alvo]=M4.p(tb||(tb=bake(p).M[13]),p[k]);
+  }
+  const roll=a.roll+wrap(p.roll-a.roll);
+  p=mistura(a,p,u*u*(3-2*u));
+  if(Number.isFinite(roll))p.roll=a.roll+(roll-a.roll)*u*u*(3-2*u)}
  // perda de sangue: curva o tronco e cambaleia; a mão livre aperta a ferida que mais sangra
  if(!m.down&&m.sangue<.85){const fr=.85-m.sangue;p.tp=(p.tp||0)+fr*.9;p.ty=(p.ty||0)+Math.sin(simT*1.7+(m.idx||0))*fr*.6}
  if(m.aperta&&m._M&&m.chao!=='morto'){const w=m.aperta;p.hLb=M4.p(m._M[w.b],add(w.pl,sc(w.nl,.06)));p.hL=null}
  if(m.resgata&&!m.down){const h=toB(m,pontoCaido(m.resgata,.8));h[1]=Math.max(.32,h[1]+.18);p.hLb=h;p.hL=null;p.tp=(p.tp||0)+.5;p.py=(p.py||0)-.12}   // curvado, a mão esquerda na gola do amigo
  if(m.arq){p.semAcha=true;p.temMalho=!m.semMalho&&!(m.sa&&m.sa.tipo==='malho'&&m.sa.sacada);if(m.arqFase==='atira'&&!m.down)poseArco(m,p)}return p}
 function poseBase(m){const p=poseFerido(m,poseDePe(m));if(m.hPe)p.ry=(p.ry||0)+m.hPe;return p}
+// O ciclo vem dos contatos. O atraso do tórax é um filtro no tempo da
+// simulação, não uma segunda fase independente calculada pelo renderizador.
+function coordenaPasso(m,dt,sp,fc){
+ const a=m.pes[0],b=m.pes[1],f=a.ar?a:b.ar?b:null;
+ const livre=m.st==='marcha'||m.flee;
+ const ganho=clampR((sp-.06)/.72,0,1)*(livre?1:.34);
+ const correr=livre?clampR((sp-1.5)/1.25,0,1):0;
+ const apoio=f?(a.ar?1:-1)*Math.sin(Math.PI*f.t/f.dur):0;
+ const frente=clampR((fc[1][2]-fc[0][2])/.53,-1,1);
+ const g=m.ciclo||(m.ciclo={giro:0,torax:0,carga:0,alto:0,corrida:0,ritmo:0});
+ const k=1-Math.exp(-dt*24),l=1-Math.exp(-dt*13);
+ g.giro+=(frente*ganho-g.giro)*k;
+ g.torax+=(g.giro-g.torax)*l;
+ g.carga+=(apoio*ganho-g.carga)*k;
+ g.alto+=((apoio*apoio-.5)*ganho-g.alto)*k;
+ g.corrida+=(correr-g.corrida)*l;
+ g.ritmo+=(ganho-g.ritmo)*l;
+}
+function cadeiaPasso(m,p){
+ const g=m.ciclo;
+ if(!g||m.ajoelha||m.senta)return p;
+ const r=g.corrida,c=g.carga,bal=g.torax;
+ const giro=(.102+.04*r)*g.giro,contra=(.09+.08*r)*bal;
+ // Perna esquerda à frente (+x,+z) gira a pelve para a direita.
+ p.pyaw-=giro;p.ty+=giro+contra;
+ p.obliquo=-.057*c;p.tr+=.065*c-m.pxW*.6;
+ p.clavicula=(.085+.075*r)*bal;
+ const lean=.052*g.ritmo+.15*r+.036*g.alto;
+ p.tp+=lean;p.np-=lean*.78;p.nk-=contra*.8;
+ p.cabecaLateral=-(p.obliquo+.065*c)*.7;
+ // Flexão na recepção e extensão no meio do apoio. A IK mantém o pé no chão.
+ p.py-=Math.max(0,.5*g.ritmo-g.alto)*(.035+.044*r);
+ // Pequena suspensão na corrida durante a transferência para o novo apoio.
+ if(r>.01){
+  const f=m.pes.find(f=>f.ar);
+  if(f){
+   const u=f.t/f.dur,voo=.043*r*Math.sin(Math.PI*clampR((u-.72)/.28,0,1))**2;
+   p.ry+=voo;
+  }
+ }
+ if((m.st==='marcha'||m.flee)&&!m.sa&&!m.arq&&!m.resgata&&!m.aperta){
+  // As mãos ocupadas acompanham a cintura escapular como um único conjunto.
+  p.gb=add(p.gb,[.024*c,.031*g.alto-.014*g.ritmo,(.043+.04*r)*bal]);
+ }
+ return p;
+}
 function poseDePe(m){
- const sp=hyp(m.vx,m.vz),a=m.wph*Math.PI*2,s=Math.sin(a),c=Math.cos(a),luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta'||m.tropeco>0,k=luta?0:Math.min(1,sp/.6);
+ const sp=hyp(m.vx,m.vz),luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta'||m.tropeco>0,k=luta?0:Math.min(1,sp/.6);
  // quadril gira primeiro, o tronco vem depois e ainda acompanha a acha; o tronco inclina com o golpe e com o peso da acha
  const pyaw=m.hip,ty=m.torc-m.hip+.2*m.az+.03*m.waz;
  const tp=m.lean+(m.flee?.15:m.stun>0?.25:m.congela>0?-.12:0)-.03*m.wel;
@@ -527,13 +586,13 @@ function poseDePe(m){
  // andando: passada por ângulos; parado ou lutando: pés plantados (IK), base larga, agacha pelos joelhos, peso de trás para frente
  // pés vêm do chão (passoPes): o quadril baixa o bastante para a perna alcançar o pé mais afastado
  const pz=.1*m.peso*(1-k);let py=-(.02+.12*m.joelho)*(1-k)-.03*k;   // Meyer medido: joelho mediana ~39°, máx ~100°
- if(m.pes){const[fR,fL]=pesCorpo(m),[a,b]=m.pes,sw=Math.max(-.12,Math.min(.12,(fL[2]-fR[2])*.22))*k;
+ if(m.pes){const[fR,fL]=pesCorpo(m),[a,b]=m.pes;
   py=k>.5?m.pyW:Math.min(py*(1-2*k)+m.pyW*2*k,m.pyW);
   // pé apoiado nunca fica fora do alcance: se o corpo se afastou, o quadril baixa já neste quadro
   for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=hyp(q[0]-hx-m.pxW,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07);if(need<py)py=need}
   // pelve gira com a perna da frente; tronco e cabeça compensam; inclina um pouco com a velocidade
   const r=Object.assign(pose({}),comum,{py:Math.max(-.22,py),pz,px:m.pxW,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
-  r.pyaw-=sw;r.ty+=sw*1.25;r.tr-=m.pxW*.72*k;r.tp+=.06*Math.min(1.5,sp)*k;return r}
+  return cadeiaPasso(m,r)}
  const pf=.3+.35*m.passo;
  return Object.assign(pose({}),comum,{py,pz,fL:[.14,.07,pf],fR:[-.16,.07,-.36-.08*Math.max(0,-m.peso)]})}
 // cabeça da acha no mundo para um conjunto de ângulos (para desenhar os arcos)
@@ -622,25 +681,81 @@ function passoChao(m,dt){m.tc+=dt;m.vx*=.9;m.vz*=.9;separaCorpos(m,dt);
  if(m.tc<1+m.temp)return;   // zonzo da queda
  if(inim&&!amig&&m.fear>.45){renderSe(m,null);let b=null,bd=9;for(const o of m.nb)if(o.team!==m.team&&!o.down){const d=hyp(o.x-m.x,o.z-m.z);if(d<bd){bd=d;b=o}}if(b)m.yaw=Math.atan2(b.x-m.x,b.z-m.z);return}
  if(m.chao==='consciente'){if(pernas&&!pis&&!cola&&!inim&&m.sangue>.65){iniciaLevanta(m);return}
-  if(m.tc>2&&(inim||!pernas)){m.chao='arrasta';m.tc=0;m.arrTipo=tipoArrasta(m);if(m.arrTipo==='quatro'){m.trans={from:poseDe(m),t:0,dur:.8};m.yaw=m.fd}}return}
+  if(m.tc>2&&(inim||!pernas)){m.arrTipo=tipoArrasta(m);m.cph=0;mudaChao(m,'arrasta',.65)}return}
  if(m.chao==='arrasta'&&m.matador&&(m.matador.ajoelha||hyp(m.matador.x-m.x,m.matador.z-m.z)<1.4))return;   // preso: quem acaba com ele ajoelha em cima ou pisa/segura   // preso por quem está ajoelhado em cima
  if(m.chao==='arrasta'){if(pernas&&!inim&&!pis&&!cola&&m.tc>3&&m.sangue>.65){iniciaLevanta(m);return}
   // gira o corpo devagar (pés como pivô) até a cabeça apontar para longe do inimigo / para trás da própria linha; vai de cabeça
   const fw=m.team?-1:1;ex-=fw*.3;const alvo=Math.atan2(ex,ez),dv=Math.max(-.5*dt,Math.min(.5*dt,wrap(alvo-m.fd)));m.fd+=dv;m.yaw+=dv;
   // avança só quando uma mão (de bruços) ou um pé (de costas) está apoiado e puxando: o corpo anda o que a mão recua
-  const vm=.22*m.fBraco*(m.ff.pD+m.ff.pE<1.2?1.3:1)*(m.arrTipo==='quatro'?1.7:m.arrTipo==='umBraco'?.6:1)/(m.qT||1),T=.8/Math.max(.05,vm);m.cph=((m.cph||0)+dt/T)%1;
-  const v=(cicloArrasta(m.cph).puxa+cicloArrasta((m.cph+.5)%1).puxa>0?1:0)*AMP_ARR/(.45*T);m.x+=Math.sin(m.fd)*v*dt;m.z+=Math.cos(m.fd)*v*dt}}
+  const vm=.22*m.fBraco*(m.ff.pD+m.ff.pE<1.2?1.3:1)*(m.arrTipo==='quatro'?1.7:m.arrTipo==='umBraco'?.6:1)/(m.qT||1),T=.8/Math.max(.05,vm);avancarChao(m,dt/T)}}
 // jeito de se arrastar: de costas empurra com os pés; com braços e pernas inteiros às vezes vai de quatro; braço ferido → um braço só
 function tipoArrasta(m){const L=wrap(m.fd-m.yaw),costas=Math.abs(wrap(L-(m.roll0||0)))>Math.PI/2;if(costas)return'costas';const f=m.ff;
  if(Math.max(f.bD,f.bE)>.6)return'umBraco';if(Math.max(f.pD,f.pE)<.5&&m.sangue>.7&&((m.qv||0)%3)<1.6)return'quatro';return'brucos'}
-// ciclo de um braço ao se arrastar: 35% estende no ar, 45% puxa com a mão no chão, 20% parado; f = mão à frente
-const AMP_ARR=.4;function cicloArrasta(u){if(u<.35){const w=u/.35;return{f:-.1+AMP_ARR*w*w*(3-2*w),ar:1,puxa:0}}
- if(u<.8)return{f:-.1+AMP_ARR*(1-(u-.35)/.45),ar:0,puxa:1};return{f:-.1,ar:0,puxa:0}}
+// A primeira metade recoloca o membro. A segunda é apoio. Integrar a curva
+// também quando o intervalo cruza a troca de apoio evita deslize e saltos.
+const AMP_ARR=.4;
+function cicloArrasta(u){
+ const ar=u<.5,x=ar?2*u:2*u-1,w=x*x*(3-2*x);
+ return {f:AMP_ARR*((ar?w:1-w)-.5),alto:ar?16*x*x*(1-x)*(1-x):0,puxa:ar?0:4*x*(1-x)};
+}
+function percursoApoio(u){
+ const volta=Math.floor(u),x=Math.max(0,2*(u-volta)-1);
+ return AMP_ARR*(volta+x*x*(3-2*x));
+}
+function avancarChao(m,du){
+ const u=m.cph||0,unico=m.arrTipo==='umBraco',direita=m.ff.bD<=m.ff.bE;
+ const delta=d=>percursoApoio(u+du+d)-percursoApoio(u+d);
+ const dist=(unico&&!direita?0:delta(0))+(unico&&direita?0:delta(.5));
+ m.cph=(u+du)%1;
+ m.x+=Math.sin(m.fd)*dist;m.z+=Math.cos(m.fd)*dist;
+}
+function locomocaoChao(m,p){
+ const u=m.cph||0,R=cicloArrasta(u),L=cicloArrasta((u+.5)%1);
+ const quatro=m.arrTipo==='quatro',um=m.arrTipo==='umBraco',sup=m.arrTipo==='costas';
+ const direita=um&&m.ff.bD>m.ff.bE,esquerda=um&&!direita;
+ const ang=wrap(m.fd-m.yaw),c=Math.cos(ang),s=Math.sin(ang);
+ const giro=(R.f-L.f)/AMP_ARR,apoio=direita?-L.puxa:esquerda?R.puxa:R.puxa-L.puxa;
+ const carga=Math.abs(apoio);
+ Object.assign(p,{pv:1,fd:ang,fa:Math.PI/2,roll:ang+(sup?Math.PI:0),ry:0,rz:0,pz:0,
+  pyaw:.06*apoio,ty:-.12*apoio,tr:.046*giro,clavicula:.105*giro,
+  nk:.07*apoio,np:sup?.33:-.59+.055*carga,hp:0,pp:0,tp:0});
+ if(sup){
+  p.py=-.776+.032*carga;p.tp=.08+.05*carga;
+  // Calcula a flexão a partir do calcanhar, em vez de oscilar a perna no ar.
+  for(const q of [R,L]){
+   const z=.654-q.f,y=.075+.115*q.alto-(.95+p.py-.02);
+   const dobra=Math.acos(clampR(hyp(y,z)/(LC+LS),0,1)),coxa=Math.atan2(y,z)+dobra;
+   if(q===R){p.rs=coxa;p.rk=2*dobra}else{p.ls=coxa;p.lk=2*dobra}
+  }
+  p.hR=[-.31,-.22,-.1];p.hL=[.31,-.22,-.1];
+  return p;
+ }
+ const lateral=-.027*apoio;
+ p.px=c*lateral;p.pz=-s*lateral;
+ p.py=quatro?-.454+.017*carga:-.765+.014*carga;
+ p.tp=quatro?.055:-.047-.035*carga;
+ // Os alvos das mãos ficam no referencial do chão, independentes do tórax.
+ function mao(lado,q){
+  const x=lado*(quatro?.231:.275),z=(quatro?.50:.726)+q.f;
+  return [c*x+s*z,.059+.085*q.alto,s*-x+c*z];
+ }
+ p.hR=direita?[-.21,-.23,.06]:null;p.hL=esquerda?[.21,-.23,.06]:null;
+ p.hRb=direita?null:mao(-1,R);p.hLb=esquerda?null:mao(1,L);
+ if(quatro){
+  // O joelho oposto avança com a mão. A canela acompanha a coxa.
+  p.rs=Math.acos(-L.f/LC);p.ls=Math.acos(-R.f/LC);
+  p.rk=p.rs+.055+.24*L.alto;p.lk=p.ls+.055+.24*R.alto;
+ }else{
+  const a=direita?0:L.alto+.3*L.puxa,b=esquerda?0:R.alto+.3*R.puxa;
+  p.rs=.10+.13*a;p.ls=.10+.13*b;p.rk=.16+.48*a;p.lk=.16+.48*b;
+ }
+ return p;
+}
 // pose no chão
 const H_LADO=s=>[s*.33,-.28,.06];
 function poseChao(m){return variaChao(m,poseChao0(m))}
 // ninguém fica igual a outro no chão: ângulos e mãos mudam pela semente da queda (os mesmos para o mesmo homem, sem tremer)
-function variaChao(m,p){if(m.chao==='rendido'||m.chao==='levanta'||m.chao==='arrasta'&&m.arrTipo==='quatro')return p;const v=m.qv||(m.idx||0)*7.3,h=k=>{const x=Math.sin(v*12.9898+k*78.233)*43758.5453;return x-Math.floor(x)-.5};
+function variaChao(m,p){if(m.chao==='rendido'||m.chao==='levanta'||m.chao==='arrasta')return p;const v=m.qv||(m.idx||0)*7.3,h=k=>{const x=Math.sin(v*12.9898+k*78.233)*43758.5453;return x-Math.floor(x)-.5};
  for(const[k,i,a]of[['rs',1,.5],['rk',2,.6],['ls',3,.5],['lk',4,.6],['tr',5,.35],['np',6,.4],['nk',7,.5],['tp',8,.25]])if(p[k]!=null||k==='tr'||k==='nk')p[k]=(p[k]||0)+a*h(i);
  for(const[k,i]of[['hR',9],['hL',13]])if(Array.isArray(p[k]))p[k]=[p[k][0]+.18*h(i),p[k][1]+.25*h(i+1),p[k][2]+.18*h(i+2)];return p}
 function poseChao0(m){const p=pose({}),L=wrap(m.fd-m.yaw),costas=Math.abs(wrap(L-(m.roll0||0)))>Math.PI/2,t=m.tc,f=m.chao==='cai'?m.fall:1;p.fd=L;
@@ -656,15 +771,7 @@ function poseChao0(m){const p=pose({}),L=wrap(m.fd-m.yaw),costas=Math.abs(wrap(L
  if(m.chao==='consciente'){const w=Math.sin(t*1.7+m.cdev*9);   // geme e se mexe; uma mão vai ao ferimento
   const f2=m.ff,mao=f2.pD+f2.pE>f2.tro?[-.12,-.45,.2]:f2.cab>f2.tro?[-.1,.42,.15]:[-.1,.05,.2];
   return Object.assign(p,{rk:p.rk+.35*Math.max(0,w),lk:p.lk+.3*Math.max(0,-w),hR:mao,hL:H_LADO(1),nk:.4*w})}
- if(m.chao==='arrasta'){const R=cicloArrasta(m.cph||0),L=cicloArrasta(((m.cph||0)+.5)%1);
-  // de costas: empurra com os pés (joelho dobra no ar, estica com o pé no chão)
-  if(costas){const b=m.ff.bD>m.ff.bE?1:0;return Object.assign(p,{rk:.4+3*(R.f+.1),lk:.4+3*(L.f+.1),rs:.3+1.4*(R.f+.1),ls:.3+1.4*(L.f+.1),hR:b?[-.12,.05,.2]:[-.3,-.3,-.1],hL:[.3,-.3,-.1],np:.4})}   // braço ferido fica sobre o peito
-  // de quatro: mãos e joelhos alternados (mão direita com joelho esquerdo), cabeça baixa
-  if(m.arrTipo==='quatro')return Object.assign(p,{fd:0,roll:0,fa:Math.PI/2,ry:0,rz:0,py:-.47,tp:0,rs:1.45+.3*L.f,ls:1.45+.3*R.f,rk:1.57,lk:1.57,hR:[-.2,.26+.08*R.ar,.5+.6*R.f],hL:[.2,.26+.08*L.ar,.5+.6*L.f],np:-.5});
-  // um braço só (o outro ferido, colado ao corpo): puxa com o bom e empurra com a perna do mesmo lado
-  if(m.arrTipo==='umBraco'){const d=m.ff.bD>m.ff.bE;return Object.assign(p,{rk:.3+.9*(d?0:R.f+.1),lk:.3+.9*(d?L.f+.1:0),rs:.2+.6*(d?0:R.f+.1),ls:.2+.6*(d?L.f+.1:0),tr:d?.25:-.25,hR:d?[-.22,-.25,.05]:[-.25,.32+R.f,.2-.1*R.ar],hL:d?[.25,.32+L.f,.2-.1*L.ar]:[.22,-.25,.05],np:-.4})}
-  // de bruços: a mão vai à frente no ar e puxa apoiada no chão
-  return Object.assign(p,{rk:.3,lk:.25,hR:[-.25,.32+R.f,.2-.1*R.ar],hL:[.25,.32+L.f,.2-.1*L.ar],np:-.5})}   // de bruços: puxa com os braços
+ if(m.chao==='arrasta')return locomocaoChao(m,p);
  return p}
 function armaNoChao(m){const a=m.armaChao,c=Math.cos(m.yaw),s=Math.sin(m.yaw);return{gb:toB(m,[a.x,.05,a.z]),db:[c*a.dx-s*a.dz,0,s*a.dx+c*a.dz],eb:[0,1,0],mao:0}}
 // de pé, ferido: manca, sem fôlego curva o corpo, tonto cambaleia, sem a acha ergue as mãos para se cobrir
@@ -1073,7 +1180,7 @@ function passoEspada(m,dt){const sa=m.sa,W=WEAP[sa.tipo],ESPD=W.D,PEG_E=W.PEG,GU
 // Cadência e passada (Murray 1964; marcha com carga: Knapik 1996): ~1,8 passos/s e ~0,75 m a 1,4 m/s.
 const PE_R=.74,PASSO_R=.58;   // PASSO_R: pé plantado mais longe que isso do centro já pede passo (o quadril não desce para alcançá-lo)
 // passada (calcanhar a calcanhar entre os dois pés) ~0,7 m andando; mais curta perto do inimigo
-function limPasso(m,p,o){const perto=m.tgt&&!m.flee&&hyp(m.tgt.x-m.x,m.tgt.z-m.z)<3.2,L=perto?.5:.72,dx=p[0]-o[0],dz=p[1]-o[1],d=hyp(dx,dz);return d<=L?p:[o[0]+dx*L/d,o[1]+dz*L/d]}
+function limPasso(m,p,o){const perto=m.tgt&&!m.flee&&hyp(m.tgt.x-m.x,m.tgt.z-m.z)<3.2,L=(m.st==='marcha'||m.flee) ? .86 : perto ? .5 : .72,dx=p[0]-o[0],dz=p[1]-o[1],d=hyp(dx,dz);return d<=L?p:[o[0]+dx*L/d,o[1]+dz*L/d]}
 function pesAlvo(m,x,z,sp,fr){const luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta',k=luta||m.ajoelha?0:Math.min(1,Math.max(0,(sp-.15)/.3));
  const pf=.3+.35*m.passo,R=[-.16+.05*k,(-.36-.08*Math.max(0,-m.peso))*(1-k)],L=[.14-.03*k,pf*(1-k)];
  const c=Math.cos(m.yaw),s=Math.sin(m.yaw),fx=m.vx*fr*k,fz=m.vz*fr*k;
@@ -1084,10 +1191,17 @@ function iniciaPes(m){m.pes=pesAlvo(m,m.x,m.z,0,0).map(p=>({p,yaw:m.yaw,ar:false
 // o calcanhar de trás descola e o pé sai pela ponta; no balanço o joelho dobra (~60°) para o pé não raspar no chão.
 // A pelve gira (~±6°) e desloca para o lado do pé de apoio (~3 cm); o tronco gira ao contrário.
 function alturaApoio(a){return (a>0?.21:.085)*Math.sin(Math.abs(a))}
-function passoPes(m,dt){if(m.down){m.pes=null;return}if(!m.pes)iniciaPes(m);
+function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;return}if(!m.pes)iniciaPes(m);
  const sp=hyp(m.vx,m.vz),fp=Math.max(.5,m.fPerna==null?1:m.fPerna),placa=armDe(m)==='placa'?1.08:1;
- const tsw=Math.max(.24,Math.min(.4,.4-.06*sp))*placa/fp;
- const alvo=pesAlvo(m,m.x+m.vx*tsw,m.z+m.vz*tsw,sp,.1),agora=pesAlvo(m,m.x,m.z,sp,0),pes=m.pes;
+ const corrida=clampR((sp-1.5)/1.25,0,1);
+ const tsw=Math.max(.15,Math.min(.4-.066*sp,.595/Math.max(sp,.1)))*placa/fp;
+ const pes=m.pes,duplo=.058*(1-corrida);
+ const fluido=sp>.45&&(m.st==='marcha'||m.flee)&&!m.ajoelha;
+ // Estimar o tempo restante, não reiniciar a previsão a cada quadro.
+ const voo=pes[0].ar?pes[0]:pes[1].ar?pes[1]:null;
+ const falta=voo&&voo.t+dt<voo.dur?voo.dur-voo.t-dt:tsw;
+ const frente=fluido?Math.min(.32,sp*(tsw+duplo)*.5)/sp:.1;
+ const alvo=pesAlvo(m,m.x+m.vx*falta,m.z+m.vz*falta,sp,frente),agora=pesAlvo(m,m.x,m.z,sp,0);
  const c=Math.cos(m.yaw),s=Math.sin(m.yaw),fw=[s,c];
  for(let i=0;i<2;i++){const f=pes[i];
   if(f.ar){f.t+=dt;const u=Math.min(1,f.t/f.dur);
@@ -1097,18 +1211,20 @@ function passoPes(m,dt){if(m.down){m.pes=null;return}if(!m.pes)iniciaPes(m);
    const amplitude=Math.min(1,dl/.32),pico=.44*amplitude;
    const fase=u<.2?u/.2:(u-.2)/.8,ease=fase*fase*(3-2*fase);
    f.fp=u<.2?f.fp0+(pico-f.fp0)*ease:pico+(-.23*amplitude-pico)*ease;
-   f.h=alturaApoio(f.fp)+(.012+.054*amplitude)*16*u*u*(1-u)*(1-u);
+   f.h=alturaApoio(f.fp)+(.012+(.054+.058*corrida)*amplitude)*16*u*u*(1-u)*(1-u);
    f.yaw=f.yaw+wrap(m.yaw-f.yaw)*Math.min(1,dt*10);
    if(u>=1){f.ar=false;f.p=f.para.slice();f.tc=0;stats.passos=(stats.passos||0)+1;
     // pisou numa poça: as próximas passadas deixam pegadas de sangue cada vez mais fracas
     for(const o of m.nbw){const q=o.poca;if(!o.down||!q||q.vol<.03)continue;const r=Math.sqrt(q.vol*.001/.003/Math.PI);if(hyp(q.x-f.p[0],q.z-f.p[1])<r+.08){m.peSujo=8;break}}
     if(m.peSujo>0&&dl>.08){SGQ.push(['f',f.p[0],f.p[1],m.yaw,Math.min(1,m.peSujo/8)]);m.peSujo--}}}
   else{f.tc+=dt;// apoio: assenta o pé depois do calcanhar; o de trás descola o calcanhar antes de sair
-   const tras=-((f.p[0]-m.x)*fw[0]+(f.p[1]-m.z)*fw[1]),outro=pes[1-i],sai=!outro.ar&&sp>.3?Math.max(0,Math.min(.55,(tras-.16)*3)):0;
+   const tras=-((f.p[0]-m.x)*fw[0]+(f.p[1]-m.z)*fw[1]),outro=pes[1-i],sai=sp>.3?Math.max(0,Math.min(.55,(tras-.16)*3)):0;
    f.fp=f.fp<0?Math.min(0,f.fp+dt*2.5):f.fp+(sai-f.fp)*Math.min(1,dt*12);f.h=alturaApoio(f.fp)}}
  if(!pes[0].ar&&!pes[1].ar){const thr=.09+.2*Math.min(1,sp/1.4);let bi=-1,bv=0;
-  for(let i=0;i<2;i++){const f=pes[i],e=hyp(f.p[0]-agora[i][0],f.p[1]-agora[i][1]),r=hyp(f.p[0]-m.x,f.p[1]-m.z)/PE_R,y=Math.abs(wrap(f.yaw-m.yaw))/.7,v=Math.max(e/thr,r/.9,y,hyp(f.p[0]-m.x,f.p[1]-m.z)/PASSO_R);if(v>bv){bv=v;bi=i}}
-  if(bv>1&&pes[1-bi].tc>.06){const f=pes[bi];f.ar=true;f.t=0;f.de=f.p.slice();f.para=limPasso(m,alvo[bi],pes[1-bi].p);f.dur=tsw*(bv>1.6?.75:1);f.fp0=f.fp}}
+  for(let i=0;i<2;i++){const f=pes[i],e=hyp(f.p[0]-agora[i][0],f.p[1]-agora[i][1]),r=hyp(f.p[0]-m.x,f.p[1]-m.z)/PE_R,y=Math.abs(wrap(f.yaw-m.yaw))/.7,atras=((agora[i][0]-f.p[0])*m.vx+(agora[i][1]-f.p[1])*m.vz)/(sp||1);
+   // Só o pé que ficou atrás inicia a passada, mesmo quando o outro pousa longe.
+   const v=Math.max(fluido?atras/Math.max(.075,Math.min(.285,sp*(tsw+duplo)*.46)):e/thr,r/.9,y,hyp(f.p[0]-m.x,f.p[1]-m.z)/PASSO_R);if(v>bv){bv=v;bi=i}}
+  if(bv>1&&pes[1-bi].tc>=duplo){const f=pes[bi];f.ar=true;f.t=0;f.de=f.p.slice();f.para=limPasso(m,alvo[bi],pes[1-bi].p);f.dur=tsw*(!fluido&&bv>1.6?.75:1);f.fp0=f.fp}}
  // a perna de apoio segura o corpo: não passa do alcance
  for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;const dx=m.x-f.p[0],dz=m.z-f.p[1],d=hyp(dx,dz);if(d<=PE_R)continue;
   const ux=dx/d,uz=dz/d,over=d-PE_R;
@@ -1117,7 +1233,7 @@ function passoPes(m,dt){if(m.down){m.pes=null;return}if(!m.pes)iniciaPes(m);
   const cx=Math.min(.02,over*.6);m.x-=ux*cx;m.z-=uz*cx;const vo=m.vx*ux+m.vz*uz;if(vo>0){m.vx-=ux*vo*.7;m.vz-=uz*vo*.7}
   m.equil=Math.max(0,(m.equil==null?1:m.equil)-over*2);stats.seguro=(stats.seguro||0)+1}
  // quadril: altura pelo pé de apoio (joelho quase reto), desloca para o lado dele; suavizado
- const fc=pesCorpo(m);let pyT=.04,pxT=0,nA=0;
+ const fc=pesCorpo(m);coordenaPasso(m,dt,sp,fc);let pyT=.04,pxT=0,nA=0;
  for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;nA++;const q=fc[i],hx=i?.1:-.1,d=hyp(q[0]-hx,q[2]);
   const tras=q[2]<-.1?Math.min(.06,(-q[2]-.1)*.25):0;pyT=Math.min(pyT,Math.sqrt(Math.max(.05,.893*.893-d*d))-.86+(q[1]-.07)+tras);pxT+=q[0]}
  // Transfere o peso ao pé que fica plantado e amortece a troca de apoio.
