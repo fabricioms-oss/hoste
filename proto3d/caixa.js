@@ -1302,10 +1302,15 @@ function emiteSangue(m,M,id){const t=m.sgT||0,v=m.sgExt||0;m.sgT=0;m.sgExt=0;if(
  if(m.down){ // caído: poça embaixo da ferida que mais sangra; cresce com o volume (película de ~3 mm: 1 L ≈ 0,33 m²)
   let w=m.feridas[0];for(const q of m.feridas)if(q.ext>w.ext)w=q;const P_=toW(m,M4.p(M[w.b],w.pl));
   // arrastando-se (ou arrastado): deixa um rastro contínuo no chão
-  // borrão da largura do corpo, no rumo do arrasto, mais forte quanto mais sangra; pingos soltos dos lados
-  {const R=m.rastro;if(!R)m.rastro=[P_[0],P_[2]];else{const dx=P_[0]-R[0],dz=P_[2]-R[1],d=hyp(dx,dz);if(d>.6)m.rastro=[P_[0],P_[2]];else if(v>0&&d>.13){
-   const fo=Math.min(1,.3+v*900+Math.random()*.25);SGQ.push(['r',(R[0]+P_[0])/2,(R[1]+P_[2])/2,Math.atan2(dx,dz),fo,.16+Math.random()*.06]);
-   if(Math.random()<.5)SGQ.push(['g',P_[0]+(Math.random()-.5)*.5,.02,P_[2]+(Math.random()-.5)*.5,0,0,0]);m.rastro=[P_[0],P_[2]]}}}
+  // arrasto: o borrão muda de largura e de força com o caminho (o corpo rola, a ferida encosta e desencosta do chão),
+  // desvia de lado a lado, falha, enfraquece quando o sangue acaba; quem se arrasta deixa as mãos marcadas dos lados
+  {const R=m.rastro;if(!R)m.rastro=[P_[0],P_[2]];else{const dx=P_[0]-R[0],dz=P_[2]-R[1],d=hyp(dx,dz);if(d>.6)m.rastro=[P_[0],P_[2]];else if(d>.1+Math.random()*.08){
+   const sd=(m.idx||0)*1.7,L=(m.rDist=(m.rDist||0)+d),onda=.5+.5*Math.sin(L*2.1+sd)*Math.sin(L*.73+sd*2.3),fo=Math.min(1,Math.sqrt(v*6e4))*(.35+.65*onda)*Math.min(1,m.sangue*1.4);
+   const px=-dz/d,pz=dx/d,lat=.07*Math.sin(L*2.9+sd)+.03*(Math.random()-.5),cx=(R[0]+P_[0])/2+px*lat,cz=(R[1]+P_[2])/2+pz*lat;
+   if(fo>.22&&Math.random()>.18*(1-fo))SGQ.push(['r',cx,cz,Math.atan2(dx,dz)+(Math.random()-.5)*.35,Math.min(1,.2+fo),(.06+.16*fo)*(.7+.6*onda)]);
+   else if(v>0&&Math.random()<.3+fo*2)SGQ.push(['g',cx+px*(Math.random()-.5)*.2,.02,cz+pz*(Math.random()-.5)*.2,0,0,0]);
+   if(m.chao==='arrasta'&&(m.maoSg>0||fo>.3)&&(m.mao_d=(m.mao_d||0)+d)>.45){m.mao_d=0;const s_=Math.random()<.5?1:-1;SGQ.push(['m',P_[0]+dx/d*.35+px*.3*s_,P_[2]+dz/d*.35+pz*.3*s_,.5+Math.random()*.4])}
+   m.rastro=[P_[0],P_[2]]}}}
   if(!m.poca||hyp(m.poca.x-P_[0],m.poca.z-P_[2])>.45){m.poca={x:P_[0],z:P_[2],y:altura(P_[0],P_[2]),vol:0,id:(m.idx||0)*64+((m.npoca=(m.npoca||0)+1)%64)}}
   m.poca.vol+=v*5;const r=Math.sqrt(m.poca.vol*.001/.003/Math.PI);if(r>.02)SGQ.push(['p',m.poca.id,m.poca.x,m.poca.y,m.poca.z,Math.min(1.1,r)]);return}
  m.poca=null;const n=Math.min(25*t,v*4000+(Math.random()<(v*4000%1)?1:0))|0;

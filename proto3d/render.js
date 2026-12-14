@@ -249,6 +249,7 @@ const SG={n:0,P:new Float32Array(4000*6),dec:new Float32Array(DN*DS),nd:0,id:0,p
 function sangueRecebe(L){if(!L)return;for(const e of L){
  if(e[0]==='g'){if(SG.n>=4000)continue;const o=SG.n++*6;SG.P.set([e[1],e[2],e[3],e[4],e[5],e[6]],o)}
  else if(e[0]==='j'){for(let i=0;i<e[4]&&SG.n<4000;i++){const a=Math.random()*6.283,v=e[5]*(.4+Math.random()*.8),o=SG.n++*6;SG.P.set([e[1],e[2],e[3],Math.cos(a)*v,.5+Math.random()*1.2,Math.sin(a)*v],o)}}
+ else if(e[0]==='m')sangueChao(e[1],0,e[2],.05+Math.random()*.03,0,e[3]);          // mão ensanguentada apoiada no chão
  else if(e[0]==='r')sangueChao(e[1],0,e[2],e[5],10+((e[3]%6.2832)+6.2832)%6.2832,e[4]);          // borrão do arrasto
  else if(e[0]==='f')sangueChao(e[1],0,e[2],.15,1+((e[3]%6.2832)+6.2832)%6.2832,e[4])          // pegada de sangue
  else if(e[0]==='p'){const v=SG.pocas.get(e[1]);SG.pocas.set(e[1],[e[2],e[3]+.004,e[4],e[5],(e[1]*.618)%1,v?v[5]:SG.t,0])}}}
@@ -268,15 +269,15 @@ uniform float uLama;
 void main(){float a=atan(vQ.y,vQ.x),r=length(vQ),age=max(0.,uT-vS.y),L=uLama;
  if(vS.z>9.5){ // borrão do arrasto: listras no sentido do arrasto (pano e armadura raspando), falhas, bordas comidas
   vec2 p=vQ;float f=vS.x,n=vn(vWd.xz*9.),n2=vn(vWd.xz*3.+7.);
-  float borda=.45+.35*f+.3*(n-.5);if(abs(p.x)>borda||abs(p.y)>1.)discard;
-  if(n2<.38-.3*f)discard;}
+  float borda=.4+.35*f+.45*(n-.5),ponta=1.-.35*vn(vWd.xz*5.+2.);if(abs(p.x)>borda||abs(p.y)>ponta)discard;
+  if(n2<.42-.35*f||vn(vWd.xz*16.+5.)<.17-.17*f)discard;}
  else if(vS.z>.5){ // pegada: sola alongada, calcanhar e ponta; some aos poucos conforme o pé limpa
   vec2 p=vQ;float sola=length(vec2(p.x*1.15,(p.y-.15)*.75)),calc=length(vec2(p.x*1.3,(p.y+.55)*1.4));if(min(sola,calc)>.62)discard;
   if(vn(vWd.xz*14.)>vS.x*1.05+.15)discard;}
  else{float t=.72+.16*sin(a*3.+vS.x*40.)+.1*sin(a*7.+vS.x*17.)+L*.12*sin(a*13.+vS.x*29.);if(r>t)discard;}
  // fresco: vermelho vivo e molhado (brilho onde a luz bate); seca em alguns minutos: escurece para marrom
  float seco=smoothstep(20.,240.,age);
- vec3 c=mix(vec3(.34,.025,.025),vec3(.17,.035,.025),seco);if(r<.45&&vS.z<.5)c*=.85;if(vS.z>9.5)c*=.8+.25*vn(vWd.xz*6.);
+ vec3 c=mix(vec3(.34,.025,.025),vec3(.17,.035,.025),seco);if(r<.45&&vS.z<.5)c*=.85;if(vS.z>9.5)c*=.6+.45*vn(vWd.xz*6.)*(.6+.4*vS.x);
  if(seco<.5&&vn(vWd.xz*18.+3.)>.78)c=mix(c,vec3(.42,.04,.035),1.-seco*2.);   // molhado: um vermelho um pouco mais vivo onde a luz bate, sem clarear
  float terra=(.25+.6*L)*(.6+.4*vn(vWd.xz*7.+11.));c=mix(c,vec3(.15,.06,.04),terra);   // a terra bebe e escurece o sangue
  o=vec4(c*(sombra(vWd)>.5?.62:1.),1.);}`);
