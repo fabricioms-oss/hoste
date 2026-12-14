@@ -97,6 +97,7 @@ void main() {
 precision highp float; precision highp int;
 in vec2 lp; flat in ivec4 I; flat in vec4 F; flat in ivec4 W;
 flat in vec3 cTab, cArm, cSkin, cHair, cHorse, cDot; flat in vec2 SO; flat in ivec4 X2; flat in ivec4 X3; flat in ivec4 X4; flat in vec2 MV;
+uniform vec2 heraldry; // 0 padrão, 1 França, 2 Inglaterra
 uniform float aa, T, pass, detail, atlOn; uniform sampler2D ATL;
 uniform vec4 KA[16], KB[16], KC[16]; uniform vec3 TC[2];
 out vec4 o;
@@ -154,9 +155,15 @@ void arrowsIn(vec2 p, int n, float seed, float spread) {
     L(sE(R2(p - (s + d * .33), atan(d.x, d.y)), vec2(.026, .05)), vec3(.86, .84, .78));
   }
 }
+vec4 nationalPiece(vec4 pixels) {
+  float y = heraldry[I.z] == 2. ? 264. : 0.;
+  return (pixels + vec4(0., y, 0., y)) / vec4(1024.,512.,1024.,512.);
+}
 void headF(vec2 p, float helm, int bits, vec3 team) {
   if ((bits & 96) != 0) L(sE(p - vec2(0., -.1), vec2(.035, .11)), (bits & 64) != 0 ? GOLD : team * 1.15 + .12);
-  if (SPR && helm >= 2.) { P(vec2(.5 + p.x / .27, .5 - p.y / .27), RH); return; }
+  if (SPR && helm >= 2.) { if (heraldry[I.z] > 0.) P(vec2(.5 + p.x / .245, .5 - p.y / .29), nationalPiece(vec4(328.,8.,472.,168.)));
+    else P(vec2(.5 + p.x / .27, .5 - p.y / .27), RH);
+    return; }
   if (helm >= 2.) { L(sD(p, .118), STEEL * .92); L(max(abs(p.y - .075) - .008, abs(p.x) - .065), DARK); }
   else if (helm >= 1.) { L(sD(p, .113), STEEL); L(max(sD(p, .104), .072 - p.y), cSkin); }
   else { L(sD(p, .1), cHair); L(max(sD(p, .097), .05 - p.y), cSkin); }
@@ -518,11 +525,12 @@ precision mediump float; uniform vec4 c; out vec4 o; void main() { o = c; }`;
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const loc = {}; for (const n of names) loc[n] = gl.getUniformLocation(p, n); return { p, loc };
   }
-  const SP = prog(VS, FS, ['cam', 'res', 'z', 'dpr', 'al', 'T', 'fdt', 'pass', 'detail', 'corpse', 'KA', 'KB', 'KC', 'TC', 'aa', 'ATL', 'atlOn']);
+  const SP = prog(VS, FS, ['cam', 'res', 'z', 'dpr', 'al', 'T', 'fdt', 'pass', 'detail', 'corpse', 'KA', 'KB', 'KC', 'TC', 'aa', 'ATL', 'atlOn', 'heraldry']);
   // peças desenhadas do homem de armas (atlas 1024×512)
+  const heraldry = new Float32Array(2);
   const atl = { tex: gl.createTexture(), ok: 0 };
   { const im = new Image(); im.onload = () => { gl.bindTexture(gl.TEXTURE_2D, atl.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasAgincourt(im)); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); atl.ok = 1; };
     im.src = 'img/homem_de_armas.png'; }
@@ -595,6 +603,7 @@ precision mediump float; uniform vec4 c; out vec4 o; void main() { o = c; }`;
     m.kitVis.forEach((k, i) => { if (i >= 16) return;
       KA.set([k.type, WID[k.w] || 1, WID[k.w2] || WID[k.w] || 1, MID[k.mis] || 0], i * 4);
       KB.set([k.shield, k.head, k.torso, k.limb], i * 4); KC.set([k.horse, k.harm, 0, 0], i * 4); });
+    teams.forEach((t, i) => { heraldry[i] = t.key === 'ingleses' ? 2 : t.key === 'franceses' ? 1 : 0; });
     teams.forEach((t, i) => TCc.set(t.cor.map(v => v / 255), i * 3));
     // textura do sangue: só a área onde se luta, com o maior detalhe que cabe
     const zs = m.deployZones, x0 = Math.max(-m.W2, Math.min(zs[0].x0, zs[1].x0) - 100), x1 = Math.min(m.W2, Math.max(zs[0].x1, zs[1].x1) + 100);
@@ -652,7 +661,7 @@ precision mediump float; uniform vec4 c; out vec4 o; void main() { o = c; }`;
     gl.uniform2f(L.cam, cam.x, cam.y); gl.uniform2f(L.res, w, h); gl.uniform1f(L.z, z); gl.uniform1f(L.dpr, dpr); gl.uniform1f(L.al, al);
     gl.uniform1f(L.T, tPrev + (tCur - tPrev) * al); gl.uniform1f(L.fdt, Math.max(.001, tCur - tPrev)); gl.uniform1f(L.pass, pass); gl.uniform1f(L.detail, detail); gl.uniform1f(L.corpse, corpse);
     gl.uniform4fv(L.KA, KA); gl.uniform4fv(L.KB, KB); gl.uniform4fv(L.KC, KC); gl.uniform3fv(L.TC, TCc); gl.uniform1f(L.aa, 1 / (z * dpr));
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atl.tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(L.ATL, 1); gl.uniform1f(L.atlOn, atl.ok);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atl.tex); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(L.ATL, 1); gl.uniform1f(L.atlOn, atl.ok); gl.uniform2fv(L.heraldry, heraldry);
   }
   // desenha mortos, sombras e vivos; com poucos pixels por metro, volta ao ponto colorido de antes
   function draw(cam, z, dpr, w, h, al) {
