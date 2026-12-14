@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hoste · Exércitos</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#534934;color:#fff4dc;font:14px/1.45 system-ui}
+canvas{position:fixed;inset:0;touch-action:none}
+header,article,nav{position:fixed;background:#191a17f2;border:1px solid #ffffff30;border-radius:13px;padding:10px 14px;box-shadow:0 4px 18px #17130c30}
+header{left:10px;top:10px;pointer-events:none}
+b,h2{font:20px Georgia;color:#f6d69b;margin:0}b{letter-spacing:.16em;font-size:16px}
+small{display:block;color:#d7c8ac}
+nav{display:flex;gap:5px;padding:5px;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%)}
+button,select{background:#393931;color:inherit;border:0;border-radius:8px;padding:10px;font:inherit;min-height:40px}
+button{cursor:pointer}button:hover,#seguir{background:#edd19e;color:#211f18}
+article{left:10px;bottom:76px;width:min(350px,100% - 20px);max-height:36vh;overflow:auto}
+article button{float:right;margin-left:5px}
+#dados{white-space:pre-line;margin:8px 0 0}#alvo{position:fixed;pointer-events:none;border:2px solid #fff4b2;border-radius:50%;width:28px;height:16px;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #43351b}
+@media(max-width:450px){button,select{padding:7px;font-size:13px}}
+</style>
+<canvas id="c"></canvas><canvas id="mapa"></canvas><div id="alvo" hidden></div>
+<header><b>HOSTE</b>　<span id="total">Formando fileiras…</span>
+<small id="estado">Toque em uma pessoa para abrir a ficha</small></header>
+<form id="busca" style="position:fixed;right:10px;top:86px">
+<input id="numero" type="number" inputmode="numeric" min="1" required aria-label="Número do soldado" placeholder="Nº" style="width:78px;border:0;border-radius:8px;padding:10px;font-size:16px">
+<button>Localizar</button>
+<select id="camada" aria-label="Camada do campo"><option>Exércitos</option><option>Medo</option><option>Pressão</option></select></form>
+<article id="ficha" hidden><button id="fechar" aria-label="Fechar">×</button><button id="seguir">Seguir</button>
+<h2 id="nome"></h2><small id="origem"></small><div id="dados"></div></article>
+<nav><select aria-label="Novo cenário" id="escala"><option value="1000">1 mil</option><option value="5000">5 mil</option><option selected value="20000">20 mil</option></select>
+<button id="geral">Campo</button><button id="menos" aria-label="Afastar">−</button><button id="mais" aria-label="Aproximar">＋</button><button id="pausar">Pausar</button></nav>
+<script src="../js/nomes.js"></script>
+<script src="corpo.js"></script><script src="malha.js"></script><script src="render.js"></script>
+<script src="caixa.js"></script><script src="movimento.js"></script><script src="exercitos.js"></script>
+</html>

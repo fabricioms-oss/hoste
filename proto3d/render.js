@@ -235,10 +235,10 @@ function luzCam(){const sp=Math.max(.3,Math.sin(cam.pitch)),R=Math.max(halfW,hal
  const V=new Float32Array([r[0],u[0],-f[0],0,r[1],u[1],-f[1],0,r[2],u[2],-f[2],0,-dot(r,e),-dot(u,e),dot(f,e),1]),N=1,F=160;
  const P=new Float32Array([1/R,0,0,0,0,1/R,0,0,0,0,-2/(F-N),0,0,0,-(F+N)/(F-N),1]);LVP=M4.mul(P,V);return R}
 // mesma regra da tela: longe o homem é desenhado com as caixas, então a sombra dele também
-// qualidade máxima em qualquer zoom (pedido do Fabricio): sempre a malha completa, de perto e de longe
+// A vista de exércitos escolhe o nível por tamanho projetado. As outras mantêm a malha completa.
 function lodAgora(){return false}
 // nível da malha pelo tamanho do homem na tela (pixels da imagem baixa): 2 caixas (<22) · 1 média (<70) · 0 completa
-function nivelMalha(){return 0}
+function nivelMalha(){return lodMode}
 function sombraPassa(){if(!smFbo)smCria();luzCam();gl.bindFramebuffer(gl.FRAMEBUFFER,smFbo);gl.viewport(0,0,SMS,SMS);gl.clear(gl.DEPTH_BUFFER_BIT);
  gl.colorMask(false,false,false,false);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);
  gl.useProgram(pSm);const U=pSm.u;gl.uniformMatrix4fv(U.uVP,false,LVP);if(U.uArm)gl.uniform1i(U.uArm,armadura);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);if(U.uB)gl.uniform1i(U.uB,0);
