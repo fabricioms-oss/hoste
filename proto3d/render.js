@@ -28,6 +28,12 @@ function tecerTabardos(){
     const p=t?lis:leao;c.fill(p);c.stroke(p);c.restore();
    }
   }
+  // Couro, aplicações de latão e fivela sobre a própria roupa.
+  if(!t){c.fillStyle='#5f3622';c.fillRect(-.25,.445,.5,.029)}
+  c.translate(0,.512);c.rotate(.144);c.fillStyle='#663b27';c.fillRect(-.28,-.022,.56,.044);
+  c.fillStyle='#cc9b51';
+  for(let i=-5;i<=5;i++)c.fillRect(i*.045-.017,-.014,.034,.028);
+  c.fillStyle='#593829';c.fillRect(-.018,-.009,.036,.018);
   c.restore();
  }
  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -57,17 +63,18 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  bool vis=ly==0||(ly==1&&!A)||(ly==2&&A)||(ly==6&&H&&hk==0)||(ly==14&&H&&hk==2)||(ly==10&&H&&hk==0)||(ly==12&&H&&(hk==0||hk==2))||(ly==11&&H&&hk==1)||(ly==13&&H&&hk==3)
   ||(ly==9&&ros)||(ly==3&&cab>0&&!H)||(ly==7&&cab==2&&!H)||(ly==4&&bar>0&&bv)||(ly==8&&bar==2&&bv);
  bool cordao=ly==6&&m==5;
- if(cordao&&t!=0)vis=false;
+ bool disco=ly==2&&b==13&&m==5;
+ if((cordao&&t!=0)||(disco&&(t!=0||ak!=0)))vis=false;
  vLocal=aP;vDesign=0;
  if(ly==2&&m==2&&ak==0){
    vLocal.y+=b==1?.95:b==2?1.:1.2;
    vDesign=1+t;
  }else if(cordao)vDesign=3;
- else if(ly==12)vDesign=4;
+ else if(ly==12||(ly==2&&b==1&&m==1))vDesign=4;
  if(!vis){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0);vN=vec3(0,1,0);vM=0.;vWp=vec3(0);return;}
  float alt=.94+.12*hs(sd,5u),gx=.92+.2*hs(sd,6u),gb=.25*hs(sd,7u)*hs(sd,7u),gm=.9+.25*hs(sd,8u);
  mat4 M=bm(fl,b);    // ossos já vêm no espaço do homem
- vec3 p=(M*vec4(forma(aP,b,gx,gb,gm),1.)).xyz,n=mat3(M)*aN;
+ vec3 p=(M*vec4((b==1&&m==10&&ly==0)?aP:forma(aP,b,gx,gb,gm),1.)).xyz,n=mat3(M)*aN;
  if(aW.y>0.){mat4 Q=bm(fl,pb);p=mix(p,(Q*vec4(forma(aQ,pb,gx,gb,gm),1.)).xyz,aW.y);}
  p*=alt;float c=cos(iA.z),s=sin(iA.z);
  vec3 w=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+vec3(iA.x,0.,iA.y);n=normalize(vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z));
@@ -77,6 +84,7 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
 #endif
  vec3 col=m==2?uTeam[t*2]:m==5?uTeam[t*2+1]:m==6?uPele[int(hs(sd,9u)*3.99)]:m==7?(hs(sd,11u)<.15?uCab[5]:uCab[int(hs(sd,10u)*4.99)])
   :m==8?uCam[int(hs(sd,12u)*3.99)]:m==9?uCal[int(hs(sd,13u)*5.99)]:uMat[m];if(ly==2&&m<2&&ak>0)col=ak==1?mix(uMat[1],uMat[0],.35):uCam[2]*.85;
+ if(disco)col=uMat[0];
  if(vDesign>0)col=vec3(1.);
  int rg=(b==3||b==14)?0:(b==13||b==2||b==1)?1:(b==4||b==5||b==15)?2:(b==6||b==7||b==16)?3:(b==8||b==9||b==17)?4:(b==10||b==11||b==18)?5:-1;
  float sv=rg>=0?float((ib>>(4+3*rg))&7)/7.:0.;int pal=(ib>>22)&3;
@@ -88,7 +96,7 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  if((b==5||b==7)&&aP.y<-.2)sv=max(sv,sgM);    // mãos de quem apertou a ferida ou acabou com o caído na adaga
  if(sv>0.){float hv=hs(sd^uint(gl_VertexID*7919+b*131),17u);if(hv<sv*(pano?.95:.7))col=mix(col,hv<sv*.35?vec3(.24,.02,.02):vec3(.44,.03,.03),.92);}   // sangue: mais escuro onde encharcou    // sangue escorrido (por triângulo, como mancha)
  if(m==6&&pal>0)col=mix(col,vec3(.78,.77,.76),.16*float(pal));                                  // palidez de quem perdeu sangue
- if(mod(iB.z,2.)>.5)col=mix(col,vec3(1.,.93,.75),.65);if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=(m==0&&ly!=1)?1.:0.;}`;
+ if(mod(iB.z,2.)>.5)col=mix(col,vec3(1.,.93,.75),.65);if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=((m==0||disco)&&ly!=1)?1.:0.;}`;
 const pMan=prog(VS_MAN,
 // luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
 `in vec3 vLocal;flat in int vDesign;uniform sampler2D uCloth;
