@@ -263,24 +263,25 @@ void main(){vQ=aQ;vS=iS;vec2 q=aQ*iA.w;if(iS.z>9.5){float c=cos(iS.z-10.),s=sin(
 uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;uniform float uT;
 float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
 float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 uniform float uLama;
 void main(){float a=atan(vQ.y,vQ.x),r=length(vQ),age=max(0.,uT-vS.y),L=uLama;
  if(vS.z>9.5){ // borrão do arrasto: listras no sentido do arrasto (pano e armadura raspando), falhas, bordas comidas
-  vec2 p=vQ;float f=vS.x,col=h2(vec2(floor(p.x*7.+3.5),floor(vWd.x*3.)+floor(vWd.z*3.)*7.)),bw=h2(floor(vWd.xz*22.)+7.);
-  float borda=.62+.3*f+.18*(bw-.5);if(abs(p.x)>borda||abs(p.y)>1.)discard;
-  if(col>.25+.8*f)discard;if(bw>.45+.6*f-abs(p.x)*.35)discard;}
+  vec2 p=vQ;float f=vS.x,n=vn(vWd.xz*9.),n2=vn(vWd.xz*3.+7.);
+  float borda=.45+.35*f+.3*(n-.5);if(abs(p.x)>borda||abs(p.y)>1.)discard;
+  if(n2<.38-.3*f)discard;}
  else if(vS.z>.5){ // pegada: sola alongada, calcanhar e ponta; some aos poucos conforme o pé limpa
   vec2 p=vQ;float sola=length(vec2(p.x*1.15,(p.y-.15)*.75)),calc=length(vec2(p.x*1.3,(p.y+.55)*1.4));if(min(sola,calc)>.62)discard;
-  if(h2(floor(vWd.xz*40.))>vS.x*1.1)discard;}
+  if(vn(vWd.xz*14.)>vS.x*1.05+.15)discard;}
  else{float t=.72+.16*sin(a*3.+vS.x*40.)+.1*sin(a*7.+vS.x*17.)+L*.12*sin(a*13.+vS.x*29.);if(r>t)discard;}
  // fresco: vermelho vivo e molhado (brilho onde a luz bate); seca em alguns minutos: escurece para marrom
  float seco=smoothstep(20.,240.,age);
- vec3 c=mix(vec3(.46,.03,.03),vec3(.2,.035,.03),seco);if(r<.45&&vS.z<.5)c*=.8;if(vS.z>9.5)c*=.75+.35*h2(vec2(floor(vQ.x*7.+3.5),5.));
- if(seco<.5&&h2(floor(vWd.xz*55.)+3.)<.12)c=mix(c,vec3(.85,.35,.32),.6*(1.-seco*2.));   // brilho molhado
- float terra=L*(.55+.35*step(.5,h2(floor(vWd.xz*28.))));c=mix(c,vec3(.17,.07,.045),terra);
+ vec3 c=mix(vec3(.34,.025,.025),vec3(.17,.035,.025),seco);if(r<.45&&vS.z<.5)c*=.85;if(vS.z>9.5)c*=.8+.25*vn(vWd.xz*6.);
+ if(seco<.5&&vn(vWd.xz*18.+3.)>.78)c=mix(c,vec3(.42,.04,.035),1.-seco*2.);   // molhado: um vermelho um pouco mais vivo onde a luz bate, sem clarear
+ float terra=(.25+.6*L)*(.6+.4*vn(vWd.xz*7.+11.));c=mix(c,vec3(.15,.06,.04),terra);   // a terra bebe e escurece o sangue
  o=vec4(c*(sombra(vWd)>.5?.62:1.),1.);}`);
 const pSgP=prog(`layout(location=0)in vec3 aP;uniform mat4 uVP;uniform float uPs;void main(){gl_Position=uVP*vec4(aP,1.);gl_PointSize=uPs;}`,
-`out vec4 o;void main(){o=vec4(.5,.03,.03,1.);}`);
+`out vec4 o;void main(){o=vec4(.38,.025,.025,1.);}`);
 const sgDecBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferData(gl.ARRAY_BUFFER,(DN+600)*DS*4,gl.DYNAMIC_DRAW);
 const sgDecVAO=vao(()=>{buf(new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
  gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,DS*4,0);gl.vertexAttribDivisor(3,1);
