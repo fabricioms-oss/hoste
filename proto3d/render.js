@@ -66,10 +66,11 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  bool disco=ly==2&&b==13&&m==5;
  if((cordao&&t!=0)||(disco&&(t!=0||ak!=0)))vis=false;
  vLocal=aP;vDesign=0;
- if(ly==2&&m==2&&ak==0){
+ if(ly==2&&m==2&&ak<=1){
    vLocal.y+=b==1?.95:b==2?1.:1.2;
    vDesign=1+t;
- }else if(cordao)vDesign=3;
+ }else if(ly==10&&m==0)vDesign=5;
+ else if(cordao)vDesign=3;
  else if(ly==12||(ly==2&&b==1&&m==1))vDesign=4;
  if(!vis){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0);vN=vec3(0,1,0);vM=0.;vWp=vec3(0);return;}
  float alt=.94+.12*hs(sd,5u),gx=.92+.2*hs(sd,6u),gb=.25*hs(sd,7u)*hs(sd,7u),gm=.9+.25*hs(sd,8u);
@@ -85,7 +86,7 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  vec3 col=m==2?uTeam[t*2]:m==5?uTeam[t*2+1]:m==6?uPele[int(hs(sd,9u)*3.99)]:m==7?(hs(sd,11u)<.15?uCab[5]:uCab[int(hs(sd,10u)*4.99)])
   :m==8?uCam[int(hs(sd,12u)*3.99)]:m==9?uCal[int(hs(sd,13u)*5.99)]:uMat[m];if(ly==2&&m<2&&ak>0)col=ak==1?mix(uMat[1],uMat[0],.35):uCam[2]*.85;
  if(disco)col=uMat[0];
- if(vDesign>0)col=vec3(1.);
+ if(vDesign>0&&vDesign<5)col=vec3(1.);
  int rg=(b==3||b==14)?0:(b==13||b==2||b==1)?1:(b==4||b==5||b==15)?2:(b==6||b==7||b==16)?3:(b==8||b==9||b==17)?4:(b==10||b==11||b==18)?5:-1;
  float sv=rg>=0?float((ib>>(4+3*rg))&7)/7.:0.;int pal=(ib>>22)&3;
  // placa: o sangue de dentro só aparece onde escorre pelas juntas (perto da articulação), não na placa lisa
@@ -99,17 +100,28 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  if(mod(iB.z,2.)>.5)col=mix(col,vec3(1.,.93,.75),.65);if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=((m==0||disco)&&ly!=1)?1.:0.;}`;
 const pMan=prog(VS_MAN,
 // luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
-`in vec3 vLocal;flat in int vDesign;uniform sampler2D uCloth;
+`in vec3 vLocal;flat in int vDesign;uniform sampler2D uCloth;uniform vec3 uView;
 flat in vec3 vC;in vec3 vN;flat in float vM;in vec3 vWp;uniform vec3 uL;out vec4 o;uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;
 float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
-void main(){float l=dot(normalize(vN),uL);
- float lv=l>.45?1.:l>0.?.74:.52;if(vM>.5&&l>.88)lv=1.22;if(l>0.&&sombra(vWp)>.5)lv=min(lv,.6);vec3 color=vC;
+void main(){vec3 normal=normalize(vN);float l=dot(normal,uL);
+ float lv=l>.45?1.:l>0.?.74:.52;
+ if(vM>.5){
+   float brilho=max(0.,dot(normal,normalize(uL+uView)));
+   lv=.46+.67*max(0.,l)+.54*pow(brilho,24.)+.22*pow(max(0.,1.-abs(dot(normal,uView))),3.);
+ }
+ if(l>0.&&sombra(vWp)>.5)lv=min(lv,.6);
+ vec3 color=vC;
  if(vDesign==1||vDesign==2){
    vec2 uv=vec2(.25+.5*float(vDesign-1)+vLocal.x,(1.5-vLocal.y)*1.25);
    color*=texture(uCloth,uv).rgb;
  }else if(vDesign==3){
    float a=atan(vLocal.z+.018,vLocal.x)*14.+vLocal.y*90.;
    color*=mix(vec3(.65,.09,.08),vec3(.98,.89,.74),smoothstep(-.18,.18,sin(a)));
+ }else if(vDesign==5&&vLocal.z>.115){
+   // Pontos da viseira na própria superfície, sem pequenas caixas soltas.
+   vec2 cell=(vLocal.xy-vec2(-.068,.046))/.018;
+   if(all(greaterThan(cell,vec2(0.)))&&all(lessThan(cell,vec2(3.,4.))))
+     color*=smoothstep(.1,.27,length(fract(cell)-.5))*.86+.14;
  }else if(vDesign==4){
    vec2 st=vec2(vLocal.x+vLocal.z*.43,vLocal.y)*95.;
    float fade=1.-smoothstep(.25,.9,length(fwidth(st)));
@@ -288,7 +300,7 @@ function renderQ(alpha){camera();fill(alpha);
  gl.bindVertexArray(shVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,aliveVis);gl.disable(gl.BLEND);gl.depthMask(true);
  sangueDesenha();
  gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;gl.uniformMatrix4fv(U.uVP,false,VP);sombraUsa(pMan);gl.uniform3fv(U.uL,SOL);
- gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tabardos);gl.uniform1i(U.uCloth,4);
+ gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tabardos);gl.uniform1i(U.uCloth,4);gl.uniform3fv(U.uView,sc(camF,-1));
  gl.uniform3fv(U.uMat,MAT.flat());gl.uniform3fv(U.uPele,PELE.flat());gl.uniform3fv(U.uCab,CABELO.flat());gl.uniform3fv(U.uCam,CAMISA.flat());gl.uniform3fv(U.uCal,CALCA.flat());gl.uniform1i(U.uArm,armadura);gl.uniform3fv(U.uTeam,TEAM.flat());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
  const nv=nivelMalha(),useLod=nv===2;
  gl.bindVertexArray(manVAO);if(useLod)gl.drawElementsInstanced(gl.TRIANGLES,IM_LOD,gl.UNSIGNED_SHORT,0,visN);else desenhaGrupos(nv);gl.disable(gl.CULL_FACE);
