@@ -64,6 +64,11 @@ function ik2(S,T,pole,a,b,dmin){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1)
  const ca=(a*a+d*d-b*b)/(2*a*d),sa=Math.sqrt(Math.max(0,1-ca*ca));const p=ortho(pole,n,[0,-1,0]);
  const E=add(S,add(sc(n,a*ca),sc(p,a*sa)));const H=add(E,sc(nrm(sub(T,E)),b));return[E,H]}
 const BAKE_Z0=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1];
+// Encaixes de repouso só para o desenho. A simulação continua usando M.
+const bainhaVisual=[
+ M4.mul(M4.T(.207,.074,-.038),M4.mul(M4.RZ(.12),M4.RX(Math.PI+.42))),
+ M4.mul(M4.T(-.201,.035,.036),M4.mul(M4.RZ(-.13),M4.RX(Math.PI+.18)))
+];
 function bake(P){
  // queda: o corpo gira em volta dos pés na direção do empurrão (fd = direção no corpo, fa = quanto já tombou)
  // roll: giro do corpo em volta do próprio eixo (rolar de costas para de bruços); rz: desloca a raiz (o quadril fica onde está)
@@ -138,6 +143,8 @@ function bake(P){
  // arma que o homem não carrega: some do desenho (escala zero); a física continua sem ela
  const Z0=BAKE_Z0,esc=[];if(P.semAcha)esc[12]=1;if(!P.ml&&!P.temMalho)esc[21]=1;if(P.semEspada)esc[19]=1;if(!P.arco)esc[22]=1;
  const mdl=M.map((m,b)=>esc[b]?Z0:m);   // matrizes no espaço do homem, prontas para a GPU (sem multiplicar pela pelve lá)
+ if(!P.sw&&!esc[19])mdl[19]=M4.mul(pel,bainhaVisual[0]);
+ if(!P.dg&&!esc[20])mdl[20]=M4.mul(pel,bainhaVisual[1]);
  // relativas à pelve: só calculadas se alguém pedir (o desenho usa mdl)
  let rel=null;
  return{get rel(){if(!rel){const pi=M4.inv(pel);rel=M.map((m,b)=>esc[b]?Z0:b===1?pel:M4.mul(pi,m))}return rel},mdl,M,g2,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
