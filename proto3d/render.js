@@ -10,11 +10,38 @@ function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHAD
  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh)}
  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
  const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name.replace('[0]','')]=gl.getUniformLocation(p,a.name)}p.u=u;return p}
+// Uma textura compartilhada pelas duas hostes. Coordenadas da roupa em repouso,
+// projetadas de frente e de costas, sem placas flutuando sobre o tecido.
+function tecerTabardos(){
+ const cv=document.createElement('canvas');cv.width=cv.height=1024;
+ const c=cv.getContext('2d');
+ const lis=new Path2D('M0 20Q-7 14 -3 6C-25 8 -16 -18 -4 1Q-10 -9 0 -22Q10 -9 4 1C16 -18 25 8 3 6Q7 14 0 20M-10 2H10V6H-10Z');
+ const leao=new Path2D('M-15 -4L-21 -6L-18 -11L-19 -15L-13 -13L-9 -15L-7 -8Q2 -8 9 -4C25 -8 9 -15 7 -10C0 -13 8 -18 16 -15C28 -10 19 -3 14 -2L18 8L13 13H7L13 6L6 2L0 11H-6L0 3L-9 1L-17 13H-24L-16 3L-12 0L-25 -3L-25 -7Z');
+ for(let t=0;t<2;t++){
+  c.save();c.translate(256+512*t,0);c.scale(1024,1280);
+  c.fillStyle=t?'#193e76':'#f2e4ca';c.fillRect(-.25,0,.5,.8);
+  if(!t){c.fillStyle='#b22626';c.fillRect(-.032,0,.064,.8);c.fillRect(-.25,.278,.5,.06)}
+  c.fillStyle=t?'#edbc60':'#a32720';c.strokeStyle=t?'#ad7934':'#824326';c.lineWidth=1;
+  for(const y of t?[.21,.31,.41,.51,.61,.71]:[.216,.39]){
+   for(const x of t?(y===.31||y===.51||y===.71?[0,-.14,.14]:[-.078,.078]):[-.098,.098]){
+    c.save();c.translate(x,y);c.scale(t?.00172:.00235,.00165);
+    const p=t?lis:leao;c.fill(p);c.stroke(p);c.restore();
+   }
+  }
+  c.restore();
+ }
+ const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,cv);
+ gl.generateMipmap(gl.TEXTURE_2D);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ return tex;
+}
+const tabardos=tecerTabardos();
 const VS_MAN=`
 layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec2 aBM;layout(location=3)in vec4 iA;layout(location=4)in vec4 iB;
 layout(location=5)in vec3 aQ;layout(location=6)in vec3 aW;
 uniform highp sampler2D uB;uniform mat4 uVP;uniform vec3 uL;uniform vec3 uMat[11];uniform vec3 uTeam[4];uniform int uArm;
-uniform vec3 uPele[4];uniform vec3 uCab[6];uniform vec3 uCam[4];uniform vec3 uCal[6];flat out vec3 vC;out vec3 vN;flat out float vM;out vec3 vWp;
+uniform vec3 uPele[4];uniform vec3 uCab[6];uniform vec3 uCam[4];uniform vec3 uCal[6];flat out vec3 vC;out vec3 vN;flat out float vM;out vec3 vWp;out vec3 vLocal;flat out int vDesign;
 mat4 bm(int f,int b){int x=b*3;return transpose(mat4(texelFetch(uB,ivec2(x,f),0),texelFetch(uB,ivec2(x+1,f),0),texelFetch(uB,ivec2(x+2,f),0),vec4(0,0,0,1)));}
 float hs(uint s,uint k){uint h=s*747796405u+k*2891336453u+12345u;h^=h>>16;h*=2246822519u;h^=h>>13;h*=3266489917u;h^=h>>16;return float(h&65535u)/65535.;}
 // forma do corpo por soldado: largura do tronco, barriga, músculo dos membros (só o desenho; a física segue as caixas)
@@ -29,6 +56,14 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  int hk=ak>=2?3:int(hs(sd,21u)*2.99);bool ros=!H||hk>=2,bv=!H||hk==3;
  bool vis=ly==0||(ly==1&&!A)||(ly==2&&A)||(ly==6&&H&&hk==0)||(ly==14&&H&&hk==2)||(ly==10&&H&&hk==0)||(ly==12&&H&&(hk==0||hk==2))||(ly==11&&H&&hk==1)||(ly==13&&H&&hk==3)
   ||(ly==9&&ros)||(ly==3&&cab>0&&!H)||(ly==7&&cab==2&&!H)||(ly==4&&bar>0&&bv)||(ly==8&&bar==2&&bv);
+ bool cordao=ly==6&&m==5;
+ if(cordao&&t!=0)vis=false;
+ vLocal=aP;vDesign=0;
+ if(ly==2&&m==2&&ak==0){
+   vLocal.y+=b==1?.95:b==2?1.:1.2;
+   vDesign=1+t;
+ }else if(cordao)vDesign=3;
+ else if(ly==12)vDesign=4;
  if(!vis){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0);vN=vec3(0,1,0);vM=0.;vWp=vec3(0);return;}
  float alt=.94+.12*hs(sd,5u),gx=.92+.2*hs(sd,6u),gb=.25*hs(sd,7u)*hs(sd,7u),gm=.9+.25*hs(sd,8u);
  mat4 M=bm(fl,b);    // ossos já vêm no espaço do homem
@@ -42,6 +77,7 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
 #endif
  vec3 col=m==2?uTeam[t*2]:m==5?uTeam[t*2+1]:m==6?uPele[int(hs(sd,9u)*3.99)]:m==7?(hs(sd,11u)<.15?uCab[5]:uCab[int(hs(sd,10u)*4.99)])
   :m==8?uCam[int(hs(sd,12u)*3.99)]:m==9?uCal[int(hs(sd,13u)*5.99)]:uMat[m];if(ly==2&&m<2&&ak>0)col=ak==1?mix(uMat[1],uMat[0],.35):uCam[2]*.85;
+ if(vDesign>0)col=vec3(1.);
  int rg=(b==3||b==14)?0:(b==13||b==2||b==1)?1:(b==4||b==5||b==15)?2:(b==6||b==7||b==16)?3:(b==8||b==9||b==17)?4:(b==10||b==11||b==18)?5:-1;
  float sv=rg>=0?float((ib>>(4+3*rg))&7)/7.:0.;int pal=(ib>>22)&3;
  // placa: o sangue de dentro só aparece onde escorre pelas juntas (perto da articulação), não na placa lisa
@@ -55,10 +91,24 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  if(mod(iB.z,2.)>.5)col=mix(col,vec3(1.,.93,.75),.65);if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=(m==0&&ly!=1)?1.:0.;}`;
 const pMan=prog(VS_MAN,
 // luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
-`flat in vec3 vC;in vec3 vN;flat in float vM;in vec3 vWp;uniform vec3 uL;out vec4 o;uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;
+`in vec3 vLocal;flat in int vDesign;uniform sampler2D uCloth;
+flat in vec3 vC;in vec3 vN;flat in float vM;in vec3 vWp;uniform vec3 uL;out vec4 o;uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;
 float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
 void main(){float l=dot(normalize(vN),uL);
- float lv=l>.45?1.:l>0.?.74:.52;if(vM>.5&&l>.88)lv=1.22;if(l>0.&&sombra(vWp)>.5)lv=min(lv,.6);o=vec4(vC*lv,1.);}`);
+ float lv=l>.45?1.:l>0.?.74:.52;if(vM>.5&&l>.88)lv=1.22;if(l>0.&&sombra(vWp)>.5)lv=min(lv,.6);vec3 color=vC;
+ if(vDesign==1||vDesign==2){
+   vec2 uv=vec2(.25+.5*float(vDesign-1)+vLocal.x,(1.5-vLocal.y)*1.25);
+   color*=texture(uCloth,uv).rgb;
+ }else if(vDesign==3){
+   float a=atan(vLocal.z+.018,vLocal.x)*14.+vLocal.y*90.;
+   color*=mix(vec3(.65,.09,.08),vec3(.98,.89,.74),smoothstep(-.18,.18,sin(a)));
+ }else if(vDesign==4){
+   vec2 st=vec2(vLocal.x+vLocal.z*.43,vLocal.y)*95.;
+   float fade=1.-smoothstep(.25,.9,length(fwidth(st)));
+   st.x+=.5*mod(floor(st.y),2.);
+   color*=vec3(.24,.235,.22)+fade*.24*smoothstep(.19,.39,length(fract(st)-.5));
+ }
+ o=vec4(color*lv,1.);}`);
 const pGround=prog(`layout(location=0)in vec2 aG;uniform mat4 uVP;out vec2 vW;
 void main(){vW=aG;gl_Position=uVP*vec4(aG.x,0.,aG.y,1.);}`,
 `in vec2 vW;out vec4 o;
@@ -230,6 +280,7 @@ function renderQ(alpha){camera();fill(alpha);
  gl.bindVertexArray(shVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,aliveVis);gl.disable(gl.BLEND);gl.depthMask(true);
  sangueDesenha();
  gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;gl.uniformMatrix4fv(U.uVP,false,VP);sombraUsa(pMan);gl.uniform3fv(U.uL,SOL);
+ gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tabardos);gl.uniform1i(U.uCloth,4);
  gl.uniform3fv(U.uMat,MAT.flat());gl.uniform3fv(U.uPele,PELE.flat());gl.uniform3fv(U.uCab,CABELO.flat());gl.uniform3fv(U.uCam,CAMISA.flat());gl.uniform3fv(U.uCal,CALCA.flat());gl.uniform1i(U.uArm,armadura);gl.uniform3fv(U.uTeam,TEAM.flat());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
  const nv=nivelMalha(),useLod=nv===2;
  gl.bindVertexArray(manVAO);if(useLod)gl.drawElementsInstanced(gl.TRIANGLES,IM_LOD,gl.UNSIGNED_SHORT,0,visN);else desenhaGrupos(nv);gl.disable(gl.CULL_FACE);

@@ -67,7 +67,6 @@ prim(3,7,8,[[-.06,.02,.02,.07],[-.03,.045,.035,.075],[.01,.06,.05,.06]],'y');   
 prim(1,2,AR,[[-.235,.23,.174],[-.14,.21,.156],[-.05,.185,.13],[.03,.178,.13],[.09,.174,.124]],'y');                    // aba do tabardo
 prim(2,2,AR,[[-.03,.17,.12,0,0,.5],[.07,.168,.12],[.17,.18,.13],[.23,.185,.135]],'y');
 prim(13,2,AR,[[-.03,.185,.135,0,0,.5],[.08,.202,.149,.006],[.18,.212,.148,.005],[.25,.185,.125],[.3,.12,.09],[.33,.06,.055]],'y');
-caixa([13,5,0,.07,.152,.11,.36,.012],AR);caixa([2,5,0,.1,.137,.1,.24,.012],AR);caixa([1,5,0,-.08,.132,.11,.2,.012],AR); // faixa do tabardo
 prim(14,1,AR,[[-.04,.09,.085,0,0,.5],[.04,.075,.07],[.09,.06,.06]],'y');                                        // gorjal
 for(const s of[-1,1]){const cl=s<0?15:16,ar=s<0?4:6,fo=s<0?5:7,th=s<0?8:10,sh=s<0?9:11,ft=s<0?17:18;
  elip(ar,0,AR,[s*.012,.0,0],[.088,.075,.088]);                                                                 // espaldar
@@ -88,6 +87,8 @@ for(const s of[-1,1]){const cl=s<0?15:16,ar=s<0?4:6,fo=s<0?5:7,th=s<0?8:10,sh=s<
 //  13 chapéu de ferro dos arqueiros (tipo 3). Rosto aparece no bacinete aberto e no chapéu de ferro.
 // casco do bacinete: desce bem atrás e dos lados, ponta no alto puxada para trás
 prim(3,0,6,[[-.04,.104,.112,-.012],[.04,.116,.124,-.004],[.13,.119,.128,-.006],[.21,.1,.108,-.02],[.27,.06,.066,-.032],[.315,.018,.02,-.042],[.33,.002,.002,-.045]],'y');
+// Cordão inglês, camada do casco fechado. O shader omite o adorno francês.
+prim(3,5,6,[[.181,.105,.115,-.017],[.19,.127,.137,-.017],[.211,.125,.134,-.02],[.222,.098,.106,-.02]],'y',14);
 // bacinete aberto (tipo 2): mesmo casco, mas a borda da frente sobe e recua e o rosto fica de fora
 prim(3,0,14,[[-.04,.1,.1,-.065],[.04,.112,.108,-.06],[.13,.12,.126,-.026],[.21,.1,.108,-.024],[.27,.06,.066,-.034],[.315,.018,.02,-.042],[.33,.002,.002,-.045]],'y');
 // viseira de focinho: cone para a frente e um pouco para baixo, articulada dos lados; fendas dos olhos e furos de respiro
