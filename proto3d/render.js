@@ -66,13 +66,13 @@ uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;
 float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-void main(){vec2 q=floor(vW*3.)/3.;float n=vn(q*.07)*.55+vn(q*.5)*.3+h(q)*.15;
+void main(){vec2 q=vW;float n=vn(q*.07)*.5+vn(q*.5)*.25+vn(q*2.3)*.15+vn(q*9.)*.1;   // terreno contínuo: manchas grandes, torrões e grão fino, sem blocos
  float mud=max(smoothstep(.5,.65,vn(q*.04+7.)),(1.-smoothstep(4.,22.,abs(vW.y)))*.85);
- vec3 g=mix(vec3(.27,.37,.16),vec3(.36,.45,.2),n),md=mix(vec3(.27,.21,.13),vec3(.39,.3,.19),n);o=vec4(mix(g,md,step(.5,mud+n*.3-.15))*(sombra(vec3(vW.x,.02,vW.y))>.5?.5:1.),1.);}`);
+ vec3 g=mix(vec3(.27,.37,.16),vec3(.36,.45,.2),n),md=mix(vec3(.27,.21,.13),vec3(.39,.3,.19),n);o=vec4(mix(g,md,smoothstep(.42,.58,mud+n*.3-.15))*(sombra(vec3(vW.x,.02,vW.y))>.5?.5:1.),1.);}`);
 const pShadow=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;uniform mat4 uVP;out vec2 vQ;void main(){vQ=aQ;gl_Position=uVP*vec4(iA.x+aQ.x*.3,.01,iA.y+aQ.y*.3,1.);}`,
 `in vec2 vQ;out vec4 o;void main(){if(dot(vQ,vQ)>1.)discard;o=vec4(vec3(.82),1.);}`);
 const pPost=prog(`const vec2 V[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(V[gl_VertexID],0,1);}`,
-`uniform sampler2D uC;uniform highp sampler2D uD;uniform int uS;uniform int uF;uniform float uT;uniform float uZ;uniform highp sampler3D uLut;out vec4 o;
+`uniform sampler2D uC;uniform highp sampler2D uD;uniform int uS;uniform int uF;uniform float uT;uniform float uZ;uniform highp sampler3D uLut;uniform int uKs;out vec4 o;
 const float BY[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 void main(){ivec2 sz=textureSize(uC,0);ivec2 q=min(ivec2(gl_FragCoord.xy)/uS,sz-1);vec3 c=texelFetch(uC,q,0).rgb;
  if((uF&1)!=0){float d=texelFetch(uD,q,0).r;ivec2 m=sz-1;
@@ -80,7 +80,7 @@ void main(){ivec2 sz=textureSize(uC,0);ivec2 q=min(ivec2(gl_FragCoord.xy)/uS,sz-
   if(dm-d>uT)c*=.5;
   // escurecimento entre corpos (oclusão pela profundidade): vizinhos mais perto da câmera, entre 8 cm e 1,5 m, tapam a luz ambiente
   float oc=0.;const ivec2 K[8]=ivec2[8](ivec2(3,0),ivec2(-3,0),ivec2(0,3),ivec2(0,-3),ivec2(5,5),ivec2(-5,5),ivec2(5,-5),ivec2(-5,-5));
-  for(int i=0;i<8;i++){float e=(d-texelFetch(uD,clamp(q+K[i],ivec2(0),m),0).r)*uZ;oc+=e>.08&&e<1.5?1.:0.;}
+  for(int i=0;i<8;i++){float e=(d-texelFetch(uD,clamp(q+K[i]*uKs,ivec2(0),m),0).r)*uZ;oc+=e>.08&&e<1.5?1.:0.;}
   if(d<.9999)c*=1.-.32*smoothstep(2.,7.,oc);}
  if((uF&2)!=0)c+=(BY[(q.x&3)+(q.y&3)*4]/16.-.47)*.07;
  if((uF&4)!=0)c=texture(uLut,clamp(c,0.,1.)*(31./32.)+.5/32.).rgb;
@@ -165,9 +165,10 @@ function luzCam(){const sp=Math.max(.3,Math.sin(cam.pitch)),R=Math.max(halfW,hal
  const V=new Float32Array([r[0],u[0],-f[0],0,r[1],u[1],-f[1],0,r[2],u[2],-f[2],0,-dot(r,e),-dot(u,e),dot(f,e),1]),N=1,F=160;
  const P=new Float32Array([1/R,0,0,0,0,1/R,0,0,0,0,-2/(F-N),0,0,0,-(F+N)/(F-N),1]);LVP=M4.mul(P,V);return R}
 // mesma regra da tela: longe o homem é desenhado com as caixas, então a sombra dele também
-function lodAgora(){const pxMan=1.8/(2*halfH)*lowH;return lodMode===1||(lodMode===0&&pxMan<22)}
+// qualidade máxima em qualquer zoom (pedido do Fabricio): sempre a malha completa, de perto e de longe
+function lodAgora(){return false}
 // nível da malha pelo tamanho do homem na tela (pixels da imagem baixa): 2 caixas (<22) · 1 média (<70) · 0 completa
-function nivelMalha(){const pxMan=1.8/(2*halfH)*lowH;return lodMode===1||(lodMode===0&&pxMan<22)?2:pxMan<70?1:0}
+function nivelMalha(){return 0}
 function sombraPassa(){if(!smFbo)smCria();luzCam();gl.bindFramebuffer(gl.FRAMEBUFFER,smFbo);gl.viewport(0,0,SMS,SMS);gl.clear(gl.DEPTH_BUFFER_BIT);
  gl.colorMask(false,false,false,false);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);
  gl.useProgram(pSm);const U=pSm.u;gl.uniformMatrix4fv(U.uVP,false,LVP);if(U.uArm)gl.uniform1i(U.uArm,armadura);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);if(U.uB)gl.uniform1i(U.uB,0);
@@ -178,11 +179,12 @@ function sombraUsa(p){gl.uniformMatrix4fv(p.u.uLVP,false,LVP);gl.uniform1i(p.u.u
 
 // alvo de baixa resolução
 let lodMode=0,flags=5,visN=0,aliveVis=0,lastTris=0;
-let pix=2,lowW=0,lowH=0,postFbo=null,postTex=null,fbo=null,colTex=null,depTex=null;
+// resolução cheia da tela (pixels reais do aparelho, até 2× nos de alta densidade): sem pixelado, em qualquer zoom
+let pix=1/Math.min(2,self.devicePixelRatio||1),lowW=0,lowH=0,postFbo=null,postTex=null,fbo=null,colTex=null,depTex=null;
 function texNearest(){for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
 function resize(){lowW=Math.max(64,Math.floor(innerWidth/pix));lowH=Math.max(48,Math.floor(innerHeight/pix));
- cv.width=lowW*pix;cv.height=lowH*pix;cv.style.width=cv.width+'px';cv.style.height=cv.height+'px';
+ cv.width=lowW;cv.height=lowH;cv.style.width=Math.round(lowW*pix)+'px';cv.style.height=Math.round(lowH*pix)+'px';
  if(fbo){gl.deleteFramebuffer(fbo);gl.deleteTexture(colTex);gl.deleteTexture(depTex)}
  if(postFbo){gl.deleteFramebuffer(postFbo);gl.deleteTexture(postTex)}
  postTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,postTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,lowW,lowH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);texNearest();
@@ -235,7 +237,7 @@ function renderQ(alpha){camera();fill(alpha);
  gl.bindFramebuffer(gl.FRAMEBUFFER,postFbo);gl.viewport(0,0,lowW,lowH);gl.disable(gl.DEPTH_TEST);
  gl.useProgram(pPost);const Q=pPost.u;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,colTex);gl.uniform1i(Q.uC,0);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depTex);gl.uniform1i(Q.uD,1);gl.uniform1i(Q.uS,1);gl.uniform1i(Q.uF,flags);
- gl.uniform1f(Q.uT,.35/(FAR-NEAR));gl.uniform1f(Q.uZ,QL.n<4?FAR-NEAR:0);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_3D,lutTex);gl.uniform1i(Q.uLut,2);
+ gl.uniform1i(Q.uKs,Math.max(1,Math.round(2/pix)));gl.uniform1f(Q.uT,.35/(FAR-NEAR));gl.uniform1f(Q.uZ,QL.n<4?FAR-NEAR:0);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_3D,lutTex);gl.uniform1i(Q.uLut,2);
  gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0);
  // pós feito na resolução baixa (cada texel = um bloco de pix×pix); só amplia na tela
  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,postFbo);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);gl.blitFramebuffer(0,0,lowW,lowH,0,0,cv.width,cv.height,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
@@ -295,7 +297,7 @@ function sangueDesenha(){const t=performance.now(),dt=Math.min(.05,(t-(SG.last||
  let n=0;for(const p of SG.pocas.values()){if(n>=600)break;sgTmp.set(p,n*DS);n++}sgTmp.set(SG.dec.subarray(0,SG.nd*DS),n*DS);n+=SG.nd;
  if(n){gl.useProgram(pSgD);gl.uniformMatrix4fv(pSgD.u.uVP,false,VP);gl.uniform1f(pSgD.u.uLama,typeof P!=='undefined'&&P.lama||0);gl.uniform1f(pSgD.u.uT,SG.t);sombraUsa(pSgD);gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,sgTmp,0,n*DS);
   gl.bindVertexArray(sgDecVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,n)}
- if(SG.n){gl.useProgram(pSgP);gl.uniformMatrix4fv(pSgP.u.uVP,false,VP);gl.uniform1f(pSgP.u.uPs,Math.max(1,Math.min(3,.03/(2*halfH/lowH))));
+ if(SG.n){gl.useProgram(pSgP);gl.uniformMatrix4fv(pSgP.u.uVP,false,VP);gl.uniform1f(pSgP.u.uPs,Math.max(1,Math.min(8,.03/(2*halfH/lowH))));
   gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,SG.P,0,SG.n*6);gl.bindVertexArray(sgPtVAO);gl.drawArrays(gl.POINTS,0,SG.n)}}
 function sangueLimpa(){SG.n=0;SG.nd=0;SG.id=0;SG.t=0;SG.pocas.clear()}
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='c')armadura^=1});  // C: mostra o corpo sem armadura (só o desenho)
