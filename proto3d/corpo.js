@@ -123,7 +123,23 @@ function bake(P){
  const fw=M4.v(tor,[0,0,1]),up=M4.v(tor,[0,1,0]);
  // braço: a clavícula sobe e recua quando a mão vai alto ou para trás (mão atrás da orelha), e o ombro vai junto
  const haste=!P.hRb&&!P.hR&&!P.hLb&&!P.hL;
+ const invTor=M4.inv(tor);
  const arm=(side,T,pole,cb)=>{const C=M4.p(tor,[side*.04,.2,0]);const S0=M4.p(tor,[side*.22,.22,0]);
+  // Contorna a quina do peito no referencial do tórax. Um alvo atrás
+  // do corpo deve passar pelo lado do próprio ombro.
+  const Tl=M4.p(invTor,T),x=side*Tl[0],z=Tl[2];
+  if(x<.31&&z<.24&&Tl[1]<.52){
+   const apoio=clampR(((P.fa||0)-1.1)/.3,0,1)*clampR((.25-T[1])/.09,0,1);
+   const peso=(1-apoio)*clampR((.52-Tl[1])/.2,0,1);
+   const canto=clampR((x-z+.23)/.5,0,1);
+   const dx=(.31-x)/Math.max(.001,canto),dz=(.24-z)/Math.max(.001,1-canto);
+   const d=dx*dz/Math.sqrt(dx*dx+dz*dz);
+   Tl[0]+=side*d*canto*peso;
+   Tl[2]+=d*(1-canto)*peso;
+   T=M4.p(tor,Tl);
+  }
+  const limite=Math.min(.105,-Tl[1]*.55-.025)-Math.max(0,Tl[2]-.26)*2;
+  if(side*Tl[0]<limite){Tl[0]=side*limite;T=M4.p(tor,Tl)}
   const hi=clampR((dot(sub(T,S0),up)+.05)/.45,0,1),back=clampR(-dot(sub(T,S0),fw)/.35,0,1);
   const recuo=side===P.ladoOmbro?(P.reacaoOmbro||0):0;
   const el=.42*hi+Math.abs(recuo)*.35,rt=.35*back+recuo;
@@ -132,9 +148,16 @@ function bake(P){
   // o cotovelo nunca aponta para dentro do corpo (abdução/adução horizontal do ombro): componente para fora mínima
   // mão que cruza para o outro lado do corpo (mão da frente na haste sobre o ombro oposto): o cotovelo vai para a frente
   // e para baixo, o antebraço sobe em pé diante do peito — não atravessa o rosto na horizontal
-  const Tl=M4.p(M4.inv(tor),T),cruza=clampR((.12-Tl[0]*side)/.22,0,1)*clampR((Tl[1]+.1)/.3,0,1);
+  const cruza=clampR((.12-Tl[0]*side)/.22,0,1)*clampR((Tl[1]+.1)/.3,0,1);
   let pl=add(sc(pole,1-hi),sc([side*.85,.3,-.12],hi));pl=add(sc(pl,1-cruza),sc([side*.15,-.55,.8],cruza));if(pl[0]*side<.1)pl=[side*.1,pl[1],pl[2]];pl=nrm(pl);
-  const plW=M4.v(tor,pl),S=M4.p(cl,[side*.18,.02,0]),[E,H]=ik2(S,T,plW,LA,LB,ROM.elbowMin);
+  const S=M4.p(cl,[side*.18,.02,0]),axis=nrm(sub(T,S));
+  // Oriente a dobra pelo lado externo quando a direção da mão coincide
+  // com o polo. A projeção pura troca de sinal nessa singularidade.
+  const frente=clampR((.24-side*Tl[0])/.19,0,1);
+  const fora=M4.v(tor,[side,0,0]),base=M4.v(tor,add(pl,[side*.42,0,1.65*frente]));
+  const lateral=ortho(fora,axis,fw),proj=sub(base,sc(axis,dot(base,axis)));
+  const plW=nrm(add(proj,sc(lateral,Math.max(0,.32-dot(proj,lateral))*clampR(2*(1-Math.abs(dot(axis,fora))),0,1))));
+  const [E,H]=ik2(S,T,plW,LA,LB,ROM.elbowMin);
   // orientação das caixas do braço pelo plano do cotovelo (antes era pela frente do tórax: com o braço apontado
   // para a frente a referência sumia e a caixa girava de repente — o "braço enrolando")
   // antebraço: a mão segura a haste, então o giro do antebraço (pronação/supinação) segue a haste

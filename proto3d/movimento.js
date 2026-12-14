@@ -43,17 +43,18 @@ function estabilizaBraco(M,b,ant,dt){
    }
    const e=add(S,giro(sub(E,S)));for(let k=0;k<3;k++)B[12+k]=e[k];
   }
-  // Limita a rolagem visual do punho inclusive quando os eixos se alinham.
-  const y=B.slice(4,7),z=B.slice(8,11),ref=ortho(ant.z,y,z);
-  const roll=clampR(Math.atan2(dot(y,crs(ref,z)),dot(ref,z)),-7*dt,7*dt);
-  const novo=add(sc(ref,Math.cos(roll)),sc(crs(y,ref),Math.sin(roll))),x=crs(y,novo);
-  for(let k=0;k<3;k++){B[k]=x[k];B[8+k]=novo[k]}
+  // Limita a rotação axial do braço e do antebraço inclusive quando os eixos se alinham.
+  for(const mat of [A,B]){
+   const y=mat.slice(4,7),z=mat.slice(8,11),ref=ortho(mat===A?ant.za:ant.z,y,z);
+   const roll=clampR(Math.atan2(dot(y,crs(ref,z)),dot(ref,z)),-7*dt,7*dt);
+   const novo=add(sc(ref,Math.cos(roll)),sc(crs(y,ref),Math.sin(roll))),x=crs(y,novo);
+   for(let k=0;k<3;k++){mat[k]=x[k];mat[8+k]=novo[k]}
+  }
  }
- return {polo:ortho(sub(B.slice(12,15),S),axis,polo),z:B.slice(8,11)};
+ return {za:A.slice(8,11),polo:ortho(sub(B.slice(12,15),S),axis,polo),z:B.slice(8,11)};
 }
 
 function poseVisual(m,p,r,t){
- if(m.down){m.visual=null;return r.mdl}
  const q=respostaLocal(m,p,t),M=q===p?r.mdl:bake(q).mdl;
  const ant=m.visual,dt=ant?t-ant.t:0;
  // mdl compartilha as matrizes físicas até a primeira correção.
