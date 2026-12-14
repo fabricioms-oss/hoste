@@ -144,7 +144,19 @@ function respirar(m,dt){
  const r=m.respiracao||(m.respiracao={fase:((m.idx||0)*2.4)%6.283185,esforco:0});
  const falta=clampR(1-m.stam,0,1);
  const ritmo=Math.min(1,Math.hypot(m.vx,m.vz)/3);
- const alvo=Math.min(1,falta+.32*ritmo);
+ // Dois grupos independentes. A taxa de recuperação é menor que a de esforço.
+ const f=m.fadiga||(m.fadiga={pernas:0,bracos:0});
+ const arrasta=m.down&&m.chao==='arrasta',levanta=m.down&&m.chao==='levanta';
+ const cargaP=m.down?(levanta?.85:arrasta?.25:0):Math.min(1,ritmo+.35*(m.tropeco>0));
+ const cargaB=m.down?(arrasta?.9:levanta?.65:0):m.resgata?.95:Math.min(1,Math.abs(m.waz||0)*.12+Math.abs(m.wel||0)*.1+.08*ritmo);
+ const taxa=1+.6*falta;
+ function acumular(valor,carga){
+  const subir=carga*taxa/24,descer=(1-carga)/36,k=subir+descer;
+  return valor+(subir/k-valor)*(1-Math.exp(-dt*k));
+ }
+ f.pernas=acumular(f.pernas,cargaP);
+ f.bracos=acumular(f.bracos,cargaB);
+ const alvo=Math.min(1,falta+.32*ritmo+.15*Math.max(f.pernas,f.bracos));
  r.esforco+=(alvo-r.esforco)*(1-Math.exp(-dt/(alvo>r.esforco?.8:3)));
  r.fase=(r.fase+dt*2*Math.PI*(.24+.44*r.esforco))%(2*Math.PI);
 }
@@ -152,8 +164,12 @@ function poseRespirada(m,p){
  const r=m.respiracao;
  if(!r||m.down||m.ajoelha||m.senta||m.tropeco>0||m.trans&&m.trans.t<m.trans.dur)return p;
  const e=r.esforco,onda=Math.sin(r.fase);
- const curva=.12*e*e-(.009+.035*e)*onda;
+ const pernas=m.fadiga?.pernas||0,bracos=m.fadiga?.bracos||0;
+ const curva=.045*pernas+.12*e*e-(.009+.035*e)*onda;
  const q={...p,tp:p.tp+curva,np:p.np-.64*curva};
- q.ombrosResp=(.002+.009*e)*onda-.012*e*e;
+ // Flexão e tremor discretos, com fase individual e sem sorteios da simulação.
+ q.py-=.025*pernas*pernas;
+ q.clavicula+=.014*bracos*bracos*Math.sin(9*r.fase);
+ q.ombrosResp=-.022*bracos+(.002+.009*e)*onda-.012*e*e;
  return q;
 }

@@ -76,21 +76,22 @@ function overlay(){if(ov.width!==cv.width||ov.height!==cv.height){ov.width=cv.wi
  ox2.globalAlpha=1}
 // o quadro usa o último retrato que chegou do processo da simulação
 function fill(){if(!S){visN=aliveVis=0;return}
- if(novo){novo=false;ossosSobe(S.bones,S.n);inst.set(S.inst.subarray(0,S.visN*8));W.postMessage({ack:1})}
+ if(novo){novo=false;ossosSobe(S.bones,S.visN);inst.set(S.inst.subarray(0,S.visN*8));W.postMessage({ack:1})}
  visN=S.visN;aliveVis=S.aliveVis}
 const hud=document.getElementById('hud');let last=performance.now(),fr=0,ft=0,fps=0;
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  vista();
  const chave=[cam.x,cam.z,cam.zoom,cam.yaw,cam.pitch,cv.width,cv.height].join('/');
  const mudou=chave!==ultimaVista;
- if(paused&&!novo&&!mudou){requestAnimationFrame(loop);return}
+ ft+=dt;
+ if(!novo&&!mudou){requestAnimationFrame(loop);return}
  render(1);
  if(mudou){
   ultimaVista=chave;
   W.postMessage({cam:{e:camE,r:camR,u:camU,hw:halfW,hh:halfH}});
  }
  overlay();
- fr++;ft+=dt;if(ft>.5){fps=fr/ft;fr=ft=0;hud.textContent=`FPS ${fps.toFixed(0)}   ${medeTexto()}   `+(S?S.hud:'')}
+ fr++;if(ft>.5){fps=fr/ft;fr=ft=0;hud.textContent=`FPS ${fps.toFixed(0)}   ${medeTexto()}   `+(S?S.hud:'')}
  requestAnimationFrame(loop)}
 resize();cam.zoom=7;cam.x=0;cam.z=0;requestAnimationFrame(loop);
 </script><button id="ui" title="mostrar/esconder painéis">☰</button>

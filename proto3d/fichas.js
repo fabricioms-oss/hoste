@@ -10,7 +10,7 @@ function prepararFichas(){
 function fichaAtual(m){
  if(!m)return null;
  const coragem=Math.max(0,Math.min(1,P.coragem+m.cdev));
- return {nome:m.identidade.nome,lugar:m.identidade.lugar,team:m.team,papel:PAPEIS[m.papel],
+ return {fadiga:m.fadiga,nome:m.identidade.nome,lugar:m.identidade.lugar,team:m.team,papel:PAPEIS[m.papel],
   estado:m.down?m.chao:m.flee?'em fuga':m.congela>0?'paralisado':m.stun>0?'atordoado':m.st,
   medo:m.fear,folego:m.stam,sangue:m.sangue,sangrando:m.chao!=='morto'&&m.sangra>.0005,
   coragem,disciplina:m.disc,equilibrio:m.equil,pressao:m.press,feridas:m.ff,

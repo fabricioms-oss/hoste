@@ -11,6 +11,7 @@ function exibirFicha(){
  const feridas=Object.entries(f.feridas).filter(([,v])=>v>0).map(([k,v])=>locais[k]+' '+pc(v));
  const linhas=[(f.team?'França':'Inglaterra')+' · '+f.papel+' · '+f.estado,
   'Fôlego '+pc(f.folego)+' · Medo '+pc(f.medo)+' · Coragem '+pc(f.coragem),
+  'Fadiga · braços '+pc(f.fadiga?.bracos||0)+' · pernas '+pc(f.fadiga?.pernas||0),
   'Equilíbrio '+pc(f.equilibrio)+(f.disciplina!=null?' · Disciplina '+pc(f.disciplina):''),
   'Sangue '+pc(f.sangue)+(f.sangrando?' · Sangrando':''),
   ...(feridas.length?[feridas.join(' · ')]:[]),
