@@ -169,10 +169,14 @@ void headF(vec2 p, float helm, int bits, vec3 team) {
   else { L(sD(p, .1), cHair); L(max(sD(p, .097), .05 - p.y), cSkin); }
 }
 void torso(vec2 pt, float armor, float wnd, float seed) {
-  L(sE(pt, vec2(.25 + (armor >= 3. ? .02 : 0.), .145)), cArm);
-  if (armor >= 3. && !SPR) { L(sE(pt - vec2(-.17, .02), vec2(.08, .085)), cArm * 1.13); L(sE(pt - vec2(.17, .02), vec2(.08, .085)), cArm * 1.13); }
-  L(sE(pt - vec2(0., -.01), armor >= 2. ? vec2(.2, .125) : vec2(.16, .115)), cTab);
-  if (SPR) P(vec2(.5 + pt.x / .58, .45 - pt.y / .236), RB);
+  if (SPR && heraldry[I.z] > 0.) {
+    P(vec2(.5 + pt.x / .61, .45 - pt.y / .35), nationalPiece(vec4(656.,8.,976.,188.)));
+  } else {
+    L(sE(pt, vec2(.25 + (armor >= 3. ? .02 : 0.), .145)), cArm);
+    if (armor >= 3. && !SPR) { L(sE(pt - vec2(-.17, .02), vec2(.08, .085)), cArm * 1.13); L(sE(pt - vec2(.17, .02), vec2(.08, .085)), cArm * 1.13); }
+    L(sE(pt - vec2(0., -.01), armor >= 2. ? vec2(.2, .125) : vec2(.16, .115)), cTab);
+    if (SPR) P(vec2(.5 + pt.x / .58, .45 - pt.y / .236), RB);
+  }
   if (wnd >= 2.) { float m = vn(pt * 11. + seed * 37.); L(max(sE(pt, vec2(.22, .13)), ((wnd >= 3. ? .42 : .6) - m) * .12), BLOOD); }
 }
 // dois segmentos de comprimento A ligando a e b; a junta dobra para o lado 'side' (cinemática inversa de dois ossos)
