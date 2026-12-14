@@ -136,3 +136,24 @@ function poseVisual(m,p,r,t){
  m.visual.cervical=recuoCervical(M,ant&&ant.cervical,dt);
  return M;
 }
+
+// A fase acompanha o relógio da batalha inclusive fora da câmera.
+// Ganhos visuais de esforço, sem alterar contatos ou decisões.
+function respirar(m,dt){
+ if(m.chao==='morto'||m.chao==='ko')return;
+ const r=m.respiracao||(m.respiracao={fase:((m.idx||0)*2.4)%6.283185,esforco:0});
+ const falta=clampR(1-m.stam,0,1);
+ const ritmo=Math.min(1,Math.hypot(m.vx,m.vz)/3);
+ const alvo=Math.min(1,falta+.32*ritmo);
+ r.esforco+=(alvo-r.esforco)*(1-Math.exp(-dt/(alvo>r.esforco?.8:3)));
+ r.fase=(r.fase+dt*2*Math.PI*(.24+.44*r.esforco))%(2*Math.PI);
+}
+function poseRespirada(m,p){
+ const r=m.respiracao;
+ if(!r||m.down||m.ajoelha||m.senta||m.tropeco>0||m.trans&&m.trans.t<m.trans.dur)return p;
+ const e=r.esforco,onda=Math.sin(r.fase);
+ const curva=.12*e*e-(.009+.035*e)*onda;
+ const q={...p,tp:p.tp+curva,np:p.np-.64*curva};
+ q.ombrosResp=(.002+.009*e)*onda-.012*e*e;
+ return q;
+}

@@ -171,7 +171,7 @@ function bake(P){
   const hi=clampR((dot(sub(T,S0),up)+.05)/.45,0,1),back=clampR(-dot(sub(T,S0),fw)/.35,0,1);
   const recuo=side===P.ladoOmbro?(P.reacaoOmbro||0):0;
   const el=.42*hi+Math.abs(recuo)*.35,rt=.35*back+recuo;
-  const cl=M4.mul(tor,M4.mul(M4.T(side*.04,.2,0),M4.mul(M4.RY(side*rt+(P.clavicula||0)),M4.RZ(side*el))));M[cb]=cl;
+  const cl=M4.mul(tor,M4.mul(M4.T(side*.04,.2+(P.ombrosResp||0),0),M4.mul(M4.RY(side*rt+(P.clavicula||0)),M4.RZ(side*el))));M[cb]=cl;
   // cotovelo: com a mão baixa aponta para baixo e para trás; com a mão acima do ombro abre para o lado e sobe (como no golpe de cima real)
   // o cotovelo nunca aponta para dentro do corpo (abdução/adução horizontal do ombro): componente para fora mínima
   // mão que cruza para o outro lado do corpo (mão da frente na haste sobre o ombro oposto): o cotovelo vai para a frente

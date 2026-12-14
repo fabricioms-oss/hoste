@@ -29,7 +29,8 @@ function enviar(){const n=men.length,bones=new Float32Array(Math.max(1,n)*NB*12)
  for(let pass=0;pass<2;pass++)for(let i=0;i<n;i++){const m=men[i];if(m.down!==(pass===1)||!visivel(m))continue;
   // O desenho pode ler a pose física deste passo, sem renovar as caixas por visibilidade.
   const cache=m.poseFisica?.t===simT?m.poseFisica:null;
-  const p=cache?cache.p:poseDe(m),r=cache?cache.r:bake(p);
+  const base=cache?cache.p:poseDe(m),p=poseRespirada(m,base);
+  const r=cache&&p===base?cache.r:bake(p);
   const visual=poseVisual(m,p,{mdl:r.mdl.slice()},simT);
   for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=((i*NB+b)*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
   const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team+2*(i%2048);inst[o+4]=i;inst[o+5]=i;inst[o+6]=(m.flash>0?1:0)+2*(m.armaSg|0)+16*Math.round(m.maoSg||0);inst[o+7]=(m.down&&m.fall>=1?1:0)+(m.elmo===false?2:0)+4*Math.max(0,['placa','malha','gambeson','nenhuma'].indexOf(armDe(m)))+bitsSangue(m);q++;if(pass===0)alive=q}
@@ -44,7 +45,7 @@ function reiniciar(){
 }
 function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
  if(!pausado&&men.length){const t0=performance.now();saldo+=dt;
-  while(saldo>=1/30){passoCaixa(1/30);atualizarFeridas();saldo-=1/30}
+  while(saldo>=1/30){passoCaixa(1/30);for(const m of men)respirar(m,P.tempo/30);atualizarFeridas();saldo-=1/30}
   msMed+=(performance.now()-t0-msMed)*.1}
  if(livre&&men.length&&(!pausado||atualizar)){livre=false;atualizar=false;enviar()}
  setTimeout(tick,Math.max(0,1000/30-(performance.now()-now)))}   // simulação a 30 Hz: o resto do tempo fica para o desenho
