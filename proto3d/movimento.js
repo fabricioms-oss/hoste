@@ -25,24 +25,62 @@ function respostaLocal(m,p,t){
  return q;
 }
 
+// Esferas internas do corpo com margem para o raio do braço.
+// O ponto mais próximo no segmento cobre também colisões entre as juntas.
+function invasao(P,Q,C,r){
+ const x=Q[0]-P[0],y=Q[1]-P[1],z=Q[2]-P[2];
+ const a=C[0]-P[0],b=C[1]-P[1],c=C[2]-P[2];
+ const t=clampR((a*x+b*y+c*z)/(x*x+y*y+z*z||1),0,1);
+ const d2=(a-t*x)**2+(b-t*y)**2+(c-t*z)**2;
+ return d2<r*r?(r-Math.sqrt(d2))**2:0;
+}
+function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
+ const base=clampR(ang,-limite,limite)-ang;
+ function avaliar(e){
+  let soma=0;
+  for(const [c,r] of volumes)soma+=invasao(S,e,c,r)+invasao(e,H,c,r);
+  if(anterior)soma+=.003*Math.max(0,len(sub(e,anterior))-4.5*dt)**2;
+  return soma;
+ }
+ if(!base&&avaliar(E)<1e-7)return 0;
+ const meio=add(S,sc(axis,dot(sub(E,S),axis)));
+ const u=sub(E,meio),v=crs(axis,u);
+ function custo(a){
+  const e=add(meio,add(sc(u,Math.cos(a)),sc(v,Math.sin(a))));
+  return avaliar(e);
+ }
+ // Busca local limitada pela velocidade da dobra anterior.
+ let melhor=base,valor=custo(base);
+ if(valor<1e-7)return base;
+ for(const passo of [.12,-.12,.27,-.27,.48,-.48,.72,-.72,1,-1]){
+  const a=clampR(ang+passo,-limite,limite)-ang;
+  if(a===base)continue;
+  const penalidade=custo(a)+.00008*(a-base)**2;
+  if(penalidade<valor){valor=penalidade;melhor=a}
+ }
+ return melhor;
+}
+
 // Transporta o plano do cotovelo anterior para o novo eixo ombro–mão.
 // Uma rotação em torno desse eixo preserva as duas medidas e o ponto da mão.
-function estabilizaBraco(M,b,ant,dt){
+function estabilizaBraco(M,b,ant,dt,volumes){
  const A=M[b],B=M[b+1],S=A.slice(12,15),E=B.slice(12,15);
  const H=sub(E,sc(B.slice(4,7),LB)),axis=nrm(sub(H,S));
  const polo=ortho(sub(E,S),axis,A.slice(8,11));
- if(ant&&dt>=0&&dt<.16){
-  const prev=ortho(ant.polo,axis,polo);
-  const ang=Math.atan2(dot(axis,crs(prev,polo)),dot(prev,polo));
-  const cor=clampR(ang,-9*dt,9*dt)-ang;
-  if(Math.abs(cor)>.0001){
-   const c=Math.cos(cor),s=Math.sin(cor);
-   const giro=v=>add(add(sc(v,c),sc(crs(axis,v),s)),sc(axis,dot(axis,v)*(1-c)));
-   for(const mat of [A,B])for(let j=0;j<12;j+=4){
-    const v=giro(mat.slice(j,j+3));for(let k=0;k<3;k++)mat[j+k]=v[k];
-   }
-   const e=add(S,giro(sub(E,S)));for(let k=0;k<3;k++)B[12+k]=e[k];
+ const continuo=ant&&dt>=0&&dt<.16;
+ const prev=continuo?ortho(ant.polo,axis,polo):polo;
+ const ang=Math.atan2(dot(axis,crs(prev,polo)),dot(prev,polo));
+ const limite=continuo?9*dt:1;
+ const cor=volumes?desvioCotovelos(S,E,H,axis,ang,limite,volumes,continuo&&ant.e,dt):clampR(ang,-limite,limite)-ang;
+ if(Math.abs(cor)>.0001){
+  const c=Math.cos(cor),s=Math.sin(cor);
+  const giro=v=>add(add(sc(v,c),sc(crs(axis,v),s)),sc(axis,dot(axis,v)*(1-c)));
+  for(const mat of [A,B])for(let j=0;j<12;j+=4){
+   const v=giro(mat.slice(j,j+3));for(let k=0;k<3;k++)mat[j+k]=v[k];
   }
+  const e=add(S,giro(sub(E,S)));for(let k=0;k<3;k++)B[12+k]=e[k];
+ }
+ if(continuo){
   // Limita a rotação axial do braço e do antebraço inclusive quando os eixos se alinham.
   for(const mat of [A,B]){
    const y=mat.slice(4,7),z=mat.slice(8,11),ref=ortho(mat===A?ant.za:ant.z,y,z);
@@ -51,14 +89,50 @@ function estabilizaBraco(M,b,ant,dt){
    for(let k=0;k<3;k++){mat[k]=x[k];mat[8+k]=novo[k]}
   }
  }
- return {za:A.slice(8,11),polo:ortho(sub(B.slice(12,15),S),axis,polo),z:B.slice(8,11)};
+ return {e:B.slice(12,15),za:A.slice(8,11),polo:ortho(sub(B.slice(12,15),S),axis,polo),z:B.slice(8,11)};
+}
+
+// O pescoço cede um pouco quando a mão não pode sair do caminho.
+// A cabeça gira junto com a base cervical, preservando o encaixe.
+function recuoCervical(M,ant,dt){
+ const C=M4.p(M[3],[0,.13,0]),N=M[14].slice(12,15);
+ let fuga=[0,0,0];
+ for(const b of [4,5,6,7]){
+  const A=M[b],d=sub(C,A.slice(12,15)),e=A.slice(4,7);
+  const v=sub(d,sc(e,clampR(dot(d,e),b%2?-LB:-LA,0))),l=len(v);
+  if(l<.16)fuga=add(fuga,sc(v,(.16-l)/Math.max(.001,l)));
+ }
+ let w=sc(crs(nrm(sub(C,N)),fuga),6);
+ const limite=.20;
+ if(len(w)>limite)w=sc(w,limite/len(w));
+ if(ant&&dt>=0&&dt<.16){
+  const dif=sub(w,ant),max=dt*2.8;
+  if(len(dif)>max)w=add(ant,sc(dif,max/len(dif)));
+ }
+ const a=len(w);
+ if(a<.0001)return w;
+ const eixo=sc(w,1/a),s=Math.sin(a),c=Math.cos(a);
+ const gira=v=>add(add(sc(v,c),sc(crs(eixo,v),s)),sc(eixo,dot(eixo,v)*(1-c)));
+ for(const b of [14,3]){
+  const mat=M[b].slice();M[b]=mat;
+  for(let j=0;j<12;j+=4){
+   const v=gira(mat.slice(j,j+3));
+   for(let k=0;k<3;k++)mat[j+k]=v[k];
+  }
+  const pos=add(N,gira(sub(mat.slice(12,15),N)));
+  for(let k=0;k<3;k++)mat[12+k]=pos[k];
+ }
+ return w;
 }
 
 function poseVisual(m,p,r,t){
  const q=respostaLocal(m,p,t),M=q===p?r.mdl:bake(q).mdl;
  const ant=m.visual,dt=ant?t-ant.t:0;
  // mdl compartilha as matrizes físicas até a primeira correção.
- if(q===p&&ant&&dt>=0&&dt<.16)for(let b=4;b<=7;b++)M[b]=M[b].slice();
- m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt),e:estabilizaBraco(M,6,ant&&ant.e,dt)};
+ if(q===p)for(let b=4;b<=7;b++)M[b]=M[b].slice();
+ const volumes=[[M4.p(M[3],[0,.13,0]),.166],[M4.p(M[13],[0,.13,0]),.178],
+  [M4.p(M[2],[0,.11,0]),.16],[M[1].slice(12,15),.16]];
+ m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes)};
+ m.visual.cervical=recuoCervical(M,ant&&ant.cervical,dt);
  return M;
 }
