@@ -493,13 +493,13 @@ function poseDePe(m){
  const comum={gap:m.pgap||GRIP2,troca:m.troca||0,mao:m.mao,pyaw,ty,tp,tr:-.15*m.torc,hp:m.stun>0?.4:0,nk:-(pyaw+ty)*.85,np:-tp*.6,gb:g,db:d,eb:e};
  // andando: passada por ângulos; parado ou lutando: pés plantados (IK), base larga, agacha pelos joelhos, peso de trás para frente
  // pés vêm do chão (passoPes): o quadril baixa o bastante para a perna alcançar o pé mais afastado
- const pz=.1*m.peso*(1-k);let py=-(.05+.3*m.joelho)*(1-k)-.03*k;
+ const pz=.1*m.peso*(1-k);let py=-(.02+.12*m.joelho)*(1-k)-.03*k;   // Meyer medido: joelho mediana ~39°, máx ~100°
  if(m.pes){const[fR,fL]=pesCorpo(m),[a,b]=m.pes,sw=Math.max(-.12,Math.min(.12,(fL[2]-fR[2])*.22))*k;
   py=k>.5?m.pyW:Math.min(py*(1-2*k)+m.pyW*2*k,m.pyW);
   // pé apoiado nunca fica fora do alcance: se o corpo se afastou, o quadril baixa já neste quadro
   for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=hyp(q[0]-hx-m.pxW,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07);if(need<py)py=need}
   // pelve gira com a perna da frente; tronco e cabeça compensam; inclina um pouco com a velocidade
-  const r=Object.assign(pose({}),comum,{py:Math.max(-.45,py),pz,px:m.pxW,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
+  const r=Object.assign(pose({}),comum,{py:Math.max(-.22,py),pz,px:m.pxW,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
   r.pyaw-=sw;r.ty+=sw*.8;r.tp+=.06*Math.min(1.5,sp)*k;return r}
  const pf=.3+.35*m.passo;
  return Object.assign(pose({}),comum,{py,pz,fL:[.14,.07,pf],fR:[-.16,.07,-.36-.08*Math.max(0,-m.peso)]})}
@@ -932,7 +932,7 @@ function passoEspada(m,dt){const sa=m.sa,W=WEAP[sa.tipo],ESPD=W.D,PEG_E=W.PEG,GU
 // girou ou foi empurrado), ele sobe e pisa no lugar novo, um pé de cada vez. O corpo só se afasta do pé de apoio
 // até o alcance da perna: se o outro pé ainda está no ar, a perna segura o corpo e o empurrão vira desequilíbrio.
 // Cadência e passada (Murray 1964; marcha com carga: Knapik 1996): ~1,8 passos/s e ~0,75 m a 1,4 m/s.
-const PE_R=.74;
+const PE_R=.74,PASSO_R=.58;   // PASSO_R: pé plantado mais longe que isso do centro já pede passo (o quadril não desce para alcançá-lo)
 // passada (calcanhar a calcanhar entre os dois pés) ~0,7 m andando; mais curta perto do inimigo
 function limPasso(m,p,o){const perto=m.tgt&&!m.flee&&hyp(m.tgt.x-m.x,m.tgt.z-m.z)<3.2,L=perto?.5:.72,dx=p[0]-o[0],dz=p[1]-o[1],d=hyp(dx,dz);return d<=L?p:[o[0]+dx*L/d,o[1]+dz*L/d]}
 function pesAlvo(m,x,z,sp,fr){const luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta',k=luta||m.ajoelha?0:Math.min(1,Math.max(0,(sp-.15)/.3));
@@ -965,7 +965,7 @@ function passoPes(m,dt){if(m.down){m.pes=null;return}if(!m.pes)iniciaPes(m);
    const tras=-((f.p[0]-m.x)*fw[0]+(f.p[1]-m.z)*fw[1]),outro=pes[1-i],sai=!outro.ar&&sp>.3?Math.max(0,Math.min(.55,(tras-.16)*3)):0;
    f.fp=f.fp<0?Math.min(0,f.fp+dt*2.5):f.fp+(sai-f.fp)*Math.min(1,dt*12);f.h=f.fp>0?.15*Math.sin(f.fp):.08*Math.sin(-f.fp)}}
  if(!pes[0].ar&&!pes[1].ar){const thr=.09+.2*Math.min(1,sp/1.4);let bi=-1,bv=0;
-  for(let i=0;i<2;i++){const f=pes[i],e=hyp(f.p[0]-agora[i][0],f.p[1]-agora[i][1]),r=hyp(f.p[0]-m.x,f.p[1]-m.z)/PE_R,y=Math.abs(wrap(f.yaw-m.yaw))/.7,v=Math.max(e/thr,r/.9,y);if(v>bv){bv=v;bi=i}}
+  for(let i=0;i<2;i++){const f=pes[i],e=hyp(f.p[0]-agora[i][0],f.p[1]-agora[i][1]),r=hyp(f.p[0]-m.x,f.p[1]-m.z)/PE_R,y=Math.abs(wrap(f.yaw-m.yaw))/.7,v=Math.max(e/thr,r/.9,y,hyp(f.p[0]-m.x,f.p[1]-m.z)/PASSO_R);if(v>bv){bv=v;bi=i}}
   if(bv>1&&pes[1-bi].tc>.06){const f=pes[bi];f.ar=true;f.t=0;f.de=f.p.slice();f.para=limPasso(m,alvo[bi],pes[1-bi].p);f.dur=tsw*(bv>1.6?.75:1);f.fp0=f.fp}}
  // a perna de apoio segura o corpo: não passa do alcance
  for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;const dx=m.x-f.p[0],dz=m.z-f.p[1],d=hyp(dx,dz);if(d<=PE_R)continue;
