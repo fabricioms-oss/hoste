@@ -239,6 +239,7 @@ function decide(m,dt){if(m.arq&&decideArqueiro(m,dt))return;if(m.uni&&!m.solto&&
  const saida=temSaida(m,o);m.encurr=!saida&&inim>0&&m.fear>.5;   // encurralado com medo: luta com mais força
  if(!m.flee&&m.fear>.75&&saida){m.flee=true;stats.fuga++;m.st='marcha'}
  if(m.flee&&m.fear<.3&&!m.larga)m.flee=false;
+ if(fimLuta(m,dt))return;
  if(m.resgata||procuraResgate(m,dt))return;
  if(procuraCaido(m)){if(m.mataModo==='pe')golpeCaido(m,dt);return}
  if(m.larga&&!m.sa&&Math.min(m.ff.bD,m.ff.bE)<.6)sacar(m,'espada');
@@ -378,6 +379,8 @@ function ligar(){// colega de fila (o da frente na mesma coluna) e companheiro (
 function vontade(m,fw){const o=m.tgt;let dvx=0,dvz=fw*.9;m.obj='avança';
  if(m.arq&&m.arqFase==='atira'){m.obj='atira com o arco';const dx=m.hx-m.x,dz=m.hz-m.z,d=hyp(dx,dz);return d<.1?[0,0]:[dx/d*Math.min(1,d*2),dz/d*Math.min(1,d*2)]}
  if(m.resgata)return vontadeResgate(m);
+ if(m.senta){m.obj='sentado, sem fôlego';return[0,0]}
+ if(m.firme){const dx=m.firme[0]-m.x,dz=m.firme[1]-m.z,d=hyp(dx,dz);if(d<.2||(m.quieto||0)<.5){m.firme=null}else{m.obj='sai de cima dos corpos';return[dx/d*.6,dz/d*.6]}}
  if(m.uni&&!m.solto&&!m.flee&&!m.mata)return vontadeFormacao(m,fw);
  if(m.mata){m.obj='acaba com o caído';if(m.ajoelha)return[0,0];const q=lugarMata(m,m.mata),dx=q[0]-m.x,dz=q[1]-m.z,d=hyp(dx,dz);
   if(m.mataModo==='pe'){if(m.st==='preparo'||m.st==='golpe'||(m.sa&&m.sa.st!=='guarda'))return[0,0];const o_=m.mata,c=pontoCaido(o_,.7),R=m.sa?WEAP[m.sa.tipo].D.L*.75+.35:1.0,px=Math.cos(o_.fd),pz=-Math.sin(o_.fd),sd=(m.x-c[0])*px+(m.z-c[2])*pz>0?1:-1,gx=c[0]+px*sd*R-m.x,gz=c[2]+pz*sd*R-m.z,g=hyp(gx,gz);   // ao lado do tronco, não nos pés
@@ -412,7 +415,7 @@ function vontade(m,fw){const o=m.tgt;let dvx=0,dvz=fw*.9;m.obj='avança';
 // recua meio passo (ou sai de lado se há gente atrás); depois do próprio golpe volta para fora do alcance do outro.
 // Não recua: encurralado, em fúria (ferido e sem medo), em pânico paralisado, ou empurrado pelas fileiras de trás.
 function autopreserva(m,dvx,dvz,dt){if(m.recuoT>0)m.recuoT-=dt;
- if(m.resgata||m.flee||m.congela>0||m.mata||m.ajoelha||m.larga&&!m.sa||m.arq&&m.arqFase==='atira')return[dvx,dvz];
+ if(m.senta||m.resgata||m.flee||m.congela>0||m.mata||m.ajoelha||m.larga&&!m.sa||m.arq&&m.arqFase==='atira')return[dvx,dvz];
  const furia=m.encurr||(m.wounds>.3&&m.fear<.12);
  if(!furia&&!(m.recuoT>0)&&(m.st==='guarda'||m.st==='volta'||m.st==='marcha')&&!(m.sa&&m.sa.st!=='guarda'&&m.sa.st!=='volta')){
   const a=ameaca(m);if(a&&a.plan!==m.recuoDe){m.recuoDe=a.plan;
@@ -456,6 +459,7 @@ function passoCorpos(dt){
   else if(m.st==='preparo'&&!m.regrip&&(m.t>.75||err<.25)){m.st='golpe';m.t=0;cadeiaDe(m);const f=m.pernas*(m.plan&&m.plan.linear?1.3:1);if(f>.6){m.vx+=Math.sin(m.yaw)*1.1*f;m.vz+=Math.cos(m.yaw)*1.1*f}}
   else if(m.st==='golpe'&&(m.t>.6||passou(m))){m.st='volta';m.t=0;if(!m.hitThis&&!m.toque)m.equil-=.12+.4*(m.cadeia-.5)}
   else if(m.st==='volta'&&m.t>.45){m.st='guarda';m.cool=(.3+Math.random()*.8)/m.agr}
+  if(m.senta)m.stam=Math.min(1,m.stam+dt*.05*P.folego);
   if((m.st==='guarda'||m.st==='marcha')&&!(P.lamaCansa&&lamaEm(m.x,m.z)>0&&hyp(m.vx,m.vz)>.3))m.stam=Math.min(1,m.stam+dt*.05*P.folego);
   corpoAtivo(m,dt);alvoAngulos(m);
   const fw=m.team?-1:1;if(m.resgata)arrastaAmigo(m,dt);let[dvx,dvz]=vontade(m,fw);if(P.autopreserva!==false){const r=autopreserva(m,dvx,dvz,dt);dvx=r[0];dvz=r[1]}
@@ -578,7 +582,7 @@ function sangrar(m,dt){return sangrarF(m,dt)}
 function largar(o){const[g,d]=wgeo(o.az,o.el,o.ext,o),p=toW(o,g),c=Math.cos(o.yaw),s=Math.sin(o.yaw);let dx=c*d[0]+s*d[2],dz=-s*d[0]+c*d[2];const l=hyp(dx,dz)||1;
  o.armaChao={x:p[0],z:p[2],dx:dx/l,dz:dz/l};o.larga=true;o.seg=null;o.st='guarda';o.plan=null}
 // queda: para onde o empurrão leva; quem desmaia desaba pelos joelhos, quem perde o apoio tomba duro
-function cair(o,estilo,depois,m,lado){if(o.down)return;if(o.mata){o.mata.matador=null;o.mata=null}o.ajoelha=false;o.sa=null;const tr={from:poseDe(o),t:0,dur:.2};if(!o.larga)largar(o);
+function cair(o,estilo,depois,m,lado){if(o.down)return;o.senta=false;o.firme=null;if(o.mata){o.mata.matador=null;o.mata=null}o.ajoelha=false;o.sa=null;const tr={from:poseDe(o),t:0,dur:.2};if(!o.larga)largar(o);
  const sp=hyp(o.vx,o.vz);o.fd=lado?o.yaw+lado*Math.PI/2:sp>.25?Math.atan2(o.vx,o.vz):m?Math.atan2(o.x-m.x,o.z-m.z):o.yaw+Math.PI;
  o.down=true;o.fall=0;o.chao='cai';o.roll0=0;o.estilo=estilo;o.depois=depois;o.queda=tipoQueda(o,estilo,lado);o.ladoQ=lado||(wrap(o.fd-o.yaw)>0?1:-1);o.giro=o.queda==='lado'?o.ladoQ*(.6+Math.random()*.6):0;stats.quedas=stats.quedas||{};stats.quedas[o.queda]=(stats.quedas[o.queda]||0)+1;o.tc=0;o.tq=simT;o.trans=tr;o.flee=false;stats.caidos++}
 function mudaChao(m,novo,dur){m.trans={from:poseDe(m),t:0,dur:dur||.6};m.chao=novo;m.tc=0}
@@ -643,6 +647,7 @@ function poseFerido(m,p){const f=m.ff,lm=f.pD-f.pE;
  if(m.vento>0)p.tp+=.45*Math.min(1,m.vento);
  if(m.stun>0){p.tr+=.18*Math.sin(simT*4+m.cdev*5);p.tp+=.1}
  if(m.larga&&m.armaChao){Object.assign(p,armaNoChao(m));p.hR=[-.18,.3,.32];p.hL=[.2,.35,.3]}
+ if(m.senta)Object.assign(p,{fR:null,fL:null,py:-.74,pz:-.05,rs:1.45,rk:1.15,ls:1.3,lk:.85,tp:.42,np:.35,tr:0,hR:[-.2,.12,.3],hL:[.2,.12,.3]});   // sentado no chão, joelhos para cima, curvado
  if(m.ajoelha)Object.assign(p,{fR:null,fL:null,py:-.48,pz:0,rs:0,rk:1.57,ls:1.45,lk:1.5,tp:.5,np:.4});
  if(m.sa&&(m.sa.tipo==='espada'||m.sa.tipo==='malho')&&m.sa.v&&!m.ajoelha){const sa=m.sa,q=espadaPose(m);if(sa.sacada){if(sa.tipo==='malho')p.ml={g:q.og,d:q.d,e:sa.e};else p.sw={g:q.og,d:q.d,e:sa.e}}p.hRb=sa.g;p.hLb=q.hL;p.hR=p.hL=null;p.ty=(p.ty||0)+sa.tw;p.tp=(p.tp||0)+sa.tpp}
  else if(m.sa&&m.sa.tipo==='adaga'&&m.sa.v&&!m.ajoelha&&!m.mata){const sa=m.sa;if(sa.sacada)p.dg={g:sa.g,d:sa.v,e:[0,1,0]};p.hRb=sa.g;p.hLb=maoEsqAdaga(m);p.hR=p.hL=null;p.ty=(p.ty||0)+(sa.tw||0);p.tp=(p.tp||0)+(sa.tpp||0)}
@@ -724,20 +729,33 @@ function procuraCaido(m){const o=m.mata;
  if(m.mataModo==='pe'&&m.sa&&m.sa.tipo==='adaga')m.mataModo='adaga';return true}
 // a lâmina que chega ao chão em cima do corpo deitado passou por ele (o corpo tem ~25 cm de altura)
 function chaoNoCaido(o,p){const[c0,c1]=caidoSeg(o),ex=c1[0]-c0[0],ez=c1[2]-c0[2],t=Math.max(0,Math.min(1,((p[0]-c0[0])*ex+(p[2]-c0[2])*ez)/(ex*ex+ez*ez)));return hyp(p[0]-c0[0]-ex*t,p[2]-c0[2]-ez*t)<.26}
+// fim da luta, homem a homem: há quanto tempo não tem inimigo de pé por perto. Calmaria → sai de cima dos corpos,
+// tira os feridos, e quem está sem fôlego senta (levanta se o inimigo volta)
+function fimLuta(m,dt){if(P.fimLuta===false)return false;let di=99;for(const f of m.nb)if(f.team!==m.team&&!f.down){const d=hyp(f.x-m.x,f.z-m.z);if(d<di)di=d}
+ m.quieto=di>5?(m.quieto||0)+dt:0;
+ if(m.senta){if(di<4.5||m.flee||m.down){levantaSenta(m);return false}return true}
+ if(m.mata||m.resgata||m.flee||m.ajoelha||m.arq&&m.arqFase==='atira')return false;
+ if(m.quieto>1.5&&!m.firme&&(m.hPe||0)>.12){let b=null,bd=9;for(let k=0;k<12;k++){const a=k/12*6.283;for(const r of[1,1.6,2.3]){const x=m.x+Math.sin(a)*r,z=m.z+Math.cos(a)*r;if(altura(x,z)<.05&&r<bd){bd=r;b=[x,z]}}}if(b){m.firme=b;stats.saiPilha=(stats.saiPilha||0)+1}}
+ if(m.quieto>3&&(m.stam<.7||m.wounds>.2||m.sangue<.85)&&!m.firme&&(m.hPe||0)<.05&&(m.st==='guarda'||m.st==='marcha')&&!m.sa&&Math.random()<dt*.12){m.senta=true;m.trans={from:poseDe(m),t:0,dur:.9};if(!m.larga){largar(m);m.soltouAcha=true}m.vx=m.vz=0;stats.sentou=(stats.sentou||0)+1;return true}
+ return false}
+function levantaSenta(m){m.senta=false;m.trans={from:poseDe(m),t:0,dur:.8};const a=m.armaChao;   // pega a acha de volta
+ if(m.larga&&a&&m.soltouAcha&&hyp(a.x-m.x,a.z-m.z)<1.8){m.larga=false;m.armaChao=null;m.soltouAcha=false;m.st='guarda';m.az=0;m.el=OMBRO;m.ext=0;m.waz=m.wel=m.vext=0}}
 // puxar o amigo ferido para trás: às vezes, quem não está em contato agarra pela gola e arrasta de costas para longe da linha
 function procuraResgate(m,dt){if(P.resgate===false||m.flee||m.mata||m.ajoelha||m.fear>.7||m.stam<.25||m.fBraco<.4||m.arq&&m.arqFase==='atira')return false;
- if(m.resCd>0){m.resCd-=dt;return false}if(Math.random()>dt*.08)return false;let ini=null,di=99;
+ if(m.resCd>0){m.resCd-=dt;return false}const q=(m.quieto||0)>2;if(Math.random()>dt*(q?.6:.08))return false;let ini=null,di=99;
  for(const f of m.nb)if(f.team!==m.team&&!f.down){const d=hyp(f.x-m.x,f.z-m.z);if(d<di){di=d;ini=f}}
- if(!ini||di<1.8)return false;
- let best=null,bd=2.3;for(const f of m.nb){if(f.team!==m.team||!f.down||f.fall<1||f.puxadoPor||f.matador)continue;if(f.chao!=='consciente'&&f.chao!=='ko'&&f.chao!=='arrasta')continue;
-  const d=hyp(f.x-m.x,f.z-m.z),df=hyp(f.x-ini.x,f.z-ini.z);if(d<bd&&df<di+.3){bd=d;best=f}}
+ if(ini&&di<1.8)return false;
+ // vale a pena: vivo, com sangue, sem ferida mortal na cabeça; na calmaria procura mais longe, inclusive em cima da pilha
+ let best=null,bd=q?4:2.3;for(const f of m.nb){if(f.team!==m.team||!f.down||f.fall<1||f.puxadoPor||f.matador)continue;if(f.chao!=='consciente'&&f.chao!=='ko'&&f.chao!=='arrasta')continue;if(f.sangue<.4||f.ff.cab>1.2)continue;
+  const d=hyp(f.x-m.x,f.z-m.z)-(f.hBase||0)*.5,df=ini?hyp(f.x-ini.x,f.z-ini.z):99;if(d<bd&&(!ini||df<di+.3)){bd=d;best=f}}
  if(!best)return false;m.resgata=best;best.puxadoPor=m;m.f0=[best.x,best.z];m.resT=0;m.res0=[m.x,m.z];m.resIni=ini;stats.resgates=(stats.resgates||0)+1;return true}
 function soltaResgate(m){const f=m.resgata;if(f){f.puxadoPor=null;const d=hyp(f.x-m.f0[0],f.z-m.f0[1]);if(d>1.5)stats.resgatados=(stats.resgatados||0)+1}m.resgata=null;m.resCd=10+Math.random()*10}
 function vontadeResgate(m){const f=m.resgata,ini=m.resIni;m.obj='puxa o amigo ferido para trás';
  if(m.down||m.flee||f.chao==='morto'||f.chao==='levanta'||!f.down||f.matador||m.resT>7||hyp(m.x-m.res0[0],m.z-m.res0[1])>4.5){soltaResgate(m);return[0,0]}
  const h=pontoCaido(f,.8),dh=hyp(h[0]-m.x,h[2]-m.z);if(dh>.75){const k=Math.min(1.2,dh*2);return[(h[0]-m.x)/dh*k,(h[2]-m.z)/dh*k]}
  // já tem a gola: anda de costas, para longe do inimigo
- let bx=m.x-(ini?ini.x:f.x),bz=m.z-(ini?ini.z:f.z);const bn=hyp(bx,bz)||1;return[bx/bn*.75,bz/bn*.75]}
+ if(!ini||ini.down){const fw=m.team?-1:1;if(altura(m.x,m.z)<.05&&altura(f.x,f.z)<.05&&m.resT>2.5){soltaResgate(m);return[0,0]}return[0,-fw*.75]}
+ let bx=m.x-ini.x,bz=m.z-ini.z;const bn=hyp(bx,bz)||1;return[bx/bn*.75,bz/bn*.75]}
 // o corpo vai junto: a cabeça/ombros ficam na mão de quem puxa; o resto vem atrás
 function arrastaAmigo(m,dt){const f=m.resgata;if(!f)return;m.resT+=dt;const h=pontoCaido(f,.8),dh=hyp(h[0]-m.x,h[2]-m.z);if(dh>.8)return;
  if(f.chao==='arrasta')mudaChao(f,'consciente',.4);
