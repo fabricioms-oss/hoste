@@ -27,7 +27,11 @@ function enviar(){const n=men.length,bones=new Float32Array(Math.max(1,n)*NB*12)
   return Math.abs(qx*cam.r[0]+qy*cam.r[1]+qz*cam.r[2])<cam.hw+2.5&&Math.abs(qx*cam.u[0]+qy*cam.u[1]+qz*cam.u[2])<cam.hh+2.5};
  men.forEach((m,i)=>{pos[i*3]=m.x;pos[i*3+1]=m.z;pos[i*3+2]=m.down?1:0});
  for(let pass=0;pass<2;pass++)for(let i=0;i<n;i++){const m=men[i];if(m.down!==(pass===1)||!visivel(m))continue;
-  const p=poseDe(m),r=bake(p),visual=poseVisual(m,p,r,simT);m._M=r.M;if(!m.down)caixasDeM(m,r.M);for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=((i*NB+b)*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
+  // O desenho pode ler a pose física deste passo, sem renovar as caixas por visibilidade.
+  const cache=m.poseFisica?.t===simT?m.poseFisica:null;
+  const p=cache?cache.p:poseDe(m),r=cache?cache.r:bake(p);
+  const visual=poseVisual(m,p,{mdl:r.mdl.slice()},simT);
+  for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=((i*NB+b)*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
   const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team+2*(i%2048);inst[o+4]=i;inst[o+5]=i;inst[o+6]=(m.flash>0?1:0)+2*(m.armaSg|0)+16*Math.round(m.maoSg||0);inst[o+7]=(m.down&&m.fall>=1?1:0)+(m.elmo===false?2:0)+4*Math.max(0,['placa','malha','gambeson','nenhuma'].indexOf(armDe(m)))+bitsSangue(m);q++;if(pass===0)alive=q}
  // arcos testados pelo escolhido e pancadas perto dele, já no mundo
  let arcos=[],evs=[],selInfo=null;

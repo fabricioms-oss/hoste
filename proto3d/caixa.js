@@ -538,7 +538,22 @@ function coordenaPasso(m,dt,sp,fc){
  const correr=livre?clampR((sp-1.5)/1.25,0,1):0;
  const apoio=f?(a.ar?1:-1)*Math.sin(Math.PI*f.t/f.dur):0;
  const frente=clampR((fc[1][2]-fc[0][2])/.53,-1,1);
- const g=m.ciclo||(m.ciclo={giro:0,torax:0,carga:0,alto:0,corrida:0,ritmo:0});
+ const g=m.ciclo||(m.ciclo={giro:0,torax:0,carga:0,alto:0,corrida:0,ritmo:0,
+  vx:m.vx,vz:m.vz,lateral:0,longitudinal:0,flexao:0});
+ // Aceleração no mundo antes de projetar no corpo. Girar parado não gera impulso.
+ if(dt>0){
+  const ax=(m.vx-g.vx)/dt,az=(m.vz-g.vz)/dt;
+  const c=Math.cos(m.yaw),s=Math.sin(m.yaw);
+  const ganhoCorpo=livre?Math.min(1,Math.max(sp,hyp(g.vx,g.vz))/.65):0;
+  g.vx=m.vx;g.vz=m.vz;
+  const lat=clampR((ax*c-az*s)/9.81,-.42,.42)*ganhoCorpo;
+  const lon=clampR((ax*s+az*c)/9.81,-.55,.42)*ganhoCorpo;
+  const resposta=1-Math.exp(-dt*10);
+  g.lateral+=(lat-g.lateral)*resposta;
+  g.longitudinal+=(lon-g.longitudinal)*resposta;
+  const abaixar=.075*Math.max(0,-g.longitudinal)+.025*Math.abs(g.lateral);
+  g.flexao+=(abaixar-g.flexao)*(1-Math.exp(-dt*14));
+ }
  const k=1-Math.exp(-dt*24),l=1-Math.exp(-dt*13);
  g.giro+=(frente*ganho-g.giro)*k;
  g.torax+=(g.giro-g.torax)*l;
@@ -556,9 +571,12 @@ function cadeiaPasso(m,p){
  p.pyaw-=giro;p.ty+=giro+contra;
  p.obliquo=-.057*c;p.tr+=.065*c-m.pxW*.6;
  p.clavicula=(.085+.075*r)*bal;
- const lean=.052*g.ritmo+.15*r+.036*g.alto;
+ // Inclinação para dentro da curva e compensação parcial do olhar.
+ const lateral=.33*g.lateral;
+ p.tr-=lateral;
+ const lean=.052*g.ritmo+.15*r+.036*g.alto+.31*g.longitudinal;
  p.tp+=lean;p.np-=lean*.78;p.nk-=contra*.8;
- p.cabecaLateral=-(p.obliquo+.065*c)*.7;
+ p.cabecaLateral=-(p.obliquo+.065*c-lateral)*.7;
  // Flexão na recepção e extensão no meio do apoio. A IK mantém o pé no chão.
  p.py-=Math.max(0,.5*g.ritmo-g.alto)*(.035+.044*r);
  // Pequena suspensão na corrida durante a transferência para o novo apoio.
@@ -585,13 +603,15 @@ function poseDePe(m){
  const comum={gap:m.pgap||GRIP2,troca:m.troca||0,mao:m.mao,pyaw,ty,tp,tr:-.15*m.torc,hp:m.stun>0?.4:0,nk:-(pyaw+ty)*.85,np:-tp*.6,gb:g,db:d,eb:e};
  // andando: passada por ângulos; parado ou lutando: pés plantados (IK), base larga, agacha pelos joelhos, peso de trás para frente
  // pés vêm do chão (passoPes): o quadril baixa o bastante para a perna alcançar o pé mais afastado
- const pz=.1*m.peso*(1-k);let py=-(.02+.12*m.joelho)*(1-k)-.03*k;   // Meyer medido: joelho mediana ~39°, máx ~100°
+ const ajuste=m.ajoelha||m.senta?null:m.ciclo;
+ const px=m.pxW+(ajuste?.lateral||0)*.067;
+ const pz=.1*m.peso*(1-k)+(ajuste?.longitudinal||0)*.058;let py=-(.02+.12*m.joelho)*(1-k)-.03*k;   // Meyer medido: joelho mediana ~39°, máx ~100°
  if(m.pes){const[fR,fL]=pesCorpo(m),[a,b]=m.pes;
   py=k>.5?m.pyW:Math.min(py*(1-2*k)+m.pyW*2*k,m.pyW);
   // pé apoiado nunca fica fora do alcance: se o corpo se afastou, o quadril baixa já neste quadro
-  for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=hyp(q[0]-hx-m.pxW,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07);if(need<py)py=need}
+  for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=hyp(q[0]-hx-px,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07);if(need<py)py=need}
   // pelve gira com a perna da frente; tronco e cabeça compensam; inclina um pouco com a velocidade
-  const r=Object.assign(pose({}),comum,{py:Math.max(-.22,py),pz,px:m.pxW,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
+  const r=Object.assign(pose({}),comum,{py:Math.max(-.22,py-(ajuste?.flexao||0)),pz,px,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
   return cadeiaPasso(m,r)}
  const pf=.3+.35*m.passo;
  return Object.assign(pose({}),comum,{py,pz,fL:[.14,.07,pf],fR:[-.16,.07,-.36-.08*Math.max(0,-m.peso)]})}

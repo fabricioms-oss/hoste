@@ -15,7 +15,7 @@ button{background:#ead1a0;color:#18160f;min-width:82px}
 <header><strong>HOSTE</strong><select id="mode" aria-label="Movimento">
 <option value="andar">Caminhar</option><option value="correr">Correr</option>
 <option value="quatro">Engatinhar</option><option value="brucos">Rastejar</option>
-<option value="umBraco">Arrastar com um braço</option><option value="costas">Arrastar de costas</option></select></header>
+<option value="umBraco">Arrastar com um braço</option><option value="costas">Arrastar de costas</option><option value="curva">Curvas alternadas</option><option value="frear">Correr e frear</option></select></header>
 <nav><select id="view" aria-label="Vista"><option value="1.57">Perfil</option><option value="0">Frente</option><option value="0.75">Diagonal</option><option value="3.14">Costas</option></select>
 <select id="speed" aria-label="Velocidade"><option value="1">Normal</option><option value=".5">½×</option><option value=".25">¼×</option></select>
 <button id="pause">Pausar</button><button id="step">+ Quadro</button></nav>
@@ -28,7 +28,7 @@ const pauseBtn=document.querySelector('#pause'),bufPose=new Float32Array(NB*12);
 let sujeito,pausa=false,resto=0,anterior=performance.now();
 function iniciar(){
  stats={};simT=resto=0;
- const tipo=mode.value,down=!['andar','correr'].includes(tipo);
+ const tipo=mode.value,down=!['andar','correr','curva','frear'].includes(tipo);
  sujeito=Object.assign(novo(0,0,0,0,0),{down,chao:down?'arrasta':null,arrTipo:tipo,nbw:[],queda:'frente',fall:1,cph:0});
  if(tipo==='umBraco')sujeito.ff.bE=.8;
  for(let i=0;i<60;i++)avanco();
@@ -37,7 +37,14 @@ function avanco(){
  const m=sujeito,dt=1/60;
  simT+=dt;
  if(m.down)avancarChao(m,dt/(m.arrTipo==='quatro'?1.7:2.8));
- else{m.vz=mode.value==='andar'?1.25:2.8;m.z+=m.vz*dt;passoPes(m,dt)}
+ else{
+  const fase=simT%5;
+  let v=mode.value==='andar'?1.25:2.8;
+  if(mode.value==='frear')v=2.5*clampR(Math.min(fase/.85,(3.4-fase)/.5),0,1);
+  if(mode.value==='curva'){v=2.5;m.yaw=.85*Math.sin(simT*1.65)}
+  m.vx=v*Math.sin(m.yaw);m.vz=v*Math.cos(m.yaw);
+  m.x+=m.vx*dt;m.z+=m.vz*dt;passoPes(m,dt);
+ }
 }
 function fill(){
  const m=sujeito,p=poseDe(m);
@@ -49,11 +56,11 @@ function fill(){
  }
  const M=poseVisual(m,p,bake(p),simT);
  M.forEach((a,b)=>{for(let k=0;k<3;k++)bufPose.set([a[k],a[k+4],a[k+8],a[k+12]],12*b+4*k)});
- inst.set([m.x,m.z,0,7,0,0,0,0]);visN=aliveVis=1;ossosSobe(bufPose,1);
+ inst.set([m.x,m.z,m.yaw,7,0,0,0,0]);visN=aliveVis=1;ossosSobe(bufPose,1);
 }
 function desenhar(){
  const baixo=sujeito.down,aspecto=innerWidth/innerHeight;
- Object.assign(cam,{yaw:+view.value,pitch:.115,z:sujeito.z,y:baixo?.41:.955,
+ Object.assign(cam,{x:sujeito.x,yaw:+view.value,pitch:.115,z:sujeito.z,y:baixo?.41:.955,
   zoom:Math.max(baixo?.87:1.46,(baixo?1.24:.78)/aspecto)});
  render(1);
 }
@@ -69,5 +76,7 @@ function animar(now){
  }
  anterior=now;requestAnimationFrame(animar);
 }
+const teste=new URLSearchParams(location.search).get('modo');
+if(teste==='curva'||teste==='frear'){mode.value=teste;view.value=teste==='curva'?'0':'1.57';speed.value='.5'}
 resize();iniciar();desenhar();requestAnimationFrame(animar);
 </script></html>
