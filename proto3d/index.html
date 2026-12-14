@@ -13,12 +13,29 @@ button.on{background:#6a5428}a{color:#d9b870}
 #ui{position:fixed;right:8px;bottom:8px;z-index:9;width:44px;height:44px;border-radius:22px;font:20px monospace;background:rgba(40,40,40,.85);color:#eee;border:1px solid #777;padding:0;margin:0}
 body.oculto #hud,body.oculto #pan,body.oculto #ov{display:none}
 @media (max-width:700px){#pan{width:calc(100% - 32px);max-height:45%;font-size:11px}#hud{max-width:calc(100% - 24px);font-size:10px;white-space:pre-wrap}}
+#c{touch-action:none}#ov{width:100vw;height:100vh}
+body.oculto #ov{display:block}
+#barra,#ficha,#busca{position:fixed;background:#1e1b17eb;color:#f5e9cf;border:1px solid #857352;border-radius:12px;padding:8px;font:14px/1.5 system-ui}
+#barra{bottom:8px;left:8px;padding:4px}
+#busca{left:8px;top:8px}
+#ficha{bottom:68px;left:8px;width:min(365px,100% - 34px);max-height:32vh;overflow:auto}
+#ficha b{font:19px Georgia;color:#f0cf95}
+#dados{white-space:pre-line}
+#barra button,#busca button,#ficha button{font:14px system-ui;margin:0;border-radius:7px;min-height:39px}
+#ficha button{float:right;margin-left:4px}
+#numero{width:62px;font:16px system-ui;background:#39342e;color:white;border:0;padding:8px;border-radius:6px}
+#resumo{display:block;color:#f0cf95}
+body:not(.oculto) #busca{display:none}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="ov" style="position:fixed;left:0;top:0;pointer-events:none"></canvas><div id="hud"></div>
 <div id="pan"><b>Caixa de areia</b>
-<div id="sl"></div><label>armadura vermelhos <select id="a0"></select></label><label>armadura azuis <select id="a1"></select></label><label><input type="checkbox" id="cArc" checked style="width:auto"> mostrar arcos testados</label>
+<div id="sl"></div><label>armadura vermelhos <select id="a0"></select></label><label>armadura azuis <select id="a1"></select></label><label><input type="checkbox" id="cArc" style="width:auto"> mostrar arcos testados</label>
 <a href="tecnicas.html" style="display:block;margin:4px 0">ver cada técnica de perto →</a><button id="bRe">reiniciar</button><button id="bPa">pausa</button>
 <div style="margin-top:8px;opacity:.8">clique num soldado para ver os arcos que ele testa (verde = livre até o alvo, laranja = chega sem espaço para acelerar, vermelho = travado, amarelo = escolhido); as pancadas perto dele aparecem com a energia<br>arrastar: mover · roda: zoom · Q/E: girar<br><a href="exercitos.html">Exércitos · zoom e fichas</a><br><a href="massa.html">teste de massa (20 mil)</a></div></div>
+<form id="busca"><span id="resumo">Hoste · Preparando batalha</span>
+<input id="numero" type="number" min="1" required aria-label="Número do soldado" placeholder="Nº"><button>Localizar</button></form>
+<article id="ficha" hidden><button id="fechar" aria-label="Fechar">×</button><button id="seguir">Seguir</button><b id="pessoa"></b><div id="dados"></div></article>
+<nav id="barra"><button id="campo">Campo</button> <button id="menos">−</button> <button id="mais">＋</button> <button id="pausa">Pausar</button></nav>
 <script src="corpo.js"></script>
 <script src="malha.js"></script>
 <script src="render.js"></script>
@@ -26,7 +43,7 @@ body.oculto #hud,body.oculto #pan,body.oculto #ov{display:none}
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
 const W=new Worker('caixa-worker.js');
-const P={porFileira:12,fileiras:3,espaco:.9,forca:300,massa:2.5,coragem:.5,pressao:.25,folego:1,tempo:1,arm:['placa','malha'],arcos:true,disciplina:.65,empurra:.4,lama:0,flechas:0,arqueiros:0};
+const P={porFileira:10,fileiras:5,espaco:.9,forca:300,massa:2.5,coragem:.5,pressao:.25,folego:1,tempo:1,arm:['placa','malha'],arcos:false,disciplina:.65,empurra:.4,lama:0,flechas:0,arqueiros:0};
 const ARMS=['placa','malha','gambeson','nenhuma'];
 const CTRL=[['porFileira','homens por fileira',2,100,1,1],['fileiras','fileiras',1,12,1,1],['espaco','espaço entre homens (m)',.6,1.6,.05,1],
  ['forca','força do corpo no golpe (N·m)',80,450,10,0],['massa','peso da cabeça da acha (kg)',1,5,.25,0],['coragem','coragem',0,1,.05,0],['pressao','pressão das fileiras de trás',0,1,.05,0],
@@ -39,17 +56,15 @@ for(const t of[0,1]){const el=document.getElementById('a'+t);el.innerHTML=ARMS.m
 document.getElementById('cArc').onchange=e=>{P.arcos=e.target.checked;W.postMessage({P:{arcos:P.arcos}})};
 let paused=false;
 document.getElementById('bRe').onclick=()=>{sangueLimpa();W.postMessage({reset:true})};
-document.getElementById('bPa').onclick=e=>{paused=!paused;e.target.classList.toggle('on',paused);W.postMessage({pausa:paused})};
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='q')cam.yaw-=Math.PI/8;else if(k==='e')cam.yaw+=Math.PI/8;else if(k===' ')document.getElementById('bPa').click()});
+document.getElementById('bPa').onclick=e=>{paused=!paused;idUI('pausa').textContent=paused?'Continuar':'Pausar';e.target.classList.toggle('on',paused);W.postMessage({pausa:paused})};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(k==='q')cam.yaw-=Math.PI/8;else if(k==='e')cam.yaw+=Math.PI/8;else if(k===' ')document.getElementById('bPa').click()});
 window.medir=()=>W.postMessage({medir:1});   // no console: medir() → resultado aparece no console
 function pan(dx,dy){const k=2*cam.zoom/innerHeight,g=nrm([camF[0],0,camF[2]]);cam.x-=camR[0]*dx*k-g[0]*dy*k/Math.sin(cam.pitch);cam.z-=camR[2]*dx*k-g[2]*dy*k/Math.sin(cam.pitch)}
 let S=null,novo=false;
-W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}if(m.sg)sangueRecebe(m.sg);S=m;novo=true};
-let drag=null,down0=null;cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];down0=drag;cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(!drag)return;pan(e.clientX-drag[0],e.clientY-drag[1]);drag=[e.clientX,e.clientY]};
-cv.onpointerup=e=>{drag=null;if(S&&down0&&Math.hypot(e.clientX-down0[0],e.clientY-down0[1])<5){let b=-1,bd=40;
- for(let i=0;i<S.pos.length/3;i++){if(S.pos[i*3+2])continue;const q=proj([S.pos[i*3],1,S.pos[i*3+1]]),d=Math.hypot(q[0]-e.clientX,q[1]-e.clientY);if(d<bd){bd=d;b=i}}if(b>=0)W.postMessage({sel:b})}};
-cv.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=Math.max(2,Math.min(60,cam.zoom*Math.exp(e.deltaY*.0012)))},{passive:false});
+</script><script src="painel.js"></script><script>
+'use strict';
+let inicial=true,ultimaVista='';
+W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}if(m.sg)sangueRecebe(m.sg);S=m;if(inicial){inicial=false;campo()}novo=true;idUI("numero").max=m.n;exibirFicha()};
 // sobreposição 2D: arcos testados pelo soldado escolhido e energia das pancadas
 const ov=document.getElementById('ov'),ox2=ov.getContext('2d'),COR=['rgba(240,80,70,.7)','rgba(240,170,60,.7)','rgba(90,230,120,.8)','#ffd84a'];
 function proj(p){const v=VP,x=v[0]*p[0]+v[4]*p[1]+v[8]*p[2]+v[12],y=v[1]*p[0]+v[5]*p[1]+v[9]*p[2]+v[13];return[(x*.5+.5)*cv.width,(.5-y*.5)*cv.height]}
@@ -65,10 +80,19 @@ function fill(){if(!S){visN=aliveVis=0;return}
  visN=S.visN;aliveVis=S.aliveVis}
 const hud=document.getElementById('hud');let last=performance.now(),fr=0,ft=0,fps=0;
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
- render(1);W.postMessage({cam:{e:camE,r:camR,u:camU,hw:halfW,hh:halfH}});overlay();
+ vista();
+ const chave=[cam.x,cam.z,cam.zoom,cam.yaw,cam.pitch,cv.width,cv.height].join('/');
+ const mudou=chave!==ultimaVista;
+ if(paused&&!novo&&!mudou){requestAnimationFrame(loop);return}
+ render(1);
+ if(mudou){
+  ultimaVista=chave;
+  W.postMessage({cam:{e:camE,r:camR,u:camU,hw:halfW,hh:halfH}});
+ }
+ overlay();
  fr++;ft+=dt;if(ft>.5){fps=fr/ft;fr=ft=0;hud.textContent=`FPS ${fps.toFixed(0)}   ${medeTexto()}   `+(S?S.hud:'')}
  requestAnimationFrame(loop)}
-resize();cam.zoom=5;cam.x=0;cam.z=0;requestAnimationFrame(loop);
+resize();cam.zoom=7;cam.x=0;cam.z=0;requestAnimationFrame(loop);
 </script><button id="ui" title="mostrar/esconder painéis">☰</button>
-<script>{const b=document.getElementById('ui'),t=()=>document.body.classList.toggle('oculto');b.onclick=t;if(innerWidth<700)document.body.classList.add('oculto')}</script>
+<script>{const b=document.getElementById('ui'),t=()=>document.body.classList.toggle('oculto');b.onclick=t;document.body.classList.add('oculto')}</script>
 </body></html>

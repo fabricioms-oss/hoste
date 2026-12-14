@@ -1,11 +1,12 @@
 'use strict';
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
-importScripts('corpo.js','caixa.js','medir.js','movimento.js');
-let cam=null,pausado=false,last=performance.now(),livre=true,msMed=0;
+importScripts('../js/nomes.js','fichas.js','corpo.js','caixa.js','medir.js','movimento.js');
+let atualizar=true,cam=null,pausado=false,last=performance.now(),livre=true,msMed=0;
 const PAPEIS_=PAPEIS;
 onmessage=e=>{const q=e.data;
- if(q.P)Object.assign(P,q.P);if(q.reset)resetCaixa();if(q.cam)cam=q.cam;if(q.pausa!==undefined)pausado=q.pausa;
+ if(q.cam||q.reset||q.P||q.sel!==undefined||q.pausa!==undefined)atualizar=true;
+ if(q.P)Object.assign(P,q.P);if(q.reset)reiniciar();if(q.cam)cam=q.cam;if(q.pausa!==undefined)pausado=q.pausa;
  if(q.ack)livre=true;if(q.sel!==undefined)sel=q.sel>=0?men[q.sel]:null;if(q.medir)postMessage({medido:medir()})};
 function hudTexto(){const S=stats;let fo=0,me=0,n=0;const pe=[0,0];for(const m of men)if(!m.down){fo+=m.stam;me+=m.fear;n++;if(!m.flee)pe[m.team]++}
  const lista=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ');
@@ -25,15 +26,22 @@ function enviar(){const n=men.length,bones=new Float32Array(Math.max(1,n)*NB*12)
   return Math.abs(qx*cam.r[0]+qy*cam.r[1]+qz*cam.r[2])<cam.hw+2.5&&Math.abs(qx*cam.u[0]+qy*cam.u[1]+qz*cam.u[2])<cam.hh+2.5};
  men.forEach((m,i)=>{pos[i*3]=m.x;pos[i*3+1]=m.z;pos[i*3+2]=m.down?1:0});
  for(let pass=0;pass<2;pass++)for(let i=0;i<n;i++){const m=men[i];if(m.down!==(pass===1)||!visivel(m))continue;
-  const p=poseDe(m),r=bake(p),visual=poseVisual(m,p,r,simT);m._M=r.M;if(!m.down)caixasDeM(m,r.M);if(m.feridas&&m.feridas.length)emiteSangue(m,r.M,i);for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=((i*NB+b)*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
+  const p=poseDe(m),r=bake(p),visual=poseVisual(m,p,r,simT);for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=((i*NB+b)*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
   const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team+2*(i%2048);inst[o+4]=i;inst[o+5]=i;inst[o+6]=(m.flash>0?1:0)+2*(m.armaSg|0)+16*Math.round(m.maoSg||0);inst[o+7]=(m.down&&m.fall>=1?1:0)+(m.elmo===false?2:0)+4*Math.max(0,['placa','malha','gambeson','nenhuma'].indexOf(armDe(m)))+bitsSangue(m);q++;if(pass===0)alive=q}
  // arcos testados pelo escolhido e pancadas perto dele, já no mundo
  let arcos=[],evs=[],selInfo=null;
- if(sel&&!sel.down){selInfo=[sel.x,sel.z];if(P.arcos)arcos=sel.cands.map(c=>({pts:c.pts.map(pt=>cabecaW(sel,pt)),k:c.escolhido?3:c.hit&&c.V>4?2:c.hit?1:0,txt:c.hit&&c.V>4?`${c.nome} ${c.E|0} J`:''}));
+ if(sel)selInfo=[sel.x,sel.z];if(sel&&!sel.down){if(P.arcos)arcos=sel.cands.map(c=>({pts:c.pts.map(pt=>cabecaW(sel,pt)),k:c.escolhido?3:c.hit&&c.V>4?2:c.hit?1:0,txt:c.hit&&c.V>4?`${c.nome} ${c.E|0} J`:''}));
   evs=eventos.filter(e=>Math.hypot(e.p[0]-sel.x,e.p[2]-sel.z)<4).map(e=>({p:e.p,txt:e.txt,cor:e.cor,t:e.t}))}
- postMessage({sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1},[bones.buffer,inst.buffer,pos.buffer])}
+ postMessage({ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1},[bones.buffer,inst.buffer,pos.buffer])}
+let saldo=0;
+function reiniciar(){
+ resetCaixa();sel=null;prepararFichas();saldo=0;drenaSangue();
+}
 function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
- if(!pausado&&men.length){const t0=performance.now();passoCaixa(dt);msMed+=(performance.now()-t0-msMed)*.1}
- if(livre&&men.length){livre=false;enviar()}
+ if(!pausado&&men.length){const t0=performance.now();saldo+=dt;
+  while(saldo>=1/30){passoCaixa(1/30);atualizarFeridas();saldo-=1/30}
+  msMed+=(performance.now()-t0-msMed)*.1}
+ if(livre&&men.length&&(!pausado||atualizar)){livre=false;atualizar=false;enviar()}
  setTimeout(tick,Math.max(0,1000/30-(performance.now()-now)))}   // simulação a 30 Hz: o resto do tempo fica para o desenho
-resetCaixa();tick();
+Object.assign(P,{porFileira:10,fileiras:5,arcos:false});
+reiniciar();tick();

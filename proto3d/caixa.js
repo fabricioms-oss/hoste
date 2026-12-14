@@ -250,7 +250,7 @@ function decide(m,dt){if(m.arq&&decideArqueiro(m,dt))return;if(m.uni&&!m.solto&&
  if(m.congela>0){m.congela-=dt}else if(m.fear>.6&&!m.flee&&!m.encurr&&Math.random()<dt*.4){m.congela=.6+Math.random()*1.2}   // medo pode travar o corpo
  if(m.flee||m.stun>0||m.congela>0||m.tropeco>0||m.vento>0||m.larga)return;
  if(m.st==='marcha'||m.st==='guarda'){m.st=o&&dist<4?'guarda':'marcha';
-  if(m.st==='guarda'&&dist<2.6&&(m.cool<=0||m===sel)){const pl=planejar(m,o);
+  if(m.st==='guarda'&&dist<2.6&&m.cool<=0){const pl=planejar(m,o);
    m.urg+=dt*(m.encurr?3:1);
    if(m.cool<=0&&dist>1.0&&m.stam>.15&&!(m.papel==='cauteloso'&&vulneravel(m,o)<.5&&!m.encurr)&&!(ameaca(m)&&!m.encurr&&Math.random()<.6)){   // sob ameaça, prefere aparar a trocar golpe
     if(pl){m.urg=0;m.plan=pl;m.face=pl.face||'lamina';m.st='preparo';m.t=0;m.hitThis=false;stats.golpes++;{const k=m.slot&&!m.solto?m.slot[1]:'solto';(stats.golpeRank=stats.golpeRank||{})[k]=(stats.golpeRank[k]||0)+1}stats.porTipo[pl.nome]=(stats.porTipo[pl.nome]||0)+1;m.stam=Math.max(0,m.stam-.07/P.folego)}
@@ -612,7 +612,9 @@ function fresta(o,c,reg){const q=toB(o,c.p),ax=Math.abs(q[0]);
  if(q[1]>1.2&&q[1]<1.42&&ax>.13&&ax<.3)return'axila';
  if(q[1]>.72&&q[1]<.92&&ax<.14&&q[2]>0)return'virilha';return null}
 function ferir(o,m,c,tipo,E,costas,regForce,gapF){
- const reg=regForce||regiaoDe(o,c),f=o.ff;o.ultHit={reg,yaw:o.yaw,y:c&&c.p?c.p[1]-(o.hPe||0):1.2,costas:!!costas,tipo,E,t:simT,dx:m?o.x-m.x:0,dz:m?o.z-m.z:0};let armN=armDe(o);if(reg==='cabeca'&&!o.elmo)armN='nenhuma';
+ const reg=regForce||regiaoDe(o,c),f=o.ff;
+ if(o.diario)registrarPessoa(o,'Impacto em '+({cab:'cabeça',cabeca:'cabeça',tro:'tronco',bD:'braço direito',bE:'braço esquerdo',pD:'perna direita',pE:'perna esquerda'}[reg]||reg),m);
+ o.ultHit={reg,yaw:o.yaw,y:c&&c.p?c.p[1]-(o.hPe||0):1.2,costas:!!costas,tipo,E,t:simT,dx:m?o.x-m.x:0,dz:m?o.z-m.z:0};let armN=armDe(o);if(reg==='cabeca'&&!o.elmo)armN='nenhuma';
  let A=ARM[armN],gap=null;const txt=[];
  if(gapF){gap=gapF;A=ARM.malha}else if(tipo==='furo'&&armN==='placa'&&!regForce){gap=fresta(o,c,reg);if(gap)A=ARM.malha}
  if(!A[tipo]||!isFinite(E))return'—';const d=Math.max(0,E*A[tipo]-12)/80*(costas?1.3:1)*(reg==='cabeca'?1.2:reg==='tronco'?1:1.4);
@@ -634,7 +636,7 @@ function ferir(o,m,c,tipo,E,costas,regForce,gapF){
   if(f[reg]>.8){txt.push('a perna cedeu');cai={e:'tomba',p:'consciente',lado:reg==='pD'?-1:1}}else if(d>.05)txt.push('manca')}
  if(m&&m!==o&&o.feridas&&o.feridas.length&&o.feridas[o.feridas.length-1].ext>0&&o.feridas[o.feridas.length-1]._novo!==false){o.feridas[o.feridas.length-1]._novo=false;m.armaSg=Math.min(7,(m.armaSg||0)+(tipo==='corte'?2:1));if(m.sa&&m.sa.tipo==='adaga'&&m.sa.sacada!==false)m.maoSg=Math.min(3,(m.maoSg||0)+1)}
  atualizaFerido(o);const fx=stats.fx;fx[reg]=(fx[reg]||0)+1;for(const w of txt)fx[w]=(fx[w]||0)+1;
- if(cai&&!o.down)cair(o,cai.e,cai.p,m,cai.lado);else if(cai&&cai.p==='morto'&&o.down&&o.chao!=='morto'){o.chao='morto';stats.mortos=(stats.mortos||0)+1}
+ if(cai&&!o.down)cair(o,cai.e,cai.p,m,cai.lado);else if(cai&&cai.p==='morto'&&o.down&&o.chao!=='morto'){o.chao='morto';registrarMorte(o,m);stats.mortos=(stats.mortos||0)+1}
  return`${costas?'pelas costas, ':''}${NOME_REG[reg]}: ${d>.05?'ferida '+((d*100)|0)+'%':'sem ferida'}${txt.length?', '+txt.join(', '):''}`}
 function atualizaFerido(o){const f=o.ff,sg=Math.max(.3,Math.min(1,(o.sangue-.55)/.25));
  o.wounds=Math.min(1.5,.5*f.cab+.4*f.tro+.25*(f.bD+f.bE+f.pD+f.pE)+(1-o.sangue)*2);
@@ -645,7 +647,21 @@ function sangrar(m,dt){return sangrarF(m,dt)}
 function largar(o){const[g,d]=wgeo(o.az,o.el,o.ext,o),p=toW(o,g),c=Math.cos(o.yaw),s=Math.sin(o.yaw);let dx=c*d[0]+s*d[2],dz=-s*d[0]+c*d[2];const l=hyp(dx,dz)||1;
  o.armaChao={x:p[0],z:p[2],dx:dx/l,dz:dz/l};o.larga=true;o.seg=null;o.st='guarda';o.plan=null}
 // queda: para onde o empurrão leva; quem desmaia desaba pelos joelhos, quem perde o apoio tomba duro
-function cair(o,estilo,depois,m,lado){if(o.down)return;o.senta=false;o.firme=null;if(o.mata){o.mata.matador=null;o.mata=null}o.ajoelha=false;o.sa=null;const tr={from:poseDe(o),t:0,dur:.2};if(!o.larga)largar(o);
+function registrarPessoa(m,texto,outro){
+ if(!m||!m.diario)return;
+ const ref=outro&&outro.identidade&&outro!==m?' · '+outro.identidade.nome+' #'+(outro.idx+1):'';
+ m.diario.push(Math.floor(simT)+' s   '+texto+ref);
+}
+function registrarMorte(m,autor){
+ if(!m.diario||m.obito)return;
+ m.obito=true;registrarPessoa(m,'Morreu',autor);
+ if(autor&&autor.diario&&autor!==m){autor.mortesFeitas++;registrarPessoa(autor,'Matou',m)}
+}
+function cair(o,estilo,depois,m,lado){if(o.down)return;
+ registrarPessoa(o,'Caiu',m);
+ if(m&&m.diario&&m!==o){m.quedasFeitas++;registrarPessoa(m,'Derrubou',o)}
+ o.autorQueda=depois==='morto'?m:null;
+ o.senta=false;o.firme=null;if(o.mata){o.mata.matador=null;o.mata=null}o.ajoelha=false;o.sa=null;const tr={from:poseDe(o),t:0,dur:.2};if(!o.larga)largar(o);
  const sp=hyp(o.vx,o.vz);o.fd=lado?o.yaw+lado*Math.PI/2:sp>.25?Math.atan2(o.vx,o.vz):m?Math.atan2(o.x-m.x,o.z-m.z):o.yaw+Math.PI;
  o.down=true;o.fall=0;o.chao='cai';o.roll0=0;o.estilo=estilo;o.depois=depois;o.queda=tipoQueda(o,estilo,lado);o.ladoQ=lado||(wrap(o.fd-o.yaw)>0?1:-1);
  {const q=o.queda;if(q==='nuca'||q==='arqueia')o.fd=o.yaw+(Math.random()-.5)*.6;else if(q==='rigido'||q==='peito')o.fd=o.yaw+Math.PI+(Math.random()-.5)*.6;else if(q==='barriga')o.fd=o.yaw+o.ladoQ*(Math.PI/2+(Math.random()-.5)*.8)}
@@ -662,9 +678,9 @@ function renderSe(m,o){if(m.down)return;if(m.mata){m.mata.matador=null;m.mata=nu
 function passoChao(m,dt){m.tc+=dt;m.vx*=.9;m.vz*=.9;separaCorpos(m,dt);
  if(m.chao==='cai'){const v=hyp(m.vx,m.vz);if(v>3){m.vx*=3/v;m.vz*=3/v}m.x+=m.vx*dt;m.z+=m.vz*dt;m.vx*=Math.exp(-dt*2.5);m.vz*=Math.exp(-dt*2.5);const dq=(QDUR[m.queda]||1)*(m.qT||1);m.fall=Math.min(1,m.fall+dt/dq);
   if(m.giro){const g=m.giro*dt/dq;m.yaw+=g;m.fd+=g}   // pancada de lado: o corpo gira com ela
-  if(m.fall>=1){m.chao=m.depois;m.tc=0;if(m.chao==='morto'){stats.mortos=(stats.mortos||0)+1;stats.fx.morte_golpe=(stats.fx.morte_golpe||0)+1}}return}
+  if(m.fall>=1){m.chao=m.depois;m.tc=0;if(m.chao==='morto'){registrarMorte(m,m.autorQueda);stats.mortos=(stats.mortos||0)+1;stats.fx.morte_golpe=(stats.fx.morte_golpe||0)+1}}return}
  if(m.chao==='morto')return;
- if(m.sangue<.45){m.chao='morto';stats.mortos=(stats.mortos||0)+1;stats.fx.morte_sangue=(stats.fx.morte_sangue||0)+1;return}
+ if(m.sangue<.45){m.chao='morto';registrarMorte(m,null);stats.mortos=(stats.mortos||0)+1;stats.fx.morte_sangue=(stats.fx.morte_sangue||0)+1;return}
  // pisoteado: quem está de pé em cima do corpo machuca o tronco
  let pis=0,inim=0,amig=0,ex=0,ez=0,cola=0;const lying=m.fall>=1,[c0,c1]=caidoSeg(m);
  for(const o of m.nb){if(o.down)continue;const dx=o.x-m.x,dz=o.z-m.z,d=hyp(dx,dz);
