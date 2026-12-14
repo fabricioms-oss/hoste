@@ -249,6 +249,7 @@ const SG={n:0,P:new Float32Array(4000*6),dec:new Float32Array(DN*DS),nd:0,id:0,p
 function sangueRecebe(L){if(!L)return;for(const e of L){
  if(e[0]==='g'){if(SG.n>=4000)continue;const o=SG.n++*6;SG.P.set([e[1],e[2],e[3],e[4],e[5],e[6]],o)}
  else if(e[0]==='j'){for(let i=0;i<e[4]&&SG.n<4000;i++){const a=Math.random()*6.283,v=e[5]*(.4+Math.random()*.8),o=SG.n++*6;SG.P.set([e[1],e[2],e[3],Math.cos(a)*v,.5+Math.random()*1.2,Math.sin(a)*v],o)}}
+ else if(e[0]==='r')sangueChao(e[1],0,e[2],e[5],10+((e[3]%6.2832)+6.2832)%6.2832,e[4]);          // borrão do arrasto
  else if(e[0]==='f')sangueChao(e[1],0,e[2],.15,1+((e[3]%6.2832)+6.2832)%6.2832,e[4])          // pegada de sangue
  else if(e[0]==='p'){const v=SG.pocas.get(e[1]);SG.pocas.set(e[1],[e[2],e[3]+.004,e[4],e[5],(e[1]*.618)%1,v?v[5]:SG.t,0])}}}
 // k: 0 gota; 1..7.3 pegada (1 + rumo); força da pegada vai no lugar da semente
@@ -256,7 +257,7 @@ function sangueChao(x,y,z,r,k,forca){const o=(SG.id++%DN)*DS;SG.dec.set([x,y+.00
 function sanguePasso(dt){SG.t+=dt;let j=0;const P=SG.P;for(let i=0;i<SG.n;i++){const o=i*6;P[o+4]-=9.8*dt;P[o]+=P[o+3]*dt;P[o+1]+=P[o+4]*dt;P[o+2]+=P[o+5]*dt;
   if(P[o+1]<=0){const v=Math.hypot(P[o+3],P[o+5]);sangueChao(P[o],0,P[o+2],.035+Math.random()*.04+Math.min(.05,v*.02));continue}if(j!==i)P.copyWithin(j*6,o,o+6);j++}SG.n=j}
 const pSgD=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;layout(location=4)in vec3 iS;uniform mat4 uVP;out vec2 vQ;flat out vec3 vS;out vec3 vWd;
-void main(){vQ=aQ;vS=iS;vec2 q=aQ*iA.w;if(iS.z>.5){float c=cos(iS.z-1.),s=sin(iS.z-1.);q=vec2(c*aQ.x*.45+s*aQ.y,-s*aQ.x*.45+c*aQ.y)*iA.w;}
+void main(){vQ=aQ;vS=iS;vec2 q=aQ*iA.w;if(iS.z>9.5){float c=cos(iS.z-10.),s=sin(iS.z-10.);q=vec2(c*aQ.x+s*aQ.y*.75,-s*aQ.x+c*aQ.y*.75)*iA.w;}else if(iS.z>.5){float c=cos(iS.z-1.),s=sin(iS.z-1.);q=vec2(c*aQ.x*.45+s*aQ.y,-s*aQ.x*.45+c*aQ.y)*iA.w;}
  vWd=vec3(iA.x+q.x,iA.y+.02,iA.z+q.y);gl_Position=uVP*vec4(iA.x+q.x,iA.y,iA.z+q.y,1.);}`,
 `in vec2 vQ;flat in vec3 vS;in vec3 vWd;out vec4 o;
 uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;uniform float uT;
@@ -264,13 +265,17 @@ float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.
 float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 uniform float uLama;
 void main(){float a=atan(vQ.y,vQ.x),r=length(vQ),age=max(0.,uT-vS.y),L=uLama;
- if(vS.z>.5){ // pegada: sola alongada, calcanhar e ponta; some aos poucos conforme o pé limpa
+ if(vS.z>9.5){ // borrão do arrasto: listras no sentido do arrasto (pano e armadura raspando), falhas, bordas comidas
+  vec2 p=vQ;float f=vS.x,col=h2(vec2(floor(p.x*7.+3.5),floor(vWd.x*3.)+floor(vWd.z*3.)*7.)),bw=h2(floor(vWd.xz*22.)+7.);
+  float borda=.62+.3*f+.18*(bw-.5);if(abs(p.x)>borda||abs(p.y)>1.)discard;
+  if(col>.25+.8*f)discard;if(bw>.45+.6*f-abs(p.x)*.35)discard;}
+ else if(vS.z>.5){ // pegada: sola alongada, calcanhar e ponta; some aos poucos conforme o pé limpa
   vec2 p=vQ;float sola=length(vec2(p.x*1.15,(p.y-.15)*.75)),calc=length(vec2(p.x*1.3,(p.y+.55)*1.4));if(min(sola,calc)>.62)discard;
   if(h2(floor(vWd.xz*40.))>vS.x*1.1)discard;}
  else{float t=.72+.16*sin(a*3.+vS.x*40.)+.1*sin(a*7.+vS.x*17.)+L*.12*sin(a*13.+vS.x*29.);if(r>t)discard;}
  // fresco: vermelho vivo e molhado (brilho onde a luz bate); seca em alguns minutos: escurece para marrom
  float seco=smoothstep(20.,240.,age);
- vec3 c=mix(vec3(.46,.03,.03),vec3(.2,.035,.03),seco);if(r<.45&&vS.z<.5)c*=.8;
+ vec3 c=mix(vec3(.46,.03,.03),vec3(.2,.035,.03),seco);if(r<.45&&vS.z<.5)c*=.8;if(vS.z>9.5)c*=.75+.35*h2(vec2(floor(vQ.x*7.+3.5),5.));
  if(seco<.5&&h2(floor(vWd.xz*55.)+3.)<.12)c=mix(c,vec3(.85,.35,.32),.6*(1.-seco*2.));   // brilho molhado
  float terra=L*(.55+.35*step(.5,h2(floor(vWd.xz*28.))));c=mix(c,vec3(.17,.07,.045),terra);
  o=vec4(c*(sombra(vWd)>.5?.62:1.),1.);}`);
