@@ -9,12 +9,18 @@
   'Diorama':[12,12,15,12,120,128,6,22,8,52,0,24,35,18,16,0],
   'Neutro':[0,0,0,0,100,100,0,0,0,0,0,0,0,0,0,0]
  };
- const labels=['Exposição','Contraste','Saturação','Temperatura','Sombras','Brilho do metal','Névoa','Vinheta','Granulação','Nitidez','Tamanho do grão','Curva de filme','Vibrância','Sombras frias e luz quente','Bloom','Grão animado'];
- const min=[-50,-50,-100,-100,0,0,0,0,0,0,0,0,0,0,0,0],max=[50,50,100,100,150,200,100,100,100,100,100,100,100,100,100,1];
+ // Exposição curta para as cenas próximas.
+ for(const [i,preset] of Object.values(presets).entries())preset.push([22,30,35,15,0,0,0][i]);
+ const labels=['Exposição','Contraste','Saturação','Temperatura','Sombras','Brilho do metal','Névoa','Vinheta','Granulação','Nitidez','Tamanho do grão','Curva de filme','Vibrância','Sombras frias e luz quente','Bloom','Grão animado','Desfoque de movimento'];
+ const min=[-50,-50,-100,-100,0,0,0,0,0,0,0,0,0,0,0,0,0],max=[50,50,100,100,150,200,100,100,100,100,100,100,100,100,100,1,100];
  const key='hoste.visual.2';
  let values=presets['Hoste FX'].slice(),original=false;
  try{
   const data=JSON.parse(localStorage.getItem(key));
+  if(Array.isArray(data?.values)&&data.values.length===16){
+   const old=Object.values(presets).find(p=>data.values.every((n,i)=>p[i]===n));
+   data.values.push(old?.[16]??18);
+  }
   if(Array.isArray(data?.values)&&data.values.length===labels.length&&data.values.every((n,i)=>Number.isInteger(n)&&n>=min[i]&&n<=max[i])){
    values=data.values;original=data.original===true;
   }
@@ -38,13 +44,13 @@
  <aside hidden id="visualPanel" aria-label="Visual da batalha"><header><div><strong>Visual</strong>
  <button aria-pressed="false">Ver original</button><button aria-label="Fechar painel">✕</button></div>
  <select aria-label="Estilo visual">${Object.keys(presets).map(n=>'<option>'+n+'</option>').join('')}<option disabled>Personalizado</option></select></header>
- <section>${[8,10,15,11,12,13,14,9,0,1,2,3,4,5,6,7].map(i=>`<label>${labels[i]}<output></output><input data-index="${i}" type="range" min="${min[i]}" max="${max[i]}"></label>`).join('')}</section></aside>`);
+ <section>${[16,8,10,15,11,12,13,14,9,0,1,2,3,4,5,6,7].map(i=>`<label>${labels[i]}<output></output><input data-index="${i}" type="range" min="${min[i]}" max="${max[i]}"></label>`).join('')}</section></aside>`);
  const btn=document.querySelector('#visualBtn'),panel=document.querySelector('#visualPanel');
  const [compare,close]=panel.querySelectorAll('button'),style=panel.querySelector('select');
  const inputs=panel.querySelectorAll('input');
  function apply(){
   const [e,c,s,t,h,m,f,v,g,n,size,curve,vib,tint,bloom,motion]=values;
-  globalThis.hosteVisual=original?null:{grade:[1+e/100,1+c/100,1+s/100,t/100],shadow:h/100,metal:m/100,fog:f/125,edge:v/110,grain:g/170,sharp:n/58,
+  globalThis.hosteVisual=original?null:{blur:values[16]/100,grade:[1+e/100,1+c/100,1+s/100,t/100],shadow:h/100,metal:m/100,fog:f/125,edge:v/110,grain:g/170,sharp:n/58,
    style:[curve/100,vib/80,tint/100,bloom/100],size:1+size*.035,motion};
   globalThis.visualMudou=true;
   compare.textContent=original?'Ver ajustes':'Ver original';

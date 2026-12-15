@@ -48,7 +48,10 @@ layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in v
 layout(location=5)in vec3 aQ;layout(location=6)in vec3 aW;
 uniform highp sampler2D uB;uniform mat4 uVP;uniform vec3 uL;uniform vec3 uMat[11];uniform vec3 uTeam[4];uniform int uArm;
 uniform vec3 uPele[4];uniform vec3 uCab[6];uniform vec3 uCam[4];uniform vec3 uCal[6];flat out vec3 vC;out vec3 vN;flat out float vM;out vec3 vWp;out vec3 vLocal;flat out int vDesign;
-mat4 bm(int f,int b){int x=b*3;return transpose(mat4(texelFetch(uB,ivec2(x,f),0),texelFetch(uB,ivec2(x+1,f),0),texelFetch(uB,ivec2(x+2,f),0),vec4(0,0,0,1)));}
+uniform highp sampler2D uOld;
+uniform vec2 uShutter;
+out vec2 vMotion;
+mat4 bone(highp sampler2D uB,int f,int b){int x=b*3;return transpose(mat4(texelFetch(uB,ivec2(x,f),0),texelFetch(uB,ivec2(x+1,f),0),texelFetch(uB,ivec2(x+2,f),0),vec4(0,0,0,1)));}
 float hs(uint s,uint k){uint h=s*747796405u+k*2891336453u+12345u;h^=h>>16;h*=2246822519u;h^=h>>13;h*=3266489917u;h^=h>>16;return float(h&65535u)/65535.;}
 // forma do corpo por soldado: largura do tronco, barriga, músculo dos membros (só o desenho; a física segue as caixas)
 vec3 forma(vec3 p,int b,float gx,float gb,float gm){
@@ -74,15 +77,29 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  else if(ly==12||(ly==2&&b==1&&m==1))vDesign=4;
  if(!vis){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0);vN=vec3(0,1,0);vM=0.;vWp=vec3(0);return;}
  float alt=.94+.12*hs(sd,5u),gx=.92+.2*hs(sd,6u),gb=.25*hs(sd,7u)*hs(sd,7u),gm=.9+.25*hs(sd,8u);
- mat4 M=bm(fl,b);    // ossos já vêm no espaço do homem
- vec3 p=(M*vec4((b==1&&m==10&&ly==0)?aP:forma(aP,b,gx,gb,gm),1.)).xyz,n=mat3(M)*aN;
- if(aW.y>0.){mat4 Q=bm(fl,pb);p=mix(p,(Q*vec4(forma(aQ,pb,gx,gb,gm),1.)).xyz,aW.y);}
+ mat4 M=bone(uB,fl,b);    // ossos já vêm no espaço do homem
+ vec4 localPos=vec4((b==1&&m==10&&ly==0)?aP:forma(aP,b,gx,gb,gm),1.);
+ vec3 p=(M*localPos).xyz,n=mat3(M)*aN;
+ if(aW.y>0.){mat4 Q=bone(uB,fl,pb);p=mix(p,(Q*vec4(forma(aQ,pb,gx,gb,gm),1.)).xyz,aW.y);}
  p*=alt;float c=cos(iA.z),s=sin(iA.z);
  vec3 w=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+vec3(iA.x,0.,iA.y);n=normalize(vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z));
  gl_Position=uVP*vec4(w,1.);vWp=w+n*.035;
 #ifdef SOMBRA
  vC=vec3(0);vN=n;vM=0.;return;
 #endif
+ vMotion=vec2(0.);
+ if(uShutter.x>0.){
+  vec4 prev=texelFetch(uOld,ivec2(textureSize(uOld,0).x-1,fl),0);
+  if(prev.w>0.){
+   vec3 old=(bone(uOld,fl,b)*localPos).xyz;
+   if(aW.y>0.)old=mix(old,(bone(uOld,fl,pb)*vec4(forma(aQ,pb,gx,gb,gm),1.)).xyz,aW.y);
+   old*=alt;
+   float co=cos(prev.z),si=sin(prev.z);
+   old=vec3(co*old.x+si*old.z,old.y,-si*old.x+co*old.z)+vec3(prev.x,0.,prev.y);
+   // Mesma câmera nos dois instantes. Ignora saltos de pose.
+   if(distance(w,old)<.8)vMotion=(uVP*vec4(w-old,0.)).xy*uShutter;
+  }
+ }
  vec3 col=m==2?uTeam[t*2]:m==5?uTeam[t*2+1]:m==6?uPele[int(hs(sd,9u)*3.99)]:m==7?(hs(sd,11u)<.15?uCab[5]:uCab[int(hs(sd,10u)*4.99)])
   :m==8?uCam[int(hs(sd,12u)*3.99)]:m==9?uCal[int(hs(sd,13u)*5.99)]:uMat[m];if(ly==2&&m<2&&ak>0)col=ak==1?mix(uMat[1],uMat[0],.35):uCam[2]*.85;
  if(disco)col=uMat[0];
@@ -100,7 +117,7 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=((m==0||disco)&&ly!=1)?1.:0.;}`;
 const pMan=prog(VS_MAN,
 // luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
-`in vec3 vLocal;flat in int vDesign;uniform sampler2D uCloth;uniform vec3 uView;uniform float uMetal;uniform float uDetalhe;
+`in vec2 vMotion;in vec3 vLocal;flat in int vDesign;uniform sampler2D uCloth;uniform vec3 uView;uniform float uMetal;uniform float uDetalhe;
 flat in vec3 vC;in vec3 vN;flat in float vM;in vec3 vWp;uniform vec3 uL;out vec4 o;uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;uniform float uShadow;
 float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
 void main(){vec3 normal=normalize(vN);float l=dot(normal,uL);
@@ -138,7 +155,9 @@ void main(){vec3 normal=normalize(vN);float l=dot(normal,uL);
    st.x+=.5*mod(floor(st.y),2.);
    color*=vec3(.24,.235,.22)+fade*.24*smoothstep(.19,.39,length(fract(st)-.5));
  }
- o=vec4(color*lv,1.);}`);
+ // Alfa livre da cena opaca. 255 identifica cenário, 112 indica repouso.
+ vec2 mv=round(vMotion*min(2.,7./max(.001,length(vMotion))))+7.;
+ o=vec4(color*lv,(mv.x+15.*mv.y)/255.);}`);
 const pGround=prog(`layout(location=0)in vec2 aG;uniform mat4 uVP;out vec2 vW;
 void main(){vW=aG;gl_Position=uVP*vec4(aG.x,0.,aG.y,1.);}`,
 `in vec2 vW;out vec4 o;
@@ -153,6 +172,7 @@ const pShadow=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;un
 `in vec2 vQ;out vec4 o;void main(){if(dot(vQ,vQ)>1.)discard;o=vec4(vec3(.82),1.);}`);
 const pPost=prog(`const vec2 V[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(V[gl_VertexID],0,1);}`,
 `uniform sampler2D uC;uniform highp sampler2D uD;uniform int uS;uniform int uF;uniform float uT;uniform float uZ;uniform highp sampler3D uLut;uniform int uKs;uniform float uDetalhe;out vec4 o;
+uniform float uBlur;
 uniform vec4 uGrade; // exposição, contraste, saturação, temperatura
 uniform vec4 uFilm; // grão, vinheta, névoa, nitidez
 uniform float uZoom;
@@ -165,6 +185,23 @@ float noiseFilm(vec2 pixel){
 }
 const float BY[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 void main(){ivec2 sz=textureSize(uC,0);ivec2 q=min(ivec2(gl_FragCoord.xy)/uS,sz-1);vec3 c=texelFetch(uC,q,0).rgb;
+ if(uBlur>0.){
+  float code=round(texelFetch(uC,q,0).a*255.);
+  if(code<225.&&code!=112.){
+   vec2 delta=vec2(mod(code,15.),floor(code/15.))-7.;
+   float z=texelFetch(uD,q,0).r;
+   vec3 sum=vec3(0.);float weight=0.;
+   for(int i=-2;i<=2;i++){
+    if(i==0)continue;
+    ivec2 at=clamp(q+ivec2(round(delta*float(i)*.25)),ivec2(0),sz-1);
+    vec4 tap=texelFetch(uC,at,0);
+    if(tap.a<.9&&abs(texelFetch(uD,at,0).r-z)<uT){
+     sum+=tap.rgb;weight+=1.;
+    }
+   }
+   c=mix(c,sum/max(weight,1.),min(1.,weight)*uBlur*smoothstep(1.,4.,length(delta)));
+  }
+ }
  if((uF&1)!=0){float d=texelFetch(uD,q,0).r;ivec2 m=sz-1;
   float dm=max(max(texelFetch(uD,min(q+ivec2(1,0),m),0).r,texelFetch(uD,max(q-ivec2(1,0),0),0).r),max(texelFetch(uD,min(q+ivec2(0,1),m),0).r,texelFetch(uD,max(q-ivec2(0,1),0),0).r));
   if(dm-d>uT)c*=.5;
@@ -271,6 +308,35 @@ const manVAO=vao(()=>{buf(VMF);const F=56;for(const[l,n,o]of[[0,3,0],[1,3,12],[2
 let armadura=1;
 const shVAO=vao(()=>{buf(new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);instAttr()});
 const gVAO=vao(()=>{const S=800;buf(new Float32Array([-S,-S,S,S,S,-S,-S,-S,-S,S,S,S]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)});
+// Mantém só o retrato anterior. A ordem dos visíveis muda com a câmera.
+const trail={tex:gl.createTexture(),rows:0,ids:new Map(),last:null,scale:0};
+function motionFrame(frame,paused){
+ const t=trail,amount=globalThis.hosteVisual?.blur||0;
+ t.scale=0;
+ if(paused||!amount||halfH>32){t.last=null;return}
+ const prev=t.last,dt=prev?frame.tempo-prev.tempo:0;
+ t.last=frame;
+ if(dt<=0||dt>.25||!frame.visN)return;
+ const width=NB*3+1,stride=width*4;
+ gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,t.tex);
+ if(t.rows<frame.visN){
+  t.rows=Math.ceil(frame.visN*1.25);
+  t.data=new Float32Array(t.rows*stride);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,width,t.rows,0,gl.RGBA,gl.FLOAT,null);texNearest();
+ }
+ t.ids.clear();
+ for(let i=0;i<prev.visN;i++)t.ids.set(prev.inst[i*8+5],i);
+ for(let i=0;i<frame.visN;i++){
+  const j=t.ids.get(frame.inst[i*8+5]),start=i*stride,end=start+NB*12;
+  t.data[end+3]=j===undefined?0:1;
+  if(j===undefined)continue;
+  t.data.set(prev.bones.subarray(j*NB*12,(j+1)*NB*12),start);
+  t.data.set(prev.inst.subarray(j*8,j*8+3),end);
+ }
+ gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,width,frame.visN,gl.RGBA,gl.FLOAT,t.data,0);
+ gl.activeTexture(gl.TEXTURE0);
+ t.scale=.5*Math.min(1,amount*.055/dt);
+}
 const boneTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,boneTex);
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,NB*3,NROWS,0,gl.RGBA,gl.FLOAT,boneData);
 // ossos de cada quadro: reescreve a textura no lugar (realocar a cada retrato custa caro, sobretudo no celular)
@@ -361,6 +427,9 @@ function renderQ(alpha){camera();fill(alpha);
  sangueDesenha();
  gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;
  const detalhe=Math.min(1,Math.max(0,(innerHeight*.9/halfH-90)/130));
+ gl.uniform1i(U.uOld,5);
+ gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,trail.scale?trail.tex:boneTex);
+ gl.uniform2f(U.uShutter,trail.scale*lowW,trail.scale*lowH);
  gl.uniform1f(U.uMetal,globalThis.hosteVisual?.metal??1);gl.uniform1f(U.uDetalhe,detalhe);gl.uniformMatrix4fv(U.uVP,false,VP);sombraUsa(pMan);gl.uniform3fv(U.uL,SOL);
  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tabardos);gl.uniform1i(U.uCloth,4);gl.uniform3fv(U.uView,sc(camF,-1));
  gl.uniform3fv(U.uMat,MAT.flat());gl.uniform3fv(U.uPele,PELE.flat());gl.uniform3fv(U.uCab,CABELO.flat());gl.uniform3fv(U.uCam,CAMISA.flat());gl.uniform3fv(U.uCal,CALCA.flat());gl.uniform1i(U.uArm,armadura);gl.uniform3fv(U.uTeam,TEAM.flat());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
@@ -370,6 +439,7 @@ function renderQ(alpha){camera();fill(alpha);
  gl.bindFramebuffer(gl.FRAMEBUFFER,postFbo);gl.viewport(0,0,lowW,lowH);gl.disable(gl.DEPTH_TEST);
  gl.useProgram(pPost);const Q=pPost.u;
  const fx=globalThis.hosteVisual;
+ gl.uniform1f(Q.uBlur,trail.scale?Math.min(.83,(fx?.blur||0)*1.45):0);
  gl.uniform1f(Q.uZoom,fx?halfH:0);
  if(fx){
   gl.uniform4fv(Q.uGrade,fx.grade);
