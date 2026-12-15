@@ -53,7 +53,8 @@ function vista(){
  if(seguir&&S.selInfo){cam.x=S.selInfo[0];cam.z=S.selInfo[1]}
  // qualidade máxima em qualquer zoom (regra do Fabricio): a caixa de areia não troca de malha pela distância
  idUI('seguir').textContent=seguir?'Soltar':'Seguir';
- const resumo=S.n+' soldados · '+Math.floor(S.tempo)+' s';
+ const fim=S.resultado;
+ const resumo=fim?(fim[0]<0?'Sem vencedor':(fim[0]?'França':'Inglaterra')+' venceu · '+fim[1]+'/'+fim[2]+' reunidos'):S.n+' soldados · '+Math.floor(S.tempo)+' s';
  if(idUI('resumo').textContent!==resumo)idUI('resumo').textContent=resumo;
 }
 idUI('seguir').onclick=()=>{seguir=!seguir;if(seguir)cam.zoom=2.65};

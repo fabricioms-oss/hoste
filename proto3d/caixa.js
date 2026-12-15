@@ -626,7 +626,7 @@ function passoCorpos(dt){
   if(m.senta)m.stam=Math.min(1,m.stam+dt*.05*P.folego);
   if((m.st==='guarda'||m.st==='marcha')&&!(P.lamaCansa&&lamaEm(m.x,m.z)>0&&hyp(m.vx,m.vz)>.3))m.stam=Math.min(1,m.stam+dt*.05*P.folego);
   corpoAtivo(m,dt);if(m.down)continue;alvoAngulos(m);
-  const fw=m.team?-1:1;if(m.resgata)arrastaAmigo(m,dt);let[dvx,dvz]=vontade(m,fw);if(P.autopreserva!==false){const r=autopreserva(m,dvx,dvz,dt);dvx=r[0];dvz=r[1]}
+  const fw=m.team?-1:1;if(m.resgata)arrastaAmigo(m,dt);let[dvx,dvz]=stats.resultado?depoisDaBatalha(m):vontade(m,fw);if(!stats.resultado&&P.autopreserva!==false){const r=autopreserva(m,dvx,dvz,dt);dvx=r[0];dvz=r[1]}
   if(!m.flee){dvx*=m.h.vel;dvz*=m.h.vel}dvx*=m.fPerna;dvz*=m.fPerna;{const l=lamaEm(m.x,m.z);if(l>0){dvx*=1-.45*l;dvz*=1-.45*l;m.stam=Math.max(0,m.stam-dt*hyp(m.vx,m.vz)*.012*l/P.folego)}}
   {const hh=m.hPe||0;if(hh>.05){const k=Math.max(.3,1-hh*1.3);dvx*=k;dvz*=k}   // pisa em corpos: devagar, procurando apoio
    const sp=hyp(m.vx,m.vz);if(sp>.5){const sb=altura(m.x+m.vx*.35,m.z+m.vz*.35)-hh;if(!m.recupera&&!(m.tropeco>0)&&sb>.15&&Math.random()<dt*sp*sb*(m.flee?1.2:.5)){stats.tropecoCorpo=(stats.tropecoCorpo||0)+1;tentarApoio(m,sb)}}}if(m.congela>0){dvx*=.1;dvz*=.1}
@@ -640,9 +640,16 @@ function passoCorpos(dt){
    if(vmax<vd){const k=(vmax+P.pressao*(m.urg>1?1.5:1)*(vd-vmax))/vd;dvx*=k;dvz*=k}}
   // espaço para o braço: afasta-se de amigos colados dos lados
   if(!m.flee)for(const f of m.nb){if(f.team!==m.team||f.down)continue;const fx=m.x-f.x,fz=m.z-f.z,fd=hyp(fx,fz);if(fd<.85&&fd>1e-3){dvx+=fx/fd*(.85-fd)*2;dvz+=fz/fd*(.85-fd)*2}}
-  if(P.espacoPessoal){
+  if(P.espacoPessoal&&!stats.resultado){
    [dvx,dvz]=regulaEspaco(m,dvx,dvz);
    if(ALT.size)[dvx,dvz]=evitaPilha(m,dvx,dvz);
+  }
+  if(stats.resultado){
+   if(!aptoReuniao(m)&&!m.resgata)dvx=dvz=0;
+   else if(ALT.size&&clareira(m.x,m.z)){
+    const v=evitaPilha(m,dvx,dvz);
+    if(v[0]||v[1]){dvx=v[0];dvz=v[1]}
+   }
   }
   if(m.stun>0){dvx*=.2;dvz*=.2}
   // monte alto demais vira parede: não se sobe mais de ~45 cm de uma vez
@@ -655,7 +662,7 @@ function passoCorpos(dt){
  for(let it=0;it<4;it++){contatoCaidos();for(const a of men){if(a.down&&a.fall>.5)continue;for(const b of a.nbw){if(b.idx<a.idx||b.down&&b.fall>.5)continue;
   const dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz;if(d2<4*BODY_R*BODY_R&&d2>1e-12){const d=Math.sqrt(d2);const pen=(2*BODY_R-d)/2/d;a.x-=dx*pen;a.z-=dz*pen;b.x+=dx*pen;b.z+=dz*pen;a.press+=pen*d*4;b.press+=pen*d*4}}}}
  contatoCaidos();for(const m of men){if(m.down)continue;const mv=Math.abs(m.x-(m.lx||0))+Math.abs(m.z-(m.lz||0))+Math.abs(wrap(m.yaw-(m.lyaw||0)));
-  if(!m.calmo&&(mv>.01||((m.idx+frameN)&1))){liberar(m);m.lx=m.x;m.lz=m.z;m.lyaw=m.yaw}}   // parado: confere em quadros alternados
+  if(!stats.resultado&&!m.calmo&&(mv>.01||((m.idx+frameN)&1))){liberar(m);m.lx=m.x;m.lz=m.z;m.lyaw=m.yaw}}   // parado: confere em quadros alternados
  // velocidade vem do deslocamento, mas empurrão de contato não vira arremesso: limite de corrida de homem armado (~4 m/s)
  for(const m of men){if(m.down)continue;m.vx=(m.x-m.ox)/dt;m.vz=(m.z-m.oz)/dt;{const v=hyp(m.vx,m.vz);if(v>4||!isFinite(v)){const k=isFinite(v)?4/v:0;m.vx*=k;m.vz*=k}}m.press=Math.min(1,m.press);m.stam=Math.max(0,m.stam-m.press*dt*.06/P.folego)}}
 
@@ -666,9 +673,91 @@ function contatoCaidos(){const R=.32;
   for(const m of c.nbw){if(m.down||m.mata===c)continue;const ex=c1[0]-mid[0],ez=c1[2]-mid[2],t=Math.max(0,Math.min(1,((m.x-mid[0])*ex+(m.z-mid[2])*ez)/(ex*ex+ez*ez))),dx=m.x-mid[0]-ex*t,dz=m.z-mid[2]-ez*t,d=hyp(dx,dz);
    if(d<R&&d>1e-6){const q=Math.min(R-d,.02);m.x+=dx/d*q*.6;m.z+=dz/d*q*.6;c.x-=dx/d*q*.4;c.z-=dz/d*q*.4;m.equil-=q*.5}}}}
 let decT=0,frameN=0;
+// Vitória confirmada pelo campo inteiro, com tolerância a quedas e fugas breves.
+function verificarResultado(dt){
+ if(P.fimLuta===false||stats.resultado)return;
+ let ativos=0,lados=0;
+ for(const m of men){
+  lados|=1<<m.team;
+  if(!m.down&&!m.flee)ativos|=1<<m.team;
+ }
+ if(lados!==3||ativos===3){stats.fimT=0;return}
+ if(stats.candidato!==ativos){stats.candidato=ativos;stats.fimT=0}
+ stats.fimT+=dt;
+ if(stats.fimT<4)return;
+ const time=ativos-1;
+ stats.resultado={time,reunidos:0,aptos:0};
+ for(const m of men){
+  m.posBatalha=true;
+  if(m.mata)terminaMata(m);
+  m.tgt=m.foe=m.apara=m.plan=null;m.recuoT=0;
+  if(m.down)continue;
+  m.st='marcha';m.solto=true;
+  if(m.sa){m.sa.st='guarda';m.sa.o=null}
+  if(m.arq)m.arqFase='luta';
+ }
+}
+function aptoReuniao(m){
+ return !m.down&&!m.senta&&!m.resgata&&!m.recupera&&!m.ajoelha&&m.stam>.28&&
+  m.sangue>.72&&m.wounds<.55&&m.fPerna>.55&&!(m.stun>0||m.tropeco>0||m.vento>0);
+}
+function clareira(x,z){
+ if(!ALT.size)return true;
+ for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)
+  if(altura(x+i*.2,z+j*.2)>.04)return false;
+ return true;
+}
+function organizarReuniao(){
+ const r=stats.resultado;
+ if(!r||r.time<0)return;
+ const grupo=men.filter(m=>m.team===r.time&&aptoReuniao(m));
+ r.aptos=grupo.length;r.reunidos=0;
+ if(!grupo.length)return;
+ const sentido=r.time?1:-1;
+ if(!r.centro){
+  const x=grupo.reduce((a,m)=>a+m.x,0)/grupo.length;
+  const z=grupo.reduce((a,m)=>a+m.z,0)/grupo.length;
+  r.centro=[x,z+sentido*4];r.colunas=Math.ceil(Math.sqrt(grupo.length*2));
+  r.lugares=new Set();
+ }
+ // Um lugar por pessoa. Guarda a reserva enquanto a pessoa se recupera.
+ const [cx,cz]=r.centro,n=r.colunas;
+ let i=0;
+ for(const m of grupo){
+  if(m.destino&&!clareira(m.destino.x,m.destino.z)){
+   r.lugares.delete(m.destino.i);m.destino=null;
+  }
+  if(!m.destino){
+   for(;i<men.length*4+100;i++){
+    if(r.lugares.has(i))continue;
+    const x=cx+(i%n-(n-1)/2)*1.18,z=cz+sentido*Math.floor(i/n)*1.24;
+    if(!clareira(x,z))continue;
+    m.destino={x,z,i};r.lugares.add(i++);break;
+   }
+  }
+  if(m.destino&&hyp(m.x-m.destino.x,m.z-m.destino.z)<.38)r.reunidos++;
+ }
+}
+function depoisDaBatalha(m){
+ if(m.resgata)return vontadeResgate(m);
+ if(!aptoReuniao(m)){m.obj='descansa';return [0,0]}
+ if(m.team!==stats.resultado.time){m.obj='deixa o campo';return [0,m.team?.85:-.85]}
+ const a=m.destino;
+ if(!a)return [0,0];
+ const dx=a.x-m.x,dz=a.z-m.z,d=hyp(dx,dz);
+ if(d<.22&&clareira(m.x,m.z)){m.obj='reunido';return [0,0]}
+ m.obj='reagrupa';
+ const v=Math.min(1.15,d*1.7)/(d||1);
+ return [dx*v,dz*v];
+}
 function passoCaixa(dtReal){const dt=dtReal*P.tempo;if(dt<=0)return;simT+=dt;
- for(const m of men){if(m.down)continue;m.dec+=dt;if(m.dec>=m.reac){decide(m,m.dec);m.dec=0}}
- montaPilhas(dt);passoUnidades(dt);passoAmbiente(dt);passoCorpos(dt);const n=Math.max(1,Math.ceil(dt/(1/120)));frameN++;for(let k=0;k<n;k++)subpasso(dt/n,k);
+ verificarResultado(dt);
+ if(!stats.resultado)for(const m of men){if(m.down)continue;m.dec+=dt;if(m.dec>=m.reac){decide(m,m.dec);m.dec=0}}
+ montaPilhas(dt);
+ if(stats.resultado)organizarReuniao();
+ else{passoUnidades(dt);passoAmbiente(dt)}
+ passoCorpos(dt);
+ if(!stats.resultado){const n=Math.max(1,Math.ceil(dt/(1/120)));frameN++;for(let k=0;k<n;k++)subpasso(dt/n,k)}
  for(const e of eventos)e.t+=dtReal;eventos=eventos.filter(e=>e.t<3);
  for(const m of men){passoPes(m,dt);if(m.down)continue;m.wph=(m.wph+hyp(m.vx,m.vz)*dt/1.62)%1}}
 

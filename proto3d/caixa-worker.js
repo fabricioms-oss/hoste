@@ -74,7 +74,8 @@ function enviar(){
  let arcos=[],evs=[],selInfo=null;
  if(sel)selInfo=[sel.x,sel.z];if(sel&&!sel.down){if(P.arcos)arcos=sel.cands.map(c=>({pts:c.pts.map(pt=>cabecaW(sel,pt)),k:c.escolhido?3:c.hit&&c.V>4?2:c.hit?1:0,txt:c.hit&&c.V>4?`${c.nome} ${c.E|0} J`:''}));
   evs=eventos.filter(e=>Math.hypot(e.p[0]-sel.x,e.p[2]-sel.z)<4).map(e=>({p:e.p,txt:e.txt,cor:e.cor,t:e.t}))}
- postMessage({ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1},[bones.buffer,inst.buffer,pos.buffer])}
+ const fim=stats.resultado;
+ postMessage({resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1},[bones.buffer,inst.buffer,pos.buffer])}
 let saldo=0;
 function reiniciar(){
  resetCaixa();sel=null;prepararFichas();saldo=0;drenaSangue();

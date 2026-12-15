@@ -186,6 +186,9 @@ function respirar(m,dt){
  if(m.chao==='morto'||m.chao==='ko')return;
  const r=m.respiracao||(m.respiracao={fase:((m.idx||0)*2.4)%6.283185,esforco:0});
  // A reação percorre a fileira com atraso e desaparece quando abre espaço.
+ const repouso=!m.down&&!m.larga&&!m.sa&&!m.arq&&!m.resgata&&!m.mata&&
+  (m.posBatalha||m.calmo&&m.st==='marcha');
+ r.repouso=(r.repouso||0)+((repouso?1:0)-(r.repouso||0))*(1-Math.exp(-dt*(repouso?4:12)));
  const frente=m.frente;
  let alvoFila=0;
  if(frente&&!frente.down&&!m.down&&!m.flee&&!m.larga&&(m.st==='guarda'||m.st==='marcha')){
@@ -237,6 +240,16 @@ function poseRespirada(m,p){
   q.nk+=lado*.16*apoio;
   q.ombrosResp+=.035*apoio;
   q.gb=add(p.gb,[lado*.055*apoio,.22*apoio,0]);
+ }
+ // A postura de repouso acompanha o tórax, inclusive quando o corpo vira.
+ if(r.repouso>.001&&q.gb&&q.db&&!m.larga&&!m.sa&&!q.hRb&&!q.hLb&&!q.hR&&!q.hL){
+  const {tor}=colunaPose(q),u=r.repouso;
+  const mistura=(a,b)=>add(sc(a,1-u),sc(b,u));
+  q.gb=mistura(q.gb,M4.p(tor,[-.15,-.12,.27]));
+  q.db=nrm(mistura(q.db,M4.v(tor,nrm([.58,.77,.29]))));
+  q.eb=mistura(q.eb||[0,0,1],M4.v(tor,[0,0,1]));
+  q.gap=(q.gap||GRIP2)*(1-u)+.43*u;
+  q.troca=(q.troca||0)*(1-u);
  }
  return q;
 }
