@@ -166,6 +166,15 @@ function poseVisual(m,p,r,t){
 function respirar(m,dt){
  if(m.chao==='morto'||m.chao==='ko')return;
  const r=m.respiracao||(m.respiracao={fase:((m.idx||0)*2.4)%6.283185,esforco:0});
+ // A reação percorre a fileira com atraso e desaparece quando abre espaço.
+ const frente=m.frente;
+ let alvoFila=0;
+ if(frente&&!frente.down&&!m.down&&!m.flee&&!m.larga&&(m.st==='guarda'||m.st==='marcha')){
+  const d=Math.hypot(m.x-frente.x,m.z-frente.z);
+  const ativo=frente.st==='preparo'||frente.st==='golpe'||frente.st==='volta';
+  alvoFila=clampR((1.55-d)/.65,0,1)*Math.max(ativo?1:0,(frente.respiracao?.fila||0)*.68);
+ }
+ r.fila=(r.fila||0)+(alvoFila-(r.fila||0))*(1-Math.exp(-dt*5));
  const falta=clampR(1-m.stam,0,1);
  const ritmo=Math.min(1,Math.hypot(m.vx,m.vz)/3);
  // Dois grupos independentes. A taxa de recuperação é menor que a de esforço.
@@ -185,6 +194,12 @@ function respirar(m,dt){
  r.fase=(r.fase+dt*2*Math.PI*(.24+.44*r.esforco))%(2*Math.PI);
 }
 function poseRespirada(m,p){
+ // No modo padrão, desloca só os alvos visuais, sem alterar a trajetória física.
+ if(!P.apoios&&m.pes&&!m.down&&p.fR&&p.fL){
+  const [a,b]=m.pes;
+  if(a.solo||b.solo)p={...p,fR:[p.fR[0],p.fR[1]+(a.solo||0),p.fR[2]],
+    fL:[p.fL[0],p.fL[1]+(b.solo||0),p.fL[2]]};
+ }
  const r=m.respiracao;
  if(!r||m.down||m.ajoelha||m.senta||m.tropeco>0||m.trans&&m.trans.t<m.trans.dur)return p;
  const e=r.esforco,onda=Math.sin(r.fase);
@@ -195,5 +210,13 @@ function poseRespirada(m,p){
  q.py-=.025*pernas*pernas;
  q.clavicula+=.014*bracos*bracos*Math.sin(9*r.fase);
  q.ombrosResp=-.022*bracos+(.002+.009*e)*onda-.012*e*e;
+ if(r.fila>.001&&p.gb&&!m.larga&&!m.sa&&!m.arq&&!m.resgata&&!p.hRb&&!p.hLb){
+  const lado=(m.col||0)%2?1:-1,apoio=r.fila*(.9+.1*onda);
+  q.py-=.035*apoio;
+  q.tr+=lado*.085*apoio;
+  q.nk+=lado*.16*apoio;
+  q.ombrosResp+=.035*apoio;
+  q.gb=add(p.gb,[lado*.055*apoio,.22*apoio,0]);
+ }
  return q;
 }

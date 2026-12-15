@@ -681,7 +681,7 @@ function poseDePe(m){
  if(m.pes){const[fR,fL]=pesCorpo(m),[a,b]=m.pes;
   py=k>.5?m.pyW:Math.min(py*(1-2*k)+m.pyW*2*k,m.pyW);
   // pé apoiado nunca fica fora do alcance: se o corpo se afastou, o quadril baixa já neste quadro
-  for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=hyp(q[0]-hx-px,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07);if(need<py)py=need}
+  for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=hyp(q[0]-hx-px,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07-(P.apoios?m.hPe||0:0));if(need<py)py=need}
   // pelve gira com a perna da frente; tronco e cabeça compensam; inclina um pouco com a velocidade
   const r=Object.assign(pose({}),comum,{py:Math.max(-.22,py-(ajuste?.flexao||0)),pz,px,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
   return cadeiaPasso(m,r)}
@@ -1120,13 +1120,21 @@ function poseQueda(m,f){const q=m.queda||'costas',HP=Math.PI/2,ss=x=>x*x*(3-2*x)
 const HC=.2,ESP=.26;let ALT=new Map();
 const hk=(x,z)=>(Math.floor(x/HC)+50000)*100003+Math.floor(z/HC)+50000;
 function altura(x,z){return ALT.get(hk(x,z))||0}
+function alturaPelve(m){
+ if(!m.pes)return altura(m.x,m.z);
+ const [a,b]=m.pes;
+ if(a.ar)return b.solo||0;
+ if(b.ar)return a.solo||0;
+ return ((a.solo||0)+(b.solo||0))*.5;
+}
 function montaPilhas(dt){ALT=new Map();const L=[];for(const m of men)if(m.down&&m.fall>.55&&m.chao!=='rendido')L.push(m);L.sort((a,b)=>a.tq-b.tq);
- for(const m of L){const s=Math.sin(m.fd),c=Math.cos(m.fd),px=c,pz=-s;let h=0,hs=0,nh=0;const pts=[];
-  for(let i=-4;i<=4;i++){const t=i*.2;for(const w of[-.12,0,.12]){const x=m.x+s*t+px*w,z=m.z+c*t+pz*w;pts.push(x,z);const a=ALT.get(hk(x,z))||0;if(a>h)h=a;hs+=a;nh++}}
-  h=.55*h+.45*hs/nh;   // corpo não se equilibra numa quina: escorrega para a média do que está embaixo
-  m.hBase=(m.hBase||0)+(h-(m.hBase||0))*Math.min(1,dt*6);const top=m.hBase+ESP;
+ for(const m of L){const s=Math.sin(m.fd),c=Math.cos(m.fd),px=c,pz=-s;let h=0,soma=0;const pts=[];
+  for(let i=-4;i<=4;i++){const t=i*.2;for(const w of[-.12,0,.12]){const x=m.x+s*t+px*w,z=m.z+c*t+pz*w;pts.push(x,z);const a=ALT.get(hk(x,z))||0;if(a>h)h=a;soma+=a}}
+  // O apoio mais alto limita a descida, inclusive quando duas silhuetas se cruzam.
+  const base=m.hBase||0;
+  m.hBase=P.apoios?Math.max(h,base-dt*1.8):base+(.55*h+.45*soma/(pts.length/2)-base)*Math.min(1,dt*6);const top=m.hBase+ESP;
   for(let i=0;i<pts.length;i+=2){const k=hk(pts[i],pts[i+1]);if(!(ALT.get(k)>=top))ALT.set(k,top)}}
- for(const m of men)if(!m.down){const h=altura(m.x,m.z);m.hPe=(m.hPe||0)+(h-(m.hPe||0))*Math.min(1,dt*10)}else if(m.chao==='rendido'){m.hPe=0}}
+ for(const m of men)if(!m.down){const h=P.apoios?alturaPelve(m):altura(m.x,m.z);m.hPe=(m.hPe||0)+(h-(m.hPe||0))*Math.min(1,dt*10)}else if(m.chao==='rendido'){m.hPe=0}}
 
 // ================= troca de pegada =================
 // As mãos deslizam pela haste (~1,2 m/s); trocar a mão de trás leva ~0,4 s; girar a haste de lâmina para martelo ~0,35 s.
@@ -1308,6 +1316,41 @@ function iniciaPes(m){m.pes=pesAlvo(m,m.x,m.z,0,0).map(p=>({p,yaw:m.yaw,ar:false
 // o calcanhar de trás descola e o pé sai pela ponta; no balanço o joelho dobra (~60°) para o pé não raspar no chão.
 // A pelve gira (~±6°) e desloca para o lado do pé de apoio (~3 cm); o tronco gira ao contrário.
 function alturaApoio(a){return (a>0?.21:.085)*Math.sin(Math.abs(a))}
+// A sola ocupa mais de uma célula. Calcanhar, centro e ponta podem
+// tocar superfícies diferentes, mesmo com o centro da pelve no chão.
+function pisoSola(p,yaw){
+ if(!ALT.size)return 0;
+ const s=Math.sin(yaw),c=Math.cos(yaw);
+ let h=0;
+ for(const d of [-.075,.055,.19])for(const l of [-.048,0,.048])
+  h=Math.max(h,altura(p[0]+s*d+c*l,p[1]+c*d-s*l));
+ return h;
+}
+function apoioPes(m,dt){
+ for(const f of m.pes){
+  const piso=pisoSola(f.p,f.yaw);
+  let alvo=piso;
+  if(f.ar&&ALT.size){
+   const u=clampR(f.t/f.dur,0,1);
+   const origem=pisoSola(f.de,f.yaw),fim=pisoSola(f.para,f.yaw);
+   const meio=pisoSola([(f.de[0]+f.para[0])/2,(f.de[1]+f.para[1])/2],f.yaw);
+   const pico=Math.max(origem,meio,fim);
+   const t=Math.min(1,2*Math.min(u,1-u)),k=t*t*(3-2*t);
+   alvo=Math.max(piso,(u<.5?origem:fim)*(1-k)+pico*k);
+  }
+  // A subida respeita o volume imediatamente. A descida é amortecida.
+  f.solo=Math.max(alvo,(f.solo||0)-dt*2.4);
+  if(P.apoios&&!f.ar&&f.emVoo){
+   const desnivel=Math.abs(piso-(f.saida||0));
+   if(desnivel>.12){
+    const carga=(m.massa||1)*Math.min(1,hyp(m.vx,m.vz)/2);
+    m.equil=Math.max(0,m.equil-Math.min(.22,(desnivel-.12)*carga));
+   }
+  }
+  if(!f.ar)f.saida=piso;
+  f.emVoo=f.ar;
+ }
+}
 function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;return}if(!m.pes)iniciaPes(m);
  if(m.recupera){passoRecuperacao(m,dt);if(m.down)return}
  const sp=hyp(m.vx,m.vz),fp=Math.max(.5,m.fPerna==null?1:m.fPerna),placa=armDe(m)==='placa'?1.08:1;
@@ -1351,15 +1394,16 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;return}if(!m.pes)inic
   const cx=Math.min(.02,over*.6);m.x-=ux*cx;m.z-=uz*cx;const vo=m.vx*ux+m.vz*uz;if(vo>0){m.vx-=ux*vo*.7;m.vz-=uz*vo*.7}
   m.equil=Math.max(0,(m.equil==null?1:m.equil)-over*2);stats.seguro=(stats.seguro||0)+1}
  // quadril: altura pelo pé de apoio (joelho quase reto), desloca para o lado dele; suavizado
+ apoioPes(m,dt);
  const fc=pesCorpo(m);coordenaPasso(m,dt,sp,fc);let pyT=.04,pxT=0,nA=0;
  for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;nA++;const q=fc[i],hx=i?.1:-.1,d=hyp(q[0]-hx,q[2]);
-  const tras=q[2]<-.1?Math.min(.06,(-q[2]-.1)*.25):0;pyT=Math.min(pyT,Math.sqrt(Math.max(.05,.893*.893-d*d))-.86+(q[1]-.07)+tras);pxT+=q[0]}
+  const tras=q[2]<-.1?Math.min(.06,(-q[2]-.1)*.25):0;pyT=Math.min(pyT,Math.sqrt(Math.max(.05,.893*.893-d*d))-.86+(q[1]-.07-(P.apoios?m.hPe||0:0))+tras);pxT+=q[0]}
  // Transfere o peso ao pé que fica plantado e amortece a troca de apoio.
  pxT=nA===1?clampR(pxT*.32,-.045,.045):0;
  m.pyW+=(pyT-m.pyW)*(1-Math.exp(-(pyT<m.pyW?18:10)*dt));
  m.pxW+=(pxT-m.pxW)*(1-Math.exp(-11*dt))}
 // pés no referencial do corpo (para o desenho): [x, altura do tornozelo, z]
-function pesCorpo(m){return m.pes.map(f=>{const q=toB(m,[f.p[0],0,f.p[1]]);return[q[0],.07+(f.h||0),q[2]]})}
+function pesCorpo(m){return m.pes.map(f=>{const q=toB(m,[f.p[0],0,f.p[1]]);return[q[0],.07+(f.h||0)+(P.apoios?f.solo||0:0),q[2]]})}
 
 // ================= disciplina: unidade, fileira, ondas, quebra =================
 // Cada lado é uma retenção sob uma bandeira (em Azincourt a unidade real era a retenção de cada senhor). Cada homem tem

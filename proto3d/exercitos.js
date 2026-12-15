@@ -3,6 +3,7 @@
 const el=id=>document.getElementById(id),mapa=el('mapa'),ctx=mapa.getContext('2d');
 let medo,worker,base,frame,anterior,recebido,escolha=-1,seguir=false,pausa=false,ajustar=true;
 let quedas,direcoes,estados,corpos,historico,px,altura,modo,tempo,visiveis,ultimoPedido=0;
+const caidosVisuais=new Set();
 const dedos=new Map(),ta=2*Math.PI,largura=NB*12;
 const atlas=new Float32Array((NROWS+80)*largura),individuos=new Map();
 function gravar(row,M){
@@ -84,12 +85,17 @@ function mensagem({data:m}){
    if(st!==estados[i]&&(st===6||st===8))pedir(i);
    if((st===6||st===8)&&estados[i]!==6&&estados[i]!==8)quedas[i]=m.time;
    if(st!==8)direcoes[i]=m.ani[i*16];
+   if(st!==estados[i]){
+    if(st===6||st===8)caidosVisuais.add(i);
+    else caidosVisuais.delete(i);
+   }
    estados[i]=st;
   }
  }
 }
 function iniciar(){
  if(worker)worker.terminate();
+ caidosVisuais.clear();ALT.clear();
  frame=base=anterior=null;corpos=new Map();historico=new Map();individuos.clear();
  el('fechar').click();ajustar=true;pausa=false;el('pausar').textContent='Pausar';
  el('total').textContent='Formando fileiras…';
@@ -168,15 +174,18 @@ function multidao(){
 }
 // A cópia visual pode ajustar a passada sem escrever na posição da simulação.
 stats={};
+P.apoios=true;
 function individual(i,x,z,yaw,v,a,j,acao){
  const m=individuos.get(i)||Object.assign(novo(base.stat[4*i],x,z,yaw,0),{nbw:[],st:'marcha',hora:tempo});
  const dt=Math.min(.12,Math.max(0,tempo-m.hora)),dir=ta*a[j+13]/256;
  m.hora=tempo;m.x=x;m.z=z;m.yaw=yaw;m.vx=v*Math.cos(dir);m.vz=v*Math.sin(dir);
  m.fPerna=a[j+3]&4?.72:1;
+ const solo=ALT.size?pisoSola([x,z],yaw):0;
+ m.hPe=m.hPe==null?solo:m.hPe+(solo-m.hPe)*Math.min(1,dt*10);
  if(dt||!m.pes)passoPes(m,dt);
  m.x=x;m.z=z;
  // Mantém o apoio e a pelve da marcha durante a ação.
- const p=poseDePe(m);
+ const p=poseDePe(m);p.ry+=m.hPe;
  if(acao>=0){
   const u=clampR(Math.min(acao,1-acao)/.22,0,1),peso=u*u*(3-2*u);
   const q=sample(CLIPS.side,acao);
@@ -203,9 +212,25 @@ function individual(i,x,z,yaw,v,a,j,acao){
  return [m,poseVisual(m,p,bake(p),tempo)];
 }
 // Uma linha por pose compartilhada. Só o primeiro plano recebe ossos exclusivos.
+// O clipe de queda gira em torno dos pés e termina atrás da origem.
+function pisoLocal(sp){
+ ALT.clear();
+ for(const i of caidosVisuais){
+  const x=coord(i,0),z=coord(i,1);
+  if(Math.abs(x-cam.x)>halfW+4||Math.abs(z-cam.z)*sp>halfH+4)continue;
+  const h=ESP*clampR((tempo-quedas[i]-.4)/.4,0,1);
+  if(!h)continue;
+  const yaw=Math.PI/2-ta*direcoes[i]/256,s=Math.sin(yaw),c=Math.cos(yaw);
+  for(let j=0;j<=9;j++)for(const w of [-.14,0,.14]){
+   const k=hk(x-s*j*.19+c*w,z-c*j*.19-s*w);
+   ALT.set(k,Math.max(h,ALT.get(k)||0));
+  }
+ }
+}
 window.fill=()=>{
  visN=aliveVis=0;let rows=NROWS;
  const a=frame.ani,sp=Math.sin(cam.pitch),novos=new Map();
+ if(modo===0)pisoLocal(sp);
  for(let n=-1;n<base.N;n++){
   const i=n<0?escolha:n;
   if(i<0||(n>=0&&i===escolha)||visN>=MAXI)continue;
