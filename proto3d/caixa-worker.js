@@ -29,7 +29,24 @@ fôlego médio ${(fo/(n||1)*100).toFixed(0)}%   medo médio ${(me/(n||1)*100).to
 golpes ${S.golpes}   sem espaço p/ golpear ${S.semEspaco}   acertos no inimigo ${S.acertos}   amigos atingidos ${S.amigos}
 acha travada: em corpo ${S.corpo}   em outra arma ${S.arma}   no chão ${S.chao}
 técnicas escolhidas: ${lista(S.porTipo)}`+(sel?`\nferimentos do escolhido: cabeça ${(sel.ff.cab*100)|0}% tronco ${(sel.ff.tro*100)|0}% braços ${(sel.ff.bD*100)|0}/${(sel.ff.bE*100)|0}% pernas ${(sel.ff.pD*100)|0}/${(sel.ff.pE*100)|0}%  sangue ${(sel.sangue*100)|0}%${sel.sangra>.0005?' (sangrando)':''}${sel.elmo?'':' sem elmo'}${sel.down?'  no chão: '+sel.chao:''}`:'')+(sel&&!sel.down?`\nescolhido (${PAPEIS_[sel.papel]}, agora: ${sel.obj||''}${sel.plan&&sel.st!=='guarda'?', '+sel.plan.nome:''}): cadeia ${(sel.cadeia*100)|0}% (pernas ${(sel.pernas*100)|0}%, giro ${(sel.tronco*100)|0}%)  equilíbrio ${(Math.max(0,sel.equil)*100)|0}%${sel.tropeco>0?' TROPEÇANDO':''}  fôlego ${(sel.stam*100)|0}%  medo ${(sel.fear*100)|0}%  ferido ${(sel.wounds*100)|0}%  ${sel.congela>0?'congelado de medo':sel.st}`:'')}
-function enviar(){const n=men.length,pos=new Float32Array(n*3);let q=0,alive=0;
+// Só matrizes locais. Posição, orientação e simulação continuam a cada passo.
+// O buffer enviado é transferido para a página, por isso guardamos uma cópia.
+const posesDistantes=new WeakMap();
+let quadroVisual=0;
+function escreverPose(m,bones,inicio){
+  // O desenho pode ler a pose física deste passo, sem renovar as caixas por visibilidade.
+  const cache=m.poseFisica?.t===simT?m.poseFisica:null;
+  const base=cache?cache.p:poseDe(m),p=poseRespirada(m,base);
+  const r=cache&&p===base?cache.r:bake(p);
+  const visual=poseVisual(m,p,{mdl:r.mdl.slice()},simT);
+  for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=inicio+(b*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
+}
+function enviar(){
+ quadroVisual++;
+ // Altura aproximada em pixels CSS na câmera ortográfica.
+ const pixels=cam?.altura*1.8/(2*cam?.hh);
+ const intervalo=pixels<12?3:pixels<24?2:1;
+ const n=men.length,pos=new Float32Array(n*3);let q=0,alive=0;
  const visivel=m=>{if(!cam)return true;const qx=m.x-cam.e[0],qy=.9-cam.e[1],qz=m.z-cam.e[2];
   return Math.abs(qx*cam.r[0]+qy*cam.r[1]+qz*cam.r[2])<cam.hw+2.5&&Math.abs(qx*cam.u[0]+qy*cam.u[1]+qz*cam.u[2])<cam.hh+2.5};
  // Os índices da ficha são globais. As poses ocupam apenas as linhas visíveis.
@@ -37,12 +54,21 @@ function enviar(){const n=men.length,pos=new Float32Array(n*3);let q=0,alive=0;
  men.forEach((m,i)=>{if(visivel(m)){vis[i]=1;linhas++}pos[i*3]=m.x;pos[i*3+1]=m.z;pos[i*3+2]=m.down?1:0});
  const bones=new Float32Array(Math.max(1,linhas)*NB*12),inst=new Float32Array(linhas*8);
  for(let pass=0;pass<2;pass++)for(let i=0;i<n;i++){const m=men[i];if(m.down!==(pass===1)||!vis[i])continue;
-  // O desenho pode ler a pose física deste passo, sem renovar as caixas por visibilidade.
-  const cache=m.poseFisica?.t===simT?m.poseFisica:null;
-  const base=cache?cache.p:poseDe(m),p=poseRespirada(m,base);
-  const r=cache&&p===base?cache.r:bake(p);
-  const visual=poseVisual(m,p,{mdl:r.mdl.slice()},simT);
-  for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=((q*NB+b)*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
+  const inicio=q*NB*12;
+  const espaçar=intervalo>1&&m!==sel&&!m.down&&!(m.trans&&m.trans.t<m.trans.dur)&&!(m.flash>0)&&!(m.tropeco>0);
+  const anterior=posesDistantes.get(m);
+  if(espaçar&&anterior&&anterior.quadro===quadroVisual-1&&(i+quadroVisual)%intervalo!==0){
+   bones.set(anterior.dados,inicio);
+   anterior.quadro=quadroVisual;
+  }else{
+   escreverPose(m,bones,inicio);
+   if(espaçar){
+    const linha=anterior||{dados:new Float32Array(NB*12)};
+    linha.dados.set(bones.subarray(inicio,inicio+NB*12));
+    linha.quadro=quadroVisual;
+    posesDistantes.set(m,linha);
+   }
+  }
   const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team+2*(i%2048);inst[o+4]=q;inst[o+5]=i;inst[o+6]=(m.flash>0?1:0)+2*(m.armaSg|0)+16*Math.round(m.maoSg||0);inst[o+7]=(m.down&&m.fall>=1?1:0)+(m.elmo===false?2:0)+4*Math.max(0,['placa','malha','gambeson','nenhuma'].indexOf(armDe(m)))+bitsSangue(m);q++;if(pass===0)alive=q}
  // arcos testados pelo escolhido e pancadas perto dele, já no mundo
  let arcos=[],evs=[],selInfo=null;

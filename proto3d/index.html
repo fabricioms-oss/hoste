@@ -102,7 +102,7 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  render(1);
  if(mudou){
   ultimaVista=chave;
-  W.postMessage({cam:{e:camE,r:camR,u:camU,hw:halfW,hh:halfH}});
+  W.postMessage({cam:{e:camE,r:camR,u:camU,hw:halfW,hh:halfH,altura:innerHeight}});
  }
  overlay();
  fr++;if(ft>.5){fps=fr/ft;fr=ft=0;hud.textContent=`FPS ${fps.toFixed(0)}   ${medeTexto()}   `+(S?S.hud:'')}
