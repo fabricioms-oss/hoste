@@ -189,6 +189,18 @@ function bake(P){
    const d=Math.sqrt(Math.max(0,ROM.elbowMin**2-dy*dy));
    T=[S[0]+d*(r>.001?dx/r:side),T[1],S[2]+d*(r>.001?dz/r:0)];
   }
+  // No chão o piso pode devolver a mão para dentro do tórax.
+  // Corrige no plano horizontal para preservar a altura do apoio.
+  if(P.noChao&&P.protegerTorax){
+   const centro=M4.p(tor,[0,.13,0]),v=sub(T,centro);
+   const raio=.214,livre=raio*raio-v[1]*v[1];
+   if(livre>0&&v[0]*v[0]+v[2]*v[2]<livre){
+    const fora=M4.v(tor,[side,0,0]);
+    const x=v[0]+.06*fora[0],z=v[2]+.06*fora[2];
+    const k=Math.sqrt(livre)/(Math.hypot(x,z)||1);
+    T=[centro[0]+k*x,T[1],centro[2]+k*z];
+   }
+  }
   const axis=nrm(sub(T,S));
   // Oriente a dobra pelo lado externo quando a direção da mão coincide
   // com o polo. A projeção pura troca de sinal nessa singularidade.

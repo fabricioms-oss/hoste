@@ -444,7 +444,7 @@ function sorteia(t){let r=Math.random();for(const[k,p]of t){if(r<p)return k;r-=p
 function temperamento(m,r){m.papel=r===0?sorteia([['linha',.55],['duelista',.15],['cacador',.12],['protetor',.12],['lider',.06]])
  :sorteia([['linha',.5],['cauteloso',.25],['protetor',.12],['cacador',.08],['lider',.05]]);
  m.duel=m.papel==='duelista';m.esp=.7+Math.random()*.4;m.alc=1.8+Math.random()*.5;m.gap=1+Math.random()*.4;
- m.reac=.08+Math.random()*.25;m.agr=m.papel==='cauteloso'?.5+Math.random()*.3:.7+Math.random()*.7;m.dec=Math.random()*m.reac;
+ m.reac=.08+Math.random()*.25;m.experiencia=clampR((.33-m.reac)/.25,0,1);m.agr=m.papel==='cauteloso'?.5+Math.random()*.3:.7+Math.random()*.7;m.dec=Math.random()*m.reac;
  if(m.papel==='lider')m.cdev+=.3;if(m.papel==='cauteloso')m.cdev-=.15}
 function ligar(){
  // Preserva o primeiro da lista nos empates e nas colunas repetidas.
@@ -484,7 +484,7 @@ function vontade(m,fw){const o=m.tgt;let dvx=0,dvz=fw*.9;m.obj='avança';
   const en=hyp(ex,ez),vf=2.2*(.85+.5*m.fear)*(1-.35*(1-m.stam));return en>1e-3?[ex/en*vf,ez/en*vf]:[0,-fw*vf]}
  if(m.congela>0){m.obj='congelado';return[0,0]}
  const ir=(tx,tz,v)=>{const dx=tx-m.x,dz=tz-m.z,d=hyp(dx,dz);if(d<.15)return[0,0];return[dx/d*v*Math.min(1,d),dz/d*v*Math.min(1,d)]};
- const dd=o?hyp(o.x-m.x,o.z-m.z):99,alcance=dd<m.alc+.6;
+ const dd=o?Math.max(.001,hyp(o.x-m.x,o.z-m.z)):99,alcance=dd<m.alc+.6;
  // distância de trabalho própria: chega até o seu alcance, recua se ficou perto demais ou sem espaço
  const trabalho=()=>{if(!o)return[0,fw*.9];let w=dd>m.alc+.9?1.2:dd>m.alc+.2?.6:dd<m.alc-.35?-.6:0;if(m.aperto>0&&dd<m.alc+.2)w=-.6;if(m.encurr)w=Math.max(w,0);
   if(m.stam<.3&&!m.encurr&&dd<2.2){w=-.5;m.obj='recua p/ respirar'}const dx=o.x-m.x,dz=o.z-m.z;return[dx/dd*w,dz/dd*w]};
@@ -505,16 +505,86 @@ function vontade(m,fw){const o=m.tgt;let dvx=0,dvz=fw*.9;m.obj='avança';
   const fx=Math.sin(o.yaw),fz=Math.cos(o.yaw),sx=m.x-o.x,sz=m.z-o.z,lado=Math.sign(sx*fz-sz*fx)||1;return ir(o.x-fx*.9+fz*lado*1.1,o.z-fz*.9-fx*lado*1.1,1.3)}
  m.obj=p==='duelista'?'duela':'luta';return trabalho()}
 
-// autopreservação: ninguém entra de peito aberto na lâmina. Quem vê o golpe vindo e não está comprometido no próprio golpe
-// recua meio passo (ou sai de lado se há gente atrás); depois do próprio golpe volta para fora do alcance do outro.
-// Não recua: encurralado, em fúria (ferido e sem medo), em pânico paralisado, ou empurrado pelas fileiras de trás.
+// Corrige só a velocidade desejada. O contato coletivo é resolvido depois.
+function regulaEspaco(m,vx,vz){
+ if(m.down||m.flee||m.senta||m.ajoelha||m.resgata||m.mata||m.recupera||m.firme||
+    m.congela>0||m.stun>0||m.tropeco>0||m.arq&&m.arqFase==='atira')return [vx,vz];
+ let o=m.tgt;
+ let d=o&&!o.down?hyp(o.x-m.x,o.z-m.z):Infinity;
+ // A pessoa mais próxima pode ser outra que não a selecionada pela IA.
+ for(const f of m.nb){
+  if(f.team===m.team||f.down)continue;
+  const r=hyp(f.x-m.x,f.z-m.z);
+  if(r<d-.08){o=f;d=r}
+ }
+ if(!o||d<.001||d>3.4)return [vx,vz];
+ const x=(o.x-m.x)/d,z=(o.z-m.z)/d;
+ const experiencia=clampR(m.experiencia??.5,0,1);
+ const alvo=Math.max(.91,m.alc||1.6);
+ const foge=o.flee||((o.vx||0)*x+(o.vz||0)*z)>.65;
+ const margem=foge?.04:.12+.06*experiencia;
+ const erro=d-alvo;
+ const radial=vx*x+vz*z;
+ let andar=radial;
+ if(foge&&erro>margem)andar=Math.max(andar,Math.min(1.1,erro));
+ if(erro<=margem)andar=Math.min(0,andar);
+ else andar=Math.min(andar,2.1*(erro-margem));
+ if(erro<-.09&&!m.encurr&&!foge)andar=Math.min(andar,-Math.min(.95,(-erro-.09)*2.6));
+ if(m.recuoT>0)andar=Math.min(andar,radial);
+ let lateral=vz*x-vx*z;
+ // Mantém a escolha por alguns quadros para não trocar de lado a cada passo.
+ const desvia=m.recuoT>0||erro<-.12||m.apara;
+ if((desvia||andar<0)&&andar<=0&&!m.encurr){
+  let tras=true,esq=true,dir=true;
+  for(const f of m.nb){
+   if(f===m||f===o||f.down)continue;
+   const dx=f.x-m.x,dz=f.z-m.z;
+   if(dx*dx+dz*dz>1.12)continue;
+   if(dx*x+dz*z<-.32)tras=false;
+   const l=dz*x-dx*z;
+   if(l>.32)dir=false;
+   if(l<-.32)esq=false;
+  }
+  if(!tras)andar=0;
+  if(!dir&&lateral>0||!esq&&lateral<0)lateral=0;
+  if((!tras||m.recuoT>0||m.apara)&&Math.abs(lateral)<.15&&(esq||dir)){
+   if(!(m.ladoAte>simT)||!dir&&m.ladoPasso>0||!esq&&m.ladoPasso<0){
+    m.ladoPasso=!dir?-1:!esq?1:(m.idx%2?1:-1);m.ladoAte=simT+.42;
+   }
+   lateral=m.ladoPasso*(.28+.37*experiencia);
+  }
+ }
+ if(andar<-.1)m.obj='recua';
+ else if(desvia&&Math.abs(lateral)>.2)m.obj='passo lateral';
+ else if(Math.abs(erro)<=margem&&Math.abs(andar)<.05)m.obj='mantém distância';
+ return [andar*x-lateral*z,andar*z+lateral*x];
+}
+
+// Desvio de terreno por sondagem local. A pressão ainda pode deslocar o corpo.
+function evitaPilha(m,vx,vz){
+ const v=hyp(vx,vz);
+ if(!ALT.size||v<.08||m.resgata||m.mata||m.recupera||m.ajoelha)return [vx,vz];
+ const x=vx/v,z=vz/v,base=m.hPe||0;
+ const bloqueio=(a,b)=>Math.max(altura(m.x+a*.36,m.z+b*.36),altura(m.x+a*.7,m.z+b*.7))>base+.12;
+ if(!bloqueio(x,z))return [vx,vz];
+ for(const lado of [m.desvioPiso||1,-(m.desvioPiso||1)]){
+  const a=.6*x-.8*z*lado,b=.6*z+.8*x*lado;
+  if(bloqueio(a,b)||m.nb.some(f=>!f.down&&f!==m&&hyp(f.x-m.x-a*.5,f.z-m.z-b*.5)<.6))continue;
+  m.desvioPiso=lado;m.obj='contorna obstáculo';
+  return [a*v*.65,b*v*.65];
+ }
+ m.obj='espera passagem';
+ const k=m.flee||m.press>.3?.35:0;
+ return [vx*k,vz*k];
+}
+
 function autopreserva(m,dvx,dvz,dt){if(m.recuoT>0)m.recuoT-=dt;
  if(m.senta||m.resgata||m.flee||m.congela>0||m.mata||m.ajoelha||m.larga&&!m.sa||m.arq&&m.arqFase==='atira')return[dvx,dvz];
  const furia=m.encurr||(m.wounds>.3&&m.fear<.12);
  if(!furia&&!(m.recuoT>0)&&(m.st==='guarda'||m.st==='volta'||m.st==='marcha')&&!(m.sa&&m.sa.st!=='guarda'&&m.sa.st!=='volta')){
   const a=ameaca(m);if(a&&a.plan!==m.recuoDe){m.recuoDe=a.plan;
    // vale pelo medo, pelo cansaço e pela pancada esperada; o empurrão de trás tira o espaço
-   if(Math.random()<.45+.35*m.fear+.2*(1-m.stam)-.6*Math.min(1,m.press||0)){
+   if(Math.random()<(P.espacoPessoal?.55+.22*(m.experiencia||0):.45)+.35*m.fear+.2*(1-m.stam)-.6*Math.min(1,m.press||0)){
     let bx=m.x-a.x,bz=m.z-a.z;const bn=hyp(bx,bz)||1;bx/=bn;bz/=bn;let livre=true,lx=-bz,lz=bx,lado=0;
     for(const f of m.nb){if(f===m||f.down)continue;const dx=f.x-m.x,dz=f.z-m.z,d=hyp(dx,dz);if(d>.9)continue;const tr=(dx*bx+dz*bz)/(d||1);if(tr>.5)livre=false;lado+=(dx*lx+dz*lz)/(d*d+.1)}
     if(livre){m.recuoV=[bx*1.5,bz*1.5];m.recuoT=.35;stats.recuos=(stats.recuos||0)+1}
@@ -570,6 +640,10 @@ function passoCorpos(dt){
    if(vmax<vd){const k=(vmax+P.pressao*(m.urg>1?1.5:1)*(vd-vmax))/vd;dvx*=k;dvz*=k}}
   // espaço para o braço: afasta-se de amigos colados dos lados
   if(!m.flee)for(const f of m.nb){if(f.team!==m.team||f.down)continue;const fx=m.x-f.x,fz=m.z-f.z,fd=hyp(fx,fz);if(fd<.85&&fd>1e-3){dvx+=fx/fd*(.85-fd)*2;dvz+=fz/fd*(.85-fd)*2}}
+  if(P.espacoPessoal){
+   [dvx,dvz]=regulaEspaco(m,dvx,dvz);
+   if(ALT.size)[dvx,dvz]=evitaPilha(m,dvx,dvz);
+  }
   if(m.stun>0){dvx*=.2;dvz*=.2}
   // monte alto demais vira parede: não se sobe mais de ~45 cm de uma vez
   {const d=hyp(dvx,dvz);if(d>.05){const ux=dvx/d,uz=dvz/d;if(altura(m.x+ux*.3,m.z+uz*.3)-(m.hPe||0)>.45){dvx-=ux*d;dvz-=uz*d;if(hyp(m.vx,m.vz)>.1){const vn=m.vx*ux+m.vz*uz;if(vn>0){m.vx-=ux*vn;m.vz-=uz*vn}}}}}
@@ -617,7 +691,7 @@ function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.ch
  // perda de sangue: curva o tronco e cambaleia; a mão livre aperta a ferida que mais sangra
  if(!m.down&&m.sangue<.85){const fr=.85-m.sangue;p.tp=(p.tp||0)+fr*.9;p.ty=(p.ty||0)+Math.sin(simT*1.7+(m.idx||0))*fr*.6}
  if(m.aperta&&m._M&&m.chao!=='morto'){const w=m.aperta;p.hLb=M4.p(m._M[w.b],add(w.pl,sc(w.nl,.06)));p.hL=null}
- if(m.down)p.noChao=true;
+ if(m.down){p.noChao=true;p.protegerTorax=P.espacoPessoal}
  if(m.down&&(m.chao==='levanta'||m.queda==='frente'&&(m.chao==='consciente'||m.chao==='cai'&&m.depois==='consciente')))p.piso=m.hBase||0;
  if(m.resgata&&!m.down){const h=toB(m,pontoCaido(m.resgata,.8));h[1]=Math.max(.32,h[1]+.18);p.hLb=h;p.hL=null;p.tp=(p.tp||0)+.5;p.py=(p.py||0)-.12}   // curvado, a mão esquerda na gola do amigo
  if(m.equipamento){
@@ -711,7 +785,7 @@ function poseDePe(m){
  if(m.pes){const[fR,fL]=pesCorpo(m),[a,b]=m.pes;
   py=k>.5?m.pyW:Math.min(py*(1-2*k)+m.pyW*2*k,m.pyW);
   // pé apoiado nunca fica fora do alcance: se o corpo se afastou, o quadril baixa já neste quadro
-  for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=hyp(q[0]-hx-px,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07-(P.apoios?m.hPe||0:0));if(need<py)py=need}
+  for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=hyp(q[0]-hx-px,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07);if(need<py)py=need}
   // pelve gira com a perna da frente; tronco e cabeça compensam; inclina um pouco com a velocidade
   const r=Object.assign(pose({}),comum,{py:Math.max(-.22,py-(ajuste?.flexao||0)),pz,px,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
   return cadeiaPasso(m,r)}
@@ -1430,13 +1504,13 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;return}if(!m.pes)inic
  apoioPes(m,dt);
  const fc=pesCorpo(m);coordenaPasso(m,dt,sp,fc);let pyT=.04,pxT=0,nA=0;
  for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;nA++;const q=fc[i],hx=i?.1:-.1,d=hyp(q[0]-hx,q[2]);
-  const tras=q[2]<-.1?Math.min(.06,(-q[2]-.1)*.25):0;pyT=Math.min(pyT,Math.sqrt(Math.max(.05,.893*.893-d*d))-.86+(q[1]-.07-(P.apoios?m.hPe||0:0))+tras);pxT+=q[0]}
+  const tras=q[2]<-.1?Math.min(.06,(-q[2]-.1)*.25):0;pyT=Math.min(pyT,Math.sqrt(Math.max(.05,.893*.893-d*d))-.86+(q[1]-.07)+tras);pxT+=q[0]}
  // Transfere o peso ao pé que fica plantado e amortece a troca de apoio.
  pxT=nA===1?clampR(pxT*.32,-.045,.045):0;
  m.pyW+=(pyT-m.pyW)*(1-Math.exp(-(pyT<m.pyW?18:10)*dt));
  m.pxW+=(pxT-m.pxW)*(1-Math.exp(-11*dt))}
 // pés no referencial do corpo (para o desenho): [x, altura do tornozelo, z]
-function pesCorpo(m){return m.pes.map(f=>{const q=toB(m,[f.p[0],0,f.p[1]]);return[q[0],.07+(f.h||0)+(P.apoios?f.solo||0:0),q[2]]})}
+function pesCorpo(m){return m.pes.map(f=>{const q=toB(m,[f.p[0],0,f.p[1]]);return[q[0],.07+(f.h||0)+(P.apoios?(f.solo||0)-(m.hPe||0):0),q[2]]})}
 
 // ================= disciplina: unidade, fileira, ondas, quebra =================
 // Cada lado é uma retenção sob uma bandeira (em Azincourt a unidade real era a retenção de cada senhor). Cada homem tem

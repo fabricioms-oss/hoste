@@ -197,8 +197,9 @@ function poseRespirada(m,p){
  // No modo padrão, desloca só os alvos visuais, sem alterar a trajetória física.
  if(!P.apoios&&m.pes&&!m.down&&p.fR&&p.fL){
   const [a,b]=m.pes;
-  if(a.solo||b.solo)p={...p,fR:[p.fR[0],p.fR[1]+(a.solo||0),p.fR[2]],
-    fL:[p.fL[0],p.fL[1]+(b.solo||0),p.fL[2]]};
+  const base=m.hPe||0;
+  if(a.solo||b.solo||base)p={...p,fR:[p.fR[0],p.fR[1]+(a.solo||0)-base,p.fR[2]],
+    fL:[p.fL[0],p.fL[1]+(b.solo||0)-base,p.fL[2]]};
  }
  const r=m.respiracao;
  if(!r||m.down||m.ajoelha||m.senta||m.tropeco>0||m.trans&&m.trans.t<m.trans.dur)return p;
