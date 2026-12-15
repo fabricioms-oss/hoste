@@ -97,7 +97,7 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  if((b==5||b==7)&&aP.y<-.2)sv=max(sv,sgM);    // mãos de quem apertou a ferida ou acabou com o caído na adaga
  if(sv>0.){float hv=hs(sd^uint(gl_VertexID*7919+b*131),17u);if(hv<sv*(pano?.95:.7))col=mix(col,hv<sv*.35?vec3(.24,.02,.02):vec3(.44,.03,.03),.92);}   // sangue: mais escuro onde encharcou    // sangue escorrido (por triângulo, como mancha)
  if(m==6&&pal>0)col=mix(col,vec3(.78,.77,.76),.16*float(pal));                                  // palidez de quem perdeu sangue
- if(mod(iB.z,2.)>.5)col=mix(col,vec3(1.,.93,.75),.65);if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=((m==0||disco)&&ly!=1)?1.:0.;}`;
+ if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=((m==0||disco)&&ly!=1)?1.:0.;}`;
 const pMan=prog(VS_MAN,
 // luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
 `in vec3 vLocal;flat in int vDesign;uniform sampler2D uCloth;uniform vec3 uView;uniform float uMetal;uniform float uDetalhe;
@@ -156,6 +156,13 @@ const pPost=prog(`const vec2 V[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));voi
 uniform vec4 uGrade; // exposição, contraste, saturação, temperatura
 uniform vec4 uFilm; // grão, vinheta, névoa, nitidez
 uniform float uZoom;
+uniform vec4 uStyle; // curva, vibrância, tons divididos, difusão
+uniform vec2 uGrain;
+float noiseFilm(vec2 pixel){
+ vec3 p=fract(vec3(pixel,uGrain.y)*vec3(.1031,.1030,.0973));
+ p+=dot(p,p.yzx+33.33);
+ return fract((p.x+p.y)*p.z);
+}
 const float BY[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 void main(){ivec2 sz=textureSize(uC,0);ivec2 q=min(ivec2(gl_FragCoord.xy)/uS,sz-1);vec3 c=texelFetch(uC,q,0).rgb;
  if((uF&1)!=0){float d=texelFetch(uD,q,0).r;ivec2 m=sz-1;
@@ -177,15 +184,35 @@ void main(){ivec2 sz=textureSize(uC,0);ivec2 q=min(ivec2(gl_FragCoord.xy)/uS,sz-
    }
    c+=clamp(texelFetch(uC,q,0).rgb-avg*.25,-.12,.12)*uFilm.w;
   }
+  // Difusão de altas luzes em dois anéis, sem alterar os pixels do HUD.
+  if(uStyle.w>0.){
+   vec3 halo=vec3(0.);
+   for(int i=0;i<8;i++){
+    float a=float(i)*.78539816;
+    ivec2 off=ivec2(round(vec2(cos(a),sin(a))*((i%2==0)?2.:5.)));
+    vec3 h=texelFetch(uC,clamp(q+off,ivec2(0),sz-1),0).rgb;
+    halo+=h*smoothstep(.48,.95,dot(h,vec3(.213,.715,.072)));
+   }
+   c+=halo*(1.-c)*(.22*uStyle.w);
+  }
   c=(c*uGrade.x-.4)*uGrade.y+.4;
+  vec3 base=clamp(c,0.,1.);
+  c=mix(c,base*base*(3.-2.*base),uStyle.x);
+  float y=clamp(dot(c,vec3(.2126,.7152,.0722)),0.,1.);
+  float chroma=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+  c+=(c-y)*uStyle.y*max(0.,1.-chroma*1.6);
+  c+=uStyle.z*mix(vec3(-.045,.026,.086),vec3(.115,.045,-.075),smoothstep(.16,.79,y));
   c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,uGrade.z);
   c*=1.+vec3(.18,.025,-.18)*uGrade.w;
   float z=(texelFetch(uD,q,0).r*499.-249.)/max(3.,uZoom);
   c=mix(c,vec3(.72,.75,.76),uFilm.z*smoothstep(-1.3,1.5,z));
   vec2 r=uv*2.-1.;
   c*=1.-uFilm.y*smoothstep(.2,2.,dot(r,r));
-  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
-  c+=grain*uFilm.x;
+  if(uFilm.x>0.){
+   vec2 p=gl_FragCoord.xy/uGrain.x;
+   float grain=.68*noiseFilm(floor(p))+.32*noiseFilm(floor(p*1.91)+71.)-.5;
+   c+=grain*uFilm.x*(.65+1.4*y*(1.-y));
+  }
  }
  o=vec4(c,1.);}`);
 
@@ -346,7 +373,9 @@ function renderQ(alpha){camera();fill(alpha);
  gl.uniform1f(Q.uZoom,fx?halfH:0);
  if(fx){
   gl.uniform4fv(Q.uGrade,fx.grade);
-  gl.uniform4f(Q.uFilm,fx.grain*(.25+.75*detalhe),fx.edge,fx.fog*(1.-.65*detalhe),fx.sharp);
+  gl.uniform4fv(Q.uStyle,fx.style);
+  gl.uniform2f(Q.uGrain,fx.size/pix,fx.motion?Math.floor(performance.now()*.024)%4096:0);
+  gl.uniform4f(Q.uFilm,fx.grain,fx.edge,fx.fog*(1.-.65*detalhe),fx.sharp);
  }
  gl.uniform1f(Q.uDetalhe,detalhe);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,colTex);gl.uniform1i(Q.uC,0);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depTex);gl.uniform1i(Q.uD,1);gl.uniform1i(Q.uS,1);gl.uniform1i(Q.uF,flags);

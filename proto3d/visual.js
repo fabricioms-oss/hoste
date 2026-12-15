@@ -1,19 +1,21 @@
 // O painel só altera uniforms da cena. A simulação continua independente.
 (()=>{
  const presets={
-  'Medieval':[5,8,-13,-9,105,85,13,12,15,10],
-  'Cinema histórico':[2,19,-30,-32,118,80,24,27,32,5],
-  'Pintura histórica':[8,4,-18,46,90,56,17,20,22,0],
-  'Diorama':[9,13,18,12,120,128,6,9,5,40],
-  'Neutro':[0,0,0,0,100,100,0,0,0,0]
+  'Hoste FX':[14,10,-13,-6,114,132,9,35,38,42,18,34,42,54,18,1],
+  'Cinema histórico':[16,12,-38,-14,125,115,19,48,54,18,32,38,18,83,32,1],
+  'Película 16 mm':[20,14,-54,24,112,105,17,58,81,12,54,47,9,32,40,1],
+  'Medieval':[7,7,-13,-9,105,103,13,19,20,20,10,12,14,20,0,0],
+  'Pintura histórica':[14,8,-19,46,92,67,18,36,27,0,35,24,25,10,46,0],
+  'Diorama':[12,12,15,12,120,128,6,22,8,52,0,24,35,18,16,0],
+  'Neutro':[0,0,0,0,100,100,0,0,0,0,0,0,0,0,0,0]
  };
- const labels=['Exposição','Contraste','Saturação','Temperatura','Sombras','Brilho do metal','Névoa','Vinheta','Granulação','Nitidez'];
- const min=[-50,-50,-100,-100,0,0,0,0,0,0],max=[50,50,100,100,150,200,100,100,100,100];
- const key='hoste.visual.1';
- let values=presets.Medieval.slice(),original=false;
+ const labels=['Exposição','Contraste','Saturação','Temperatura','Sombras','Brilho do metal','Névoa','Vinheta','Granulação','Nitidez','Tamanho do grão','Curva de filme','Vibrância','Sombras frias e luz quente','Bloom','Grão animado'];
+ const min=[-50,-50,-100,-100,0,0,0,0,0,0,0,0,0,0,0,0],max=[50,50,100,100,150,200,100,100,100,100,100,100,100,100,100,1];
+ const key='hoste.visual.2';
+ let values=presets['Hoste FX'].slice(),original=false;
  try{
   const data=JSON.parse(localStorage.getItem(key));
-  if(Array.isArray(data?.values)&&data.values.length===10&&data.values.every((n,i)=>Number.isInteger(n)&&n>=min[i]&&n<=max[i])){
+  if(Array.isArray(data?.values)&&data.values.length===labels.length&&data.values.every((n,i)=>Number.isInteger(n)&&n>=min[i]&&n<=max[i])){
    values=data.values;original=data.original===true;
   }
  }catch{}
@@ -36,21 +38,22 @@
  <aside hidden id="visualPanel" aria-label="Visual da batalha"><header><div><strong>Visual</strong>
  <button aria-pressed="false">Ver original</button><button aria-label="Fechar painel">✕</button></div>
  <select aria-label="Estilo visual">${Object.keys(presets).map(n=>'<option>'+n+'</option>').join('')}<option disabled>Personalizado</option></select></header>
- <section>${labels.map((l,i)=>`<label>${l}<output></output><input type="range" min="${min[i]}" max="${max[i]}"></label>`).join('')}</section></aside>`);
+ <section>${[8,10,15,11,12,13,14,9,0,1,2,3,4,5,6,7].map(i=>`<label>${labels[i]}<output></output><input data-index="${i}" type="range" min="${min[i]}" max="${max[i]}"></label>`).join('')}</section></aside>`);
  const btn=document.querySelector('#visualBtn'),panel=document.querySelector('#visualPanel');
  const [compare,close]=panel.querySelectorAll('button'),style=panel.querySelector('select');
- const inputs=panel.querySelectorAll('input'),outputs=panel.querySelectorAll('output');
+ const inputs=panel.querySelectorAll('input');
  function apply(){
-  const [e,c,s,t,h,m,f,v,g,n]=values;
-  globalThis.hosteVisual=original?null:{grade:[1+e/100,1+c/100,1+s/100,t/100],shadow:h/100,metal:m/100,fog:f/125,edge:v/110,grain:g/500,sharp:n/100};
+  const [e,c,s,t,h,m,f,v,g,n,size,curve,vib,tint,bloom,motion]=values;
+  globalThis.hosteVisual=original?null:{grade:[1+e/100,1+c/100,1+s/100,t/100],shadow:h/100,metal:m/100,fog:f/125,edge:v/110,grain:g/170,sharp:n/58,
+   style:[curve/100,vib/80,tint/100,bloom/100],size:1+size*.035,motion};
   globalThis.visualMudou=true;
   compare.textContent=original?'Ver ajustes':'Ver original';
   compare.setAttribute('aria-pressed',String(original));
   style.value=Object.keys(presets).find(k=>presets[k].every((x,i)=>x===values[i]))||'Personalizado';
-  inputs.forEach((input,i)=>{input.value=values[i];outputs[i].value=values[i]});
+  inputs.forEach(input=>{const i=+input.dataset.index;input.value=values[i];input.previousElementSibling.value=i===15?(values[i]?'Sim':'Não'):values[i]});
  }
  function save(){try{localStorage.setItem(key,JSON.stringify({values,original}))}catch{}}
- inputs.forEach((input,i)=>{
+ inputs.forEach(input=>{const i=+input.dataset.index;
   input.oninput=()=>{values[i]=+input.value;original=false;apply()};
   input.onchange=save;
  });
