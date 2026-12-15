@@ -35,7 +35,8 @@ function test(assert){
   }
  }
  assert.equal(total,14400);
- console.log({total,hits,saltos});
+ const resultado={total,hits,saltos};
+ console.log(process.argv.includes('--json')?JSON.stringify(resultado):resultado);
  if(!process.argv[2]){
   assert(hits[0]<=10&&hits[1]<=2&&hits[2]===0&&hits[3]<=20);
   assert(saltos<=44);
