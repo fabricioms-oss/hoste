@@ -72,7 +72,7 @@ const bainhaVisual=[
  M4.mul(M4.T(.207,.074,-.038),M4.mul(M4.RZ(.12),M4.RX(Math.PI+.42))),
  M4.mul(M4.T(-.201,.035,.036),M4.mul(M4.RZ(-.13),M4.RX(Math.PI+.18)))
 ];
-function bake(P){
+function colunaPose(P){
  // queda: o corpo gira em volta dos pés na direção do empurrão (fd = direção no corpo, fa = quanto já tombou)
  // roll: giro do corpo em volta do próprio eixo (rolar de costas para de bruços); rz: desloca a raiz (o quadril fica onde está)
  const ph=P.pv?.95+P.py:0;   // pv: gira em volta do quadril (quedas e levantar), senão em volta dos pés
@@ -89,6 +89,10 @@ function bake(P){
  const tw=clampR(P.ty,-ROM.twist,ROM.twist),fx=clampR(P.tp,ROM.ext,ROM.flex),sd=clampR(P.tr,-ROM.side,ROM.side);
  const abd=M4.mul(pel,M4.mul(M4.T(0,.05,0),M4.mul(M4.RY(tw*.3),M4.mul(M4.RX(fx*.55),M4.RZ(sd*.5)))));
  const tor=M4.mul(abd,M4.mul(M4.T(0,.2,0),M4.mul(M4.RY(tw*.7),M4.mul(M4.RX(fx*.45),M4.RZ(sd*.5)))));
+ return {pel,abd,tor};
+}
+function bake(P){
+ const {pel,abd,tor}=colunaPose(P);
  const neck=M4.mul(tor,M4.mul(M4.T(0,.28,0),M4.mul(M4.RY(clampR(P.nk||0,-ROM.nYaw,ROM.nYaw)),M4.RX(clampR((P.np||0),ROM.nExt,ROM.nFlex)*.5))));
  let head=M4.mul(neck,M4.mul(M4.T(0,.04,0),M4.RX(clampR((P.np||0),ROM.nExt,ROM.nFlex)*.5+P.hp)));
  if(P.cabecaLateral)head=M4.mul(head,M4.RZ(P.cabecaLateral));

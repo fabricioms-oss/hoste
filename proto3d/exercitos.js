@@ -27,7 +27,8 @@ for(let i=0;i<16;i++){
  gravar(i+17,bake(ciclo(i/16,3.2)).mdl);
 }
 for(let i=0;i<20;i++){
- gravar(37+i,bake(sample(CLIPS.side,(i+.5)/20)).mdl);
+ const p=sample(CLIPS.side,(i+.5)/20),M=bake(p).mdl;
+ encaixeVisual(M,p);gravar(37+i,M);
  gravar(77+i,bake(sample(CLIPS.fall,i/19)).mdl);
 }
 function nome(i){
@@ -174,13 +175,31 @@ function individual(i,x,z,yaw,v,a,j,acao){
  m.fPerna=a[j+3]&4?.72:1;
  if(dt||!m.pes)passoPes(m,dt);
  m.x=x;m.z=z;
- const p=acao>=0?sample(CLIPS.side,acao):poseDePe(m);
- if(acao<0){
+ // Mantém o apoio e a pelve da marcha durante a ação.
+ const p=poseDePe(m);
+ if(acao>=0){
+  const u=clampR(Math.min(acao,1-acao)/.22,0,1),peso=u*u*(3-2*u);
+  const q=sample(CLIPS.side,acao);
+  for(const k of ['ty','tp','tr','nk','np'])p[k]+=(q[k]-p[k])*peso;
+  // Converte os dois referenciais para o mesmo espaço antes de misturar.
+  const {tor}=colunaPose(p);
+  for(const k of ['g','d','e']){
+   const destino=k==='g'?M4.p(tor,q[k]):M4.v(tor,q[k]);
+   p[k+'b']=add(sc(p[k+'b'],1-peso),sc(destino,peso));
+  }
+ }else{
   const cansaco=a[j+11]/255,resp=Math.sin(tempo*3+i)*(.006+.014*cansaco);
   const inclinacao=resp+.11*a[j+10]/255+.12*cansaco+.15*a[j+9]/255;
   p.tp+=inclinacao;p.np-=.7*inclinacao;p.tr+=(a[j+6]-128)*.001;
   if(estados[i]===7){p.py-=.28;p.fR=p.fL=null;p.rk=p.lk=1.5;p.rs=p.ls=.8}
  }
+ // Filtra os alvos antes da IK. Interpolar ossos prontos esticaria os braços.
+ const ganho=1-Math.exp(-dt/.055);
+ for(const k of ['gb','db','eb']){
+  const antes=m.alvos?.[k];
+  if(antes)p[k]=add(sc(antes,1-ganho),sc(p[k],ganho));
+ }
+ m.alvos={gb:p.gb,db:p.db,eb:p.eb};
  return [m,poseVisual(m,p,bake(p),tempo)];
 }
 // Uma linha por pose compartilhada. Só o primeiro plano recebe ossos exclusivos.
@@ -194,11 +213,14 @@ window.fill=()=>{
   if(Math.abs(x-cam.x)>halfW+1.8||Math.abs(z-cam.z)*sp>halfH+2)continue;
   const j=i*16,st=estados[i],down=st===6||st===8,v=a[j+12]/20;
   const f0=anterior?anterior.ani[j+14]:a[j+14],f=(f0+((a[j+14]-f0+256)%256)*misturaTempo)/256%1;
-  const acao=a[j+2]>=128?(a[j+2]-128)/128:-1;
+  // Interpola a fase como a posição, inclusive na entrada e na saída.
+  const atual=a[j+2],ant=anterior?anterior.ani[j+2]:atual;
+  const inicio=ant>=128?(ant-128)/128:0,fim=atual>=128?(atual-128)/128:1;
+  const acao=atual<128&&ant<128?-1:inicio+(fim-inicio)*misturaTempo;
   const queda=Math.min(19,Math.max(0,Math.floor(20*(tempo-quedas[i])/.8)));
   const sentido=direcoes[i],antes=anterior&&st!==8?anterior.ani[j]:sentido;
   const yaw=Math.PI/2-ta*(antes+(((sentido-antes+384)%256)-128)*misturaTempo)/256;
-  let row=down?77+queda:acao>=0?37+Math.floor(acao*20):v<.12?0:(v>2?17:1)+Math.floor(f*16);
+  let row=down?77+queda:acao>=0?37+Math.min(19,Math.floor(acao*20)):v<.12?0:(v>2?17:1)+Math.floor(f*16);
   if(modo===0&&!down&&rows<atlas.length/largura){
    const [m,M]=individual(i,x,z,yaw,v,a,j,acao);
    row=rows++;gravar(row,M);novos.set(i,m);
