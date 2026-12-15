@@ -420,10 +420,30 @@ function temperamento(m,r){m.papel=r===0?sorteia([['linha',.55],['duelista',.15]
  m.duel=m.papel==='duelista';m.esp=.7+Math.random()*.4;m.alc=1.8+Math.random()*.5;m.gap=1+Math.random()*.4;
  m.reac=.08+Math.random()*.25;m.agr=m.papel==='cauteloso'?.5+Math.random()*.3:.7+Math.random()*.7;m.dec=Math.random()*m.reac;
  if(m.papel==='lider')m.cdev+=.3;if(m.papel==='cauteloso')m.cdev-=.15}
-function ligar(){// colega de fila (o da frente na mesma coluna) e companheiro (vizinho de lado); protetores guardam um líder se houver
- for(const m of men){m.frente=men.find(o=>o.team===m.team&&o.rank===m.rank-1&&o.col===m.col)||null;
-  m.par=men.find(o=>o.team===m.team&&o.rank===m.rank&&Math.abs(o.col-m.col)===1)||null;
-  if(m.papel==='protetor'){const l=men.filter(o=>o.team===m.team&&o.papel==='lider').sort((a,b)=>hyp(a.x-m.x,a.z-m.z)-hyp(b.x-m.x,b.z-m.z))[0];if(l&&hyp(l.x-m.x,l.z-m.z)<4)m.par=l}}}
+function ligar(){
+ // Preserva o primeiro da lista nos empates e nas colunas repetidas.
+ const filas=[new Map(),new Map()],lideres=[[],[]];
+ for(let i=0;i<men.length;i++){
+  const m=men[i],lado=filas[m.team];
+  if(!lado.has(m.rank))lado.set(m.rank,new Map());
+  const fila=lado.get(m.rank);
+  if(!fila.has(m.col))fila.set(m.col,i);
+  if(m.papel==='lider')lideres[m.team].push(m);
+ }
+ for(const m of men){
+  const lado=filas[m.team],fila=lado.get(m.rank);
+  m.frente=men[lado.get(m.rank-1)?.get(m.col)]||null;
+  const vizinho=Math.min(fila.get(m.col-1)??Infinity,fila.get(m.col+1)??Infinity);
+  m.par=men[vizinho]||null;
+  if(m.papel==='protetor'){
+   let limite=4;
+   for(const l of lideres[m.team]){
+    const d=hyp(l.x-m.x,l.z-m.z);
+    if(d<limite){limite=d;m.par=l}
+   }
+  }
+ }
+}
 function vontade(m,fw){const o=m.tgt;let dvx=0,dvz=fw*.9;m.obj='avança';
  if(m.arq&&m.arqFase==='atira'){m.obj='atira com o arco';const dx=m.hx-m.x,dz=m.hz-m.z,d=hyp(dx,dz);return d<.1?[0,0]:[dx/d*Math.min(1,d*2),dz/d*Math.min(1,d*2)]}
  if(m.resgata)return vontadeResgate(m);
