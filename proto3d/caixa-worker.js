@@ -5,7 +5,14 @@ try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no 
 importScripts('fichas.js','corpo.js','caixa.js','medir.js','movimento.js');
 let atualizar=true,cam=null,pausado=false,last=performance.now(),livre=true,msMed=0;
 const PAPEIS_=PAPEIS;
+let temporizador,oculta=false;
 onmessage=e=>{const q=e.data;
+ // Suspender a aba não altera a pausa escolhida pelo jogador.
+ if(q.oculta!==undefined && oculta!==q.oculta){
+  oculta=q.oculta;
+  if(oculta)clearTimeout(temporizador);
+  else{last=performance.now();atualizar=true;tick()}
+ }
  if(q.cam||q.reset||q.P||q.sel!==undefined||q.pausa!==undefined)atualizar=true;
  if(q.P)Object.assign(P,q.P);if(q.reset)reiniciar();if(q.cam)cam=q.cam;if(q.pausa!==undefined)pausado=q.pausa;
  if(q.ack)livre=true;if(q.sel!==undefined)sel=q.sel>=0?men[q.sel]:null;if(q.medir)postMessage({medido:medir()})};
@@ -51,6 +58,6 @@ function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last
   while(saldo>=1/30){passoCaixa(1/30);for(const m of men)respirar(m,P.tempo/30);atualizarFeridas();saldo-=1/30}
   msMed+=(performance.now()-t0-msMed)*.1}
  if(livre&&men.length&&(!pausado||atualizar)){livre=false;atualizar=false;enviar()}
- setTimeout(tick,Math.max(0,1000/30-(performance.now()-now)))}   // simulação a 30 Hz: o resto do tempo fica para o desenho
+ temporizador=setTimeout(tick,Math.max(0,1000/30-(performance.now()-now)))}   // simulação a 30 Hz: o resto do tempo fica para o desenho
 Object.assign(P,{porFileira:10,fileiras:5,arcos:false});
 reiniciar();tick();
