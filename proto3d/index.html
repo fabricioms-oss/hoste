@@ -54,7 +54,7 @@ body:not(.oculto) #busca{display:none}
 <nav id="barra"><button id="campo">Campo</button> <button id="menos">−</button> <button id="mais">＋</button> <button id="pausa">Pausar</button></nav>
 <script src="corpo.js"></script>
 <script src="malha.js"></script>
-<script src="render.js"></script>
+<script src="render.js?v=visual1"></script>
 <script>
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
@@ -122,8 +122,8 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  const chave=[cam.x,cam.z,cam.zoom,cam.yaw,cam.pitch,cv.width,cv.height].join('/');
  const mudou=chave!==ultimaVista;
  ft+=dt;
- if(!novo&&!mudou){requestAnimationFrame(loop);return}
- render(1);
+ if(!novo&&!mudou&&!globalThis.visualMudou){requestAnimationFrame(loop);return}
+ globalThis.visualMudou=false;render(1);
  if(mudou){
   ultimaVista=chave;
   W.postMessage({cam:{e:camE,r:camR,u:camU,hw:halfW,hh:halfH,altura:innerHeight}});
@@ -134,4 +134,4 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
 resize();cam.zoom=7;cam.x=0;cam.z=0;requestAnimationFrame(loop);
 </script><button id="ui" title="mostrar/esconder painéis">☰</button>
 <script>{const b=document.getElementById('ui'),t=()=>document.body.classList.toggle('oculto');b.onclick=t;document.body.classList.add('oculto')}</script>
-</body></html>
+<script src="visual.js"></script></body></html>
