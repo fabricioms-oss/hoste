@@ -5,7 +5,7 @@ Function('assert',src+'\n('+test.toString()+')(assert)')(assert);
 function test(assert){
  let seed=Number(process.argv[2]||1415);
  Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
- Object.assign(P,{porFileira:10,fileiras:5});
+ Object.assign(P,{porFileira:10,fileiras:5,espacoPessoal:process.argv.includes("--distancia")});
  resetCaixa();sel=null;
  const hits=[0,0,0,0];let saltos=0,total=0;
  for(let i=0;i<360;i++){

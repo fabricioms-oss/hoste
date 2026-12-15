@@ -73,15 +73,34 @@ function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
 
 // Transporta o plano do cotovelo anterior para o novo eixo ombro–mão.
 // Uma rotação em torno desse eixo preserva as duas medidas e o ponto da mão.
-function estabilizaBraco(M,b,ant,dt,volumes){
+// Referência anatômica no espaço do tórax. Quando a mão baixa,
+// a dobra volta gradualmente para baixo e para o lado do próprio braço.
+function poloNatural(tor,b,S,H,axis,polo){
+ const lado=b===4?-1:1;
+ const cima=tor.slice(4,7),fora=sc(tor.slice(0,3),lado);
+ const v=sub(H,S),baixo=clampR((.09-dot(v,cima))/.24,0,1);
+ if(!baixo)return polo;
+ const guia=sub(sc(fora,.39),cima);
+ const proj=sub(guia,sc(axis,dot(guia,axis)));
+ const peso=.78*baixo*clampR((len(proj)-.18)/.5,0,1);
+ return peso?nrm(add(sc(polo,1-peso),sc(nrm(proj),peso))):polo;
+}
+function estabilizaBraco(M,b,ant,dt,volumes,natural=false){
  const A=M[b],B=M[b+1],S=A.slice(12,15),E=B.slice(12,15);
  const H=sub(E,sc(B.slice(4,7),LB)),axis=nrm(sub(H,S));
  const polo=ortho(sub(E,S),axis,A.slice(8,11));
  const continuo=ant&&dt>=0&&dt<.16;
- const prev=continuo?ortho(ant.polo,axis,polo):polo;
- const ang=Math.atan2(dot(axis,crs(prev,polo)),dot(prev,polo));
+ const alvo=natural?poloNatural(M[13],b,S,H,axis,polo):polo;
+ const prev=continuo?ortho(ant.polo,axis,alvo):alvo;
+ const ang=Math.atan2(dot(axis,crs(prev,alvo)),dot(prev,alvo));
  const limite=continuo?9*dt:1;
- const cor=volumes?desvioCotovelos(S,E,H,axis,ang,limite,volumes,continuo&&ant.e,dt):clampR(ang,-limite,limite)-ang;
+ const ajuste=Math.atan2(dot(axis,crs(polo,alvo)),dot(polo,alvo));
+ let ideal=E;
+ if(alvo!==polo){
+  const meio=add(S,sc(axis,dot(sub(E,S),axis)));
+  ideal=add(meio,sc(alvo,len(sub(E,meio))));
+ }
+ const cor=ajuste+(volumes?desvioCotovelos(S,ideal,H,axis,ang,limite,volumes,continuo&&ant.e,dt):clampR(ang,-limite,limite)-ang);
  if(Math.abs(cor)>.0001){
   const c=Math.cos(cor),s=Math.sin(cor);
   const giro=v=>add(add(sc(v,c),sc(crs(axis,v),s)),sc(axis,dot(axis,v)*(1-c)));
@@ -155,7 +174,7 @@ function poseVisual(m,p,r,t){
  if(q===p)for(let b=4;b<=7;b++)M[b]=M[b].slice();
  const volumes=[[M4.p(M[3],[0,.13,0]),.196],[M4.p(M[13],[0,.13,0]),.19],
   [M4.p(M[2],[0,.11,0]),.16],[M[1].slice(12,15),.16]];
- m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes)};
+ m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes,!m.down),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes,!m.down)};
  encaixeVisual(M,q);
  m.visual.cervical=recuoCervical(M,ant&&ant.cervical,dt);
  return M;
