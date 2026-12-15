@@ -85,6 +85,7 @@ function createSim(post) {
 
   // ---------- montar batalha ----------
   function newBattle(c) {
+    ultimoTempo3D = undefined;
     cfg = c; STK = null; STKT = null; stakeP = null; sarN = sarSent = 0; bevN = 0;
     const ep = D.epocas.find(e => e.id === c.epoca), mt = ep.confrontos.find(m => m.id === c.confronto);
     const fa = D.faccoes[mt.a], fb = D.faccoes[mt.b];
@@ -1261,7 +1262,13 @@ function createSim(post) {
     gTime += 1 / 30;
   }
   let gTime = 0;
+  let ultimoTempo3D;
   function frame() {
+    // A tela Exércitos interpola entre passos e consulta fichas à parte.
+    if (cfg.exercitos3D) {
+      if (ultimoTempo3D === time) return;
+      ultimoTempo3D = time;
+    }
     if (gallery) galleryStep();
     while (horns.length && time - horns[0].t > 3) horns.shift();
     // por soldado: [ângulo, estado | escolhido<<3 | montado<<4 | levantando<<5 | sangrando<<6 | combatendo<<7, fase da ação, ferida | perna<<2 | braço<<3 | flechas<<4 | sangue perdido<<6]
@@ -1286,6 +1293,15 @@ function createSim(post) {
       if (act !== 2) { act = WDK[i] > .01 ? 1 : 0; ap = Math.min(255, WDK[i] * 255 | 0); }
       ani[o + 8] = act; ani[o + 9] = ap; ani[o + 10] = st === S_DOWN ? 0 : Math.min(255, WPN[i] * 255 | 0); ani[o + 11] = Math.min(255, WBR[i] * 255 | 0);
       { const as = Math.sqrt(AVX[i] * AVX[i] + AVY[i] * AVY[i]); ani[o + 12] = Math.min(255, as * 20 | 0); ani[o + 13] = angB(AVX[i], AVY[i]); ani[o + 14] = (GPH[i] * 256) & 255; ani[o + 15] = 1; }
+    }
+    if (cfg.exercitos3D) {
+      // Mantém o formato de animação compartilhado com o 2D.
+      const msg = { t: 'frame', time, pos, ani, simMs, effSpeed };
+      const tr = [pos.buffer, ani.buffer];
+      if (fearDirty) { msg.fear = FTEX.slice(); tr.push(msg.fear.buffer); fearDirty = false; }
+      bevN = 0; sarSent = sarN; cSent = ccount;
+      post(msg, tr);
+      return;
     }
     // flechas no ar: posição sobre o chão, direção (inclinada para baixo no fim do voo) e altura
     const arr = new Float32Array(acount * 4);

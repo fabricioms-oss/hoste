@@ -70,7 +70,7 @@ function mensagem({data:m}){
   el('numero').max=m.N;el('numero').value='';
   quedas=new Float32Array(m.N);direcoes=new Uint8Array(m.N);
   medo=null;base=m;estados=new Uint8Array(m.N);
-  worker.postMessage({t:'fear',v:true});worker.postMessage({t:'ai',v:true});worker.postMessage({t:'start'});
+  worker.postMessage({t:'fear',v:true});worker.postMessage({t:'ai',v:true});worker.postMessage({t:'start'});sincronizarPausa();
  }else if(m.t==='who'&&m.info)ficha(m.info);
  else if(m.t==='frame'){
   if(m.fear)medo=m.fear;
@@ -95,7 +95,7 @@ function iniciar(){
  ultimaVista=null;
  worker=new Worker('../js/sim.js');worker.onmessage=mensagem;
  worker.onerror=()=>el('total').textContent='Erro ao iniciar simulação';
- worker.postMessage({t:'new',cfg:{epoca:'medieval',confronto:'cem_anos',lado:0,total:+el('escala').value,clima:'seco',seed:1415}});
+ worker.postMessage({t:'new',cfg:{exercitos3D:true,epoca:'medieval',confronto:'cem_anos',lado:0,total:+el('escala').value,clima:'seco',seed:1415}});
 }
 let misturaTempo=1,ultimaVista;
 function coord(i,k){
@@ -151,14 +151,14 @@ function multidao(){
  const w=Math.max(.85,px*.63),h=Math.max(1,px*.79),sy=Math.sin(cam.pitch)*px;
  visiveis=0;
  for(let i=0;i<base.N;i++){
-  const x=innerWidth/2+(coord(i,0)-cam.x)*px;
+  const mundoX=coord(i,0),x=innerWidth/2+(mundoX-cam.x)*px;
   if(x< -w||x>innerWidth+w)continue;
-  const y=innerHeight/2+(coord(i,1)-cam.z)*sy;
+  const mundoZ=coord(i,1),y=innerHeight/2+(mundoZ-cam.z)*sy;
   if(y< -h||y>innerHeight+h)continue;
   const team=base.stat[i*4];
   ctx.fillStyle=estados[i]===8?'#30271f':estados[i]===6?'#917555':team?'#68ade5':'#f2987a';
   if(camada&&estados[i]!==8){
-   const cel=(1+Math.floor((coord(i,1)+base.H2)/base.FC))*base.FW+1+Math.floor((coord(i,0)+base.W2)/base.FC);
+   const cel=(1+Math.floor((mundoZ+base.H2)/base.FC))*base.FW+1+Math.floor((mundoX+base.W2)/base.FC);
    const nivel=camada===1?(medo?medo[4*cel+team]:0):frame.ani[i*16+10];
    ctx.fillStyle=nivel>175?'#ff5140':nivel>90?'#ffac47':nivel>45?'#ffe295':'#90cdb7';
   }
@@ -227,7 +227,7 @@ function quadro(now){
  el('camada').hidden=modo!==3;
  // A pausa ainda permite mover a câmera e selecionar pessoas.
  const vista=[tempo,cam.x,cam.z,cam.zoom,innerWidth,innerHeight,escolha,seguir,corpos.size,el('camada').selectedIndex].join('/');
- if(pausa&&vista===ultimaVista)return;
+ if(vista===ultimaVista)return;
  ultimaVista=vista;
  if(modo===3){individuos.clear();mapa.hidden=false;multidao()}
  else{mapa.hidden=true;lodMode=modo;render(1)}
@@ -274,7 +274,9 @@ el('mais').onclick=()=>zoom(.55);el('menos').onclick=()=>zoom(1.8);
 el('seguir').onclick=()=>{seguir=!seguir;if(seguir)cam.zoom=2.9};
 el('fechar').onclick=()=>{escolha=-1;seguir=false;el('ficha').hidden=true};
 el('geral').onclick=()=>ajustar=true;
-el('pausar').onclick=()=>{pausa=!pausa;worker.postMessage({t:'pause',v:pausa});el('pausar').textContent=pausa?'Continuar':'Pausar'};
+function sincronizarPausa(){worker.postMessage({t:'pause',v:pausa||document.hidden})}
+document.addEventListener('visibilitychange',sincronizarPausa);
+el('pausar').onclick=()=>{pausa=!pausa;sincronizarPausa();el('pausar').textContent=pausa?'Continuar':'Pausar'};
 el('escala').onchange=iniciar;
 function tamanho(){mapa.width=innerWidth;mapa.height=innerHeight}
 addEventListener('resize',tamanho);tamanho();resize();iniciar();requestAnimationFrame(quadro);
