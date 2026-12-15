@@ -9,7 +9,7 @@ function exibirFicha(){
  idUI('pessoa').textContent=f.nome+'  #'+(S.selIdx+1);
  const locais={cab:'cabeça',tro:'tronco',bD:'braço D',bE:'braço E',pD:'perna D',pE:'perna E'};
  const feridas=Object.entries(f.feridas).filter(([,v])=>v>0).map(([k,v])=>locais[k]+' '+pc(v));
- const linhas=[(f.team?'França':'Inglaterra')+' · '+f.papel+' · '+f.estado,
+ const linhas=[(f.team?'França':'Inglaterra')+' · '+f.papel+' · '+f.estado+(f.equipamento?' · '+f.equipamento:''),
   'Fôlego '+pc(f.folego)+' · Medo '+pc(f.medo)+' · Coragem '+pc(f.coragem),
   'Fadiga · braços '+pc(f.fadiga?.bracos||0)+' · pernas '+pc(f.fadiga?.pernas||0),
   'Equilíbrio '+pc(f.equilibrio)+(f.disciplina!=null?' · Disciplina '+pc(f.disciplina):''),
@@ -83,3 +83,50 @@ cv.onpointermove=e=>{
 cv.onpointerup=e=>{toques.delete(e.pointerId);if(toque)apontar(...toque);toque=null};
 cv.onpointercancel=e=>{toques.delete(e.pointerId);toque=null};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012))},{passive:false});
+
+// O rascunho só chega à simulação ao aplicar os dois lados.
+{
+ const tipos=['Acha','Espada','Faca (adaga)','Malho'];
+ const grupos=['Vermelhos','Azuis'].map((lado,t)=>{
+  const bloco=document.createElement('fieldset');
+  bloco.innerHTML=`<legend>${lado}</legend><select aria-label="Modelo dos ${lado}">
+   <option value="">Personalizado</option><option value="mix">Mistura igual</option>
+   ${tipos.map((nome,i)=>`<option value="${i}">Só ${nome.toLowerCase()}</option>`).join('')}
+   </select><div class="cotas">${tipos.map(nome=>`<label>${nome} %
+    <input type="number" inputmode="numeric" min="0" max="100" step="1" required></label>`).join('')}</div>
+   <output aria-live="polite"></output>`;
+  idUI('grupos').append(bloco);
+  const seletor=bloco.querySelector('select'),campos=[...bloco.querySelectorAll('input')],total=bloco.querySelector('output');
+  const ler=()=>campos.map(c=>c.valueAsNumber);
+  function validar(){
+   const soma=ler().reduce((a,b)=>a+b,0);
+   const ok=soma===100&&campos.every(c=>c.validity.valid);
+   total.textContent=Number.isFinite(soma)?'Total '+soma+'%'+(ok?' ✓':' · ajuste para 100%'):'Preencha todos os campos';
+   total.classList.toggle('erro',!ok);
+   return ok;
+  }
+  function definir(valores){
+   campos.forEach((c,i)=>c.value=valores[i]);
+   seletor.value=valores.every(v=>v===25)?'mix':valores.includes(100)&&valores.filter(Boolean).length===1?String(valores.indexOf(100)):'';
+   validar();
+  }
+  for(const campo of campos)campo.oninput=()=>{seletor.value='';validar()};
+  seletor.onchange=()=>{
+   const v=seletor.value;
+   if(v!=='')definir(tipos.map((_,i)=>v==='mix'?25:i===Number(v)?100:0));
+  };
+  definir([100,0,0,0]);
+  return {ler,definir,validar};
+ });
+ idUI('copiar').onclick=()=>{if(grupos[0].validar())grupos[1].definir(grupos[0].ler())};
+ function aplicar(composicao){
+  for(const k of ['arqueiros','flechas'])idUI('s_'+k).disabled=!!composicao;
+  sangueLimpa();W.postMessage({P:{composicao},reset:true});
+  idUI('situacao').textContent=composicao?'Composição fixa ativa':'Padrão ativo';
+ }
+ idUI('aplicar').onclick=()=>{
+  if(grupos.every(g=>g.validar()))aplicar(grupos.map(g=>g.ler()));
+  else idUI('situacao').textContent='Confira os totais. A batalha continua sem alterações.';
+ };
+ idUI('padrao').onclick=()=>{grupos.forEach(g=>g.definir([100,0,0,0]));aplicar(null)};
+}

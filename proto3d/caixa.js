@@ -28,10 +28,36 @@ function humor(m){const f=m.fear,fat=1-m.stam,cor=Math.max(0,Math.min(1,P.corage
 const gTorq=()=>(P.massa*1.4+M_HASTE*.5)*9.8/inercia();  // aceleração angular da gravidade (rad/s²)
 function novo(team,x,z,yaw,rank){return{team,x,z,vx:0,vz:0,yaw,rank,az:0,el:OMBRO,ext:0,waz:0,wel:0,vext:0,tAz:0,tEl:OMBRO,tExt:0,
  st:'marcha',t:0,plan:null,mao:0,g:[-.18,1.1,.2],vg:[0,0,0],tMao:0,face:'lamina',urg:0,hip:0,vh:0,torc:0,vt:0,lean:0,vl:0,peso:0,vp:0,passo:0,vs:0,joelho:.12,vj:0,equil:1,cadeia:1,pernas:1,tronco:1,tropeco:0,temp:.85+Math.random()*.3,yv:0,congela:0,trem:[0,0],aperto:0,cdev:(Math.random()-.5)*.5,duel:Math.random()<.2,encurr:false,apara:null,hitThis:false,cool:Math.random()*.8,wounds:0,ff:{cab:0,tro:0,bD:0,bE:0,pD:0,pE:0},sangue:1,sangra:0,feridas:[],mancha:[0,0,0,0,0,0],poca:null,sgT:0,aperta:null,elmo:true,ko:0,vento:0,chao:null,tc:0,armaChao:null,larga:false,fd:0,estilo:'tomba',depois:'consciente',trans:null,fBraco:1,fPerna:1,stun:0,fear:0,stam:1,down:false,fall:0,flash:0,wph:Math.random(),flee:false,tgt:null,press:0,nb:[],cands:[]}}
+// Cotas inteiras pelo método dos maiores restos, sem viés de fileira.
+function distribuirEquipamentos(grupo,percentuais){
+ const tipos=['acha','espada','adaga','malho'];
+ if(!Array.isArray(percentuais)||percentuais.length!==tipos.length||
+    !percentuais.every(v=>Number.isInteger(v)&&v>=0)||percentuais.reduce((a,b)=>a+b,0)!==100)return;
+ const pesos=percentuais.map(v=>v*grupo.length);
+ const cotas=pesos.map(v=>Math.floor(v/100));
+ const ordem=tipos.map((_,i)=>i).sort((a,b)=>pesos[b]%100-pesos[a]%100);
+ const resto=grupo.length-cotas.reduce((a,b)=>a+b,0);
+ for(let i=0;i<resto;i++)cotas[ordem[i]]++;
+ for(let i=grupo.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [grupo[i],grupo[j]]=[grupo[j],grupo[i]];
+ }
+ let n=0;
+ tipos.forEach((tipo,i)=>{
+  for(let j=0;j<cotas[i];j++){
+   const m=grupo[n++];
+   m.equipamento=tipo;
+   if(tipo!=='acha'){m.larga=true;sacar(m,tipo)}
+  }
+ });
+}
 function resetCaixa(){men=[];eventos=[];stats={fx:{},golpes:0,acertos:0,amigos:0,corpo:0,arma:0,chao:0,caidos:0,fuga:0,costas:0,aparos:0,semEspaco:0,porTipo:{}};simT=0;
  for(let t=0;t<2;t++)for(let r=0;r<(P.filT?P.filT[t]:P.fileiras);r++)for(let c=0;c<(P.colT?P.colT[t]:P.porFileira);c++){const nc=P.colT?P.colT[t]:P.porFileira;
   const x=(c-(nc-1)/2)*P.espaco+(Math.random()-.5)*.1,z=(t?1:-1)*((P.distancia||6)/2+r*P.espaco),m=novo(t,x,z,t?Math.PI:0,r);m.col=c;m.hx=x;temperamento(m,r);men.push(m)}
- criaArqueiros();ligar();UNI=[];
+ if(P.composicao){
+  for(const t of [0,1])distribuirEquipamentos(men.filter(m=>m.team===t),P.composicao[t]);
+ }else criaArqueiros();
+ ligar();UNI=[];
  sel=men[Math.floor(P.porFileira/2)]}
 
 // geometria da acha no espaço do corpo (frente +z, direita -x)
@@ -241,9 +267,9 @@ function decide(m,dt){if(m.arq&&decideArqueiro(m,dt))return;if(m.uni&&!m.solto&&
  if(m.flee&&m.fear<.3&&!m.larga)m.flee=false;
  if(fimLuta(m,dt))return;
  if(m.resgata||procuraResgate(m,dt))return;
- if(procuraCaido(m)){if(m.mataModo==='pe')golpeCaido(m,dt);return}
+ if(!m.equipamento&&procuraCaido(m)){if(m.mataModo==='pe')golpeCaido(m,dt);return}
  if(m.larga&&!m.sa&&Math.min(m.ff.bD,m.ff.bE)<.6)sacar(m,'espada');
- if(P.trocaArma!==false)trocaAperto(m,dt);
+ if(!m.equipamento&&P.trocaArma!==false)trocaAperto(m,dt);
  if(m.sa){if(m.flee&&m.fear<.85)m.flee=false;if(!m.flee&&m.stun<=0&&m.vento<=0&&m.congela<=0)decideArma1(m,o,dist);return}
  if(m.larga){m.flee=true;let perto=0;for(const f of m.nb)if(f.team!==m.team&&!f.down&&hyp(f.x-m.x,f.z-m.z)<1.6)perto++;if(perto&&(!saida||perto>1)){renderSe(m,o);return}}                                    // reagrupa se o medo passa
  m.trem=[(Math.random()-.5)*.14*m.fear,(Math.random()-.5)*.14*m.fear];
@@ -594,6 +620,10 @@ function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.ch
  if(m.down)p.noChao=true;
  if(m.down&&(m.chao==='levanta'||m.queda==='frente'&&(m.chao==='consciente'||m.chao==='cai'&&m.depois==='consciente')))p.piso=m.hBase||0;
  if(m.resgata&&!m.down){const h=toB(m,pontoCaido(m.resgata,.8));h[1]=Math.max(.32,h[1]+.18);p.hLb=h;p.hL=null;p.tp=(p.tp||0)+.5;p.py=(p.py||0)-.12}   // curvado, a mão esquerda na gola do amigo
+ if(m.equipamento){
+  p.semAcha=m.equipamento!=='acha';p.semEspada=m.equipamento!=='espada';
+  p.semAdaga=m.equipamento!=='adaga';p.temMalho=m.equipamento==='malho';
+ }
  if(m.arq){p.semAcha=true;p.temMalho=!m.semMalho&&!(m.sa&&m.sa.tipo==='malho'&&m.sa.sacada);if(m.arqFase==='atira'&&!m.down)poseArco(m,p)}return p}
 function poseBase(m){const p=poseFerido(m,poseDePe(m));if(m.hPe)p.ry=(p.ry||0)+m.hPe;return p}
 // O ciclo vem dos contatos. O atraso do tórax é um filtro no tempo da
@@ -915,7 +945,10 @@ function curar(m){if(m.mata)m.mata.matador=null;Object.assign(m,{sa:null,mata:nu
 // Contra placa a ponta procura as frestas (Fiore e o Codex Wallerstein: meia-espada e adaga na axila, viseira, virilha).
 const ARMA1={malho:{L:1.05,m:2.6,alc:1.25,saca:.7,vmax:7,w:16,corta:false},espada:{L:.86,m:1.3,alc:1.05,saca:.7,vmax:8,w:22,corta:true},adaga:{L:.34,m:.4,alc:.62,saca:.5,vmax:6,w:16,corta:false}};
 const PUNHO={malho:[.15,1.15,-.2],espada:[.24,1.07,-.04],adaga:[-.22,1.03,.02]};
-function sacar(m,tipo){if(m.sa&&m.sa.tipo===tipo)return;if(m.alc0==null)m.alc0=m.alc;
+function sacar(m,tipo){
+ if(m.equipamento==='acha')return;
+ if(m.equipamento)tipo=m.equipamento;
+ if(m.sa&&m.sa.tipo===tipo)return;if(m.alc0==null)m.alc0=m.alc;
  m.sa={tipo,st:'saca',t:0,g:m.sa?m.sa.g:[-.15,1.05,.25],vg:[0,0,0],d:[0,-1,0],sacada:false,lado:-1,golpes:0};m.alc=ARMA1[tipo].alc;stats.sacou=(stats.sacou||0)+1}
 function guardar(m){m.sa=null;if(m.alc0!=null)m.alc=m.alc0;m.seg=null}
 // onde mirar: de pé, pela armadura; no chão, viseira ou axila do corpo deitado
@@ -1476,7 +1509,7 @@ function lamaEm(x,z){return P.lama||0}
 // placa quase sempre desvia (Strickland & Hardy); acerto conta como susto (m.chuva) e, às vezes, ferida em fresta ou no cavalo do braço.
 // funil: sob flechas dos flancos a unidade aperta as colunas para o centro (U.latK), hipótese do afunilamento.
 const FURA={placa:.03,malha:.15,gambeson:.25,nenhuma:.6};
-function passoAmbiente(dt){const FL=P.flechas||(P.arqueiros?.04:0);if(!FL)return;let kArq=1;if(P.arqueiros){const A=men.filter(m=>m.arq);kArq=A.filter(m=>!m.down&&m.arqFase==='atira').length/Math.max(1,A.length);if(kArq<=0)return}const ing=men.filter(m=>m.team===0&&!m.down);if(!ing.length)return;
+function passoAmbiente(dt){if(P.composicao)return;const FL=P.flechas||(P.arqueiros?.04:0);if(!FL)return;let kArq=1;if(P.arqueiros){const A=men.filter(m=>m.arq);kArq=A.filter(m=>!m.down&&m.arqFase==='atira').length/Math.max(1,A.length);if(kArq<=0)return}const ing=men.filter(m=>m.team===0&&!m.down);if(!ing.length)return;
  const fz=ing.reduce((s,m)=>s+m.z,0)/ing.length,xs=ing.map(m=>m.x),xl=Math.min(...xs)-2,xr=Math.max(...xs)+2;
  for(const U of UNI){if(U.team!==1)continue;let exp=0,n=0;
   for(const m of U.ms){if(m.down)continue;m.chuva=(m.chuva||0)*Math.exp(-dt/8);
