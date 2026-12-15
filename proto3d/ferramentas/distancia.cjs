@@ -9,6 +9,19 @@ function teste(assert){
  m.nb.push(novo(0,0,-.8,0,1));
  const [x,z]=regulaEspaco(m,0,1);assert(Math.abs(x)>.1&&Math.abs(z)<.001);
  m.nb=[o];o.flee=true;o.z=2.1;assert(regulaEspaco(m,0,0)[1]>0);
+ // A fila freia sem transmitir marcha à ré, mesmo com um aliado recuando.
+ const aliado=novo(0,0,.85,0,1);
+ aliado.vz=-.5;
+ o.flee=false;o.z=4;m.nbw=[aliado];m.nb=[aliado,o];
+ assert.equal(folgaColetiva(m,0,0)[1],0);
+ assert(folgaColetiva(m,0,.4)[1]>=0);
+ assert.deepEqual(folgaColetiva(m,.3,-.5),[.3,0]);
+ m.nbw=[o];o.z=1;
+ assert(folgaColetiva(m,0,0)[1]<0);
+ o.z=2.15;
+ assert.equal(folgaColetiva(m,0,-.5)[1],0);
+ m.flee=true;assert.equal(folgaColetiva(m,0,-.5)[1],-.5);
+ m.flee=false;
  ALT.set(hk(0,.36),.26);
  assert(Math.abs(evitaPilha(m,0,1)[0])>.1);
  for(const lado of [-1,1])ALT.set(hk(.8*.36*lado,.6*.36),.26);

@@ -511,7 +511,7 @@ function vontade(m,fw){const o=m.tgt;let dvx=0,dvz=fw*.9;m.obj='avança';
 function folgaColetiva(m,vx,vz){
  if(m.down||m.senta||m.ajoelha||m.congela>0||m.stun>0||m.resgata||m.recupera)return [vx,vz];
  const fx=Math.sin(m.yaw),fz=Math.cos(m.yaw);
- let cede=0;
+ let cede=0,pressionado=false;
  for(const f of m.nbw){
   if(f.down)continue;
   const dx=f.x-m.x,dz=f.z-m.z,d2=dx*dx+dz*dz;
@@ -525,15 +525,27 @@ function folgaColetiva(m,vx,vz){
    cede=Math.max(cede,radial-teto);
   }else{
    const raio=Math.min(1.78,Math.max(1.16,(m.alc||1.6)-.14));
+   if(!f.flee&&d<raio+.24)pressionado=true;
    const teto=Math.max(-1.05,(d-raio)*2.5);
    const corrige=Math.max(0,radial-teto);
    vx-=corrige*x;vz-=corrige*z;
   }
  }
  if(cede>0){
-  const passo=Math.min(cede,Math.max(0,vx*fx+vz*fz+.62))*(1-.5*clampR(P.pressao,0,1));
+  const passo=Math.min(cede,Math.max(0,vx*fx+vz*fz+(pressionado?.62:0)))*(1-.5*clampR(P.pressao,0,1));
   vx-=passo*fx;vz-=passo*fz;
-  if(passo>.3)m.obj='abre espaço';
+  if(passo>.3)m.obj=pressionado?'abre espaço':'freia';
+ }
+ // Sem contato, o espaçamento e o seguimento da fila podem frear,
+ // mas não inverter a marcha. Preserva deslocamentos com destino próprio.
+ if(!pressionado&&!m.flee&&!m.mata&&!m.firme&&!m.arq&&!(m.uni&&!m.solto)&&
+    !(m.tropeco>0)&&m.obj!=='guarda o caído'&&m.obj!=='fica junto do companheiro'){
+  const frente=vx*fx+vz*fz;
+  if(frente<0){
+   vx-=frente*fx;vz-=frente*fz;
+   if(frente<-.1)m.obj='mantém posição';
+  }
+
  }
  return [vx,vz];
 }
