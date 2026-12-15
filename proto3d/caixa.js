@@ -505,6 +505,10 @@ function vontade(m,fw){const o=m.tgt;let dvx=0,dvz=fw*.9;m.obj='avança';
   const fx=Math.sin(o.yaw),fz=Math.cos(o.yaw),sx=m.x-o.x,sz=m.z-o.z,lado=Math.sign(sx*fz-sz*fx)||1;return ir(o.x-fx*.9+fz*lado*1.1,o.z-fz*.9-fx*lado*1.1,1.3)}
  m.obj=p==='duelista'?'duela':'luta';return trabalho()}
 
+function limiteAnimacao(tipo){
+ return tipo==='adaga'?ADG.L+.75:WEAP[tipo].D.L+.85;
+}
+
 // Corrige só a velocidade desejada. O contato coletivo é resolvido depois.
 // Reserva espaço também para quem não é o alvo. A fileira seguinte
 // cede quando a da frente desacelera. Contatos físicos vêm depois.
@@ -524,7 +528,7 @@ function folgaColetiva(m,vx,vz){
    const teto=(d-1.14)*1.9+.6*segue;
    cede=Math.max(cede,radial-teto);
   }else{
-   const raio=Math.min(1.78,Math.max(1.16,(m.alc||1.6)-.14));
+   const raio=m.sa?Math.max(.72,m.alc-.14):Math.min(1.78,Math.max(1.16,(m.alc||1.6)-.14));
    if(!f.flee&&d<raio+.24)pressionado=true;
    const teto=Math.max(-1.05,(d-raio)*2.5);
    const corrige=Math.max(0,radial-teto);
@@ -563,7 +567,7 @@ function regulaEspaco(m,vx,vz){
  if(!o||d<.001||d>3.4)return [vx,vz];
  const x=(o.x-m.x)/d,z=(o.z-m.z)/d;
  const experiencia=clampR(m.experiencia??.5,0,1);
- const alvo=Math.max(1.28,m.alc||1.6);
+ const alvo=m.sa?m.alc:Math.max(1.28,m.alc||1.6);
  const foge=o.flee||((o.vx||0)*x+(o.vz||0)*z)>.65;
  const margem=foge?.04:.12+.06*experiencia;
  const erro=d-alvo;
@@ -1200,7 +1204,7 @@ function sacar(m,tipo){
  if(m.equipamento==='acha')return;
  if(m.equipamento)tipo=m.equipamento;
  if(m.sa&&m.sa.tipo===tipo)return;if(m.alc0==null)m.alc0=m.alc;
- m.sa={tipo,st:'saca',t:0,g:m.sa?m.sa.g:[-.15,1.05,.25],vg:[0,0,0],d:[0,-1,0],sacada:false,lado:-1,golpes:0};m.alc=ARMA1[tipo].alc;stats.sacou=(stats.sacou||0)+1}
+ m.sa={tipo,st:'saca',t:0,g:m.sa?m.sa.g:[-.15,1.05,.25],vg:[0,0,0],d:[0,-1,0],sacada:false,lado:-1,golpes:0};m.alc=limiteAnimacao(tipo)-.32;stats.sacou=(stats.sacou||0)+1}
 function guardar(m){m.sa=null;if(m.alc0!=null)m.alc=m.alc0;m.seg=null}
 // onde mirar: de pé, pela armadura; no chão, viseira ou axila do corpo deitado
 function pontoMira(m){const sa=m.sa,o=sa.o;if(!o)return null;
@@ -1520,7 +1524,7 @@ function escolheTecM(m,o){if(m.sa.forca)return m.sa.forca;const{dE}=espaco(m);le
  const w=k=>tab[k]*(k===m.sa.ult?.35:1);let s=0;for(const k in tab)s+=w(k);let x=Math.random()*s;for(const k in tab){x-=w(k);if(x<=0)return k}return Object.keys(tab)[0]}
 const WEAP={espada:{D:ESPD,PEG:PEG_E,G:GUARDAS,G2:GUARDAS2,T:TEC_E,esc:(m,o)=>escolheTecE(m,o),stat:'tecE'},
  malho:{D:MALHO,PEG:PEG_M,G:GUARD_M,G2:['alto','meio','baixo'],T:TEC_M,esc:(m,o)=>escolheTecM(m,o),stat:'tecM'}};
-function decideEspada(m,o,dist){const sa=m.sa,W=WEAP[sa.tipo];if(sa.st!=='guarda'||m.cool>0||!o||o.down)return;if(dist>W.D.L+.85)return;
+function decideEspada(m,o,dist){const sa=m.sa,W=WEAP[sa.tipo];if(sa.st!=='guarda'||m.cool>0||!o||o.down)return;if(dist>limiteAnimacao(sa.tipo))return;
  const k=W.esc(m,o),T=W.T[k];sa.tec=k;sa.ult=k;sa.tg=T.tg;sa.ptB=T.alvo[Math.random()*T.alvo.length|0];sa.o=o;sa.acertou=false;
  sa.st=sa.peg!==T.peg?'troca':'arma';sa.t=0;sa.pegNova=T.peg;stats.golpes1=(stats.golpes1||0)+1;const sk=W.stat;(stats[sk]||(stats[sk]={}))[k]=(stats[sk][k]||0)+1}
 // mãos e espada no corpo: og = cruz; d = lâmina (cruz → ponta); com cabo (Mordschlag, pomo) o ataque é pelo punho
@@ -1720,7 +1724,7 @@ function passoUnidades(dt){if(!UNI.length&&P.unidade&&men.length){montaUnidades(
   // erro médio dos homens em relação aos seus lugares (coesão) e distância da frente ao inimigo mais próximo
   let err=0,n=0,dmin=99;for(const m of vivos){if(m.solto)continue;const p=slotPos(m);err+=hyp(p[0]-m.x,p[1]-m.z);n++;
    if(m.slot[1]===0)for(const o of m.nb)if(o.team!==m.team&&!o.down)dmin=Math.min(dmin,hyp(o.x-m.x,o.z-m.z))}
-  err=n?err/n:9;U.err=err;U.ordem=dmin<2.6?'luta':'marcha';
+  err=n?err/n:9;U.err=err;U.ordem=dmin<DISTANCIA_FORMACAO?'luta':'marcha';
   const sx=Math.sin(U.yaw),cz=Math.cos(U.yaw);
   if(U.ordem==='marcha'){const v=(P.parado&&P.parado[U.team]?0:P.marcha||.8)*Math.max(0,Math.min(1,1.6-err));U.x+=sx*v*dt;U.z+=cz*v*dt}
   else{ // em luta a âncora acompanha o bloco: a pressão e o recuo dos homens movem a unidade, não o contrário
@@ -1739,9 +1743,12 @@ function passoUnidades(dt){if(!UNI.length&&P.unidade&&men.length){montaUnidades(
 // amigo no caminho entre m e o alvo (a arma bate nele): fileiras de trás só golpeiam por um vão aberto
 function livreAte(m,o,dx,dz,d){const ux=dx/d,uz=dz/d;for(const f of m.nb){if(f.team!==m.team||f.down||f===m)continue;const fx=f.x-m.x,fz=f.z-m.z,a=fx*ux+fz*uz;
   if(a>.15&&a<d-.2&&Math.abs(fx*uz-fz*ux)<.5)return true}return false}
+const DISTANCIA_FORMACAO=2.6;
 // alvo dentro da formação: só quem está à frente do seu trecho da linha
 function alvoFormacao(m){const U=m.uni,sx=Math.sin(U.yaw),cz=Math.cos(U.yaw),p=slotPos(m);let best=null,bd=1e9;
- for(const o of m.nb){if(o.team===m.team||o.down)continue;const dx=o.x-m.x,dz=o.z-m.z,d=hyp(dx,dz);if(d>m.alc+1.2)continue;
+ // Ao parar a marcha, a frente já precisa enxergar a outra formação.
+ const limite=m.slot[1]===0?Math.max(DISTANCIA_FORMACAO,m.alc+1.2):m.alc+1.2;
+ for(const o of m.nb){if(o.team===m.team||o.down)continue;const dx=o.x-m.x,dz=o.z-m.z,d=hyp(dx,dz);if(d>limite)continue;
   const fr=dx*sx+dz*cz,lat=Math.abs((o.x-p[0])*cz-(o.z-p[1])*sx);if(fr<.2||lat>1.3)continue;
   if(m.slot[1]>0&&livreAte(m,o,dx,dz,d))continue;const s=d+lat;if(s<bd){bd=s;best=o}}
  return best}
@@ -1794,7 +1801,7 @@ function escolheTecA(m,o){if(m.sa.forca)return m.sa.forca;const arm=armDe(o),doi
   :arm==='placa'?{meia:.35,meiaBaixo:.15,sopramano:.15,sottomano:.12,punta:.08,roverso:.05,pomo:.1}
   :{sopramano:.25,roverso:.12,sottomano:.2,punta:.15,traverso:.15,meia:.08,pomo:.05};
  const w=k=>tab[k]*(k===m.sa.ult?.35:1);let s=0;for(const k in tab)s+=w(k);let x=Math.random()*s;for(const k in tab){x-=w(k);if(x<=0)return k}return Object.keys(tab)[0]}
-function decideAdaga(m,o,dist){const sa=m.sa;if(sa.st!=='guarda'||m.cool>0||!o||o.down)return;if(dist>ADG.L+.75)return;
+function decideAdaga(m,o,dist){const sa=m.sa;if(sa.st!=='guarda'||m.cool>0||!o||o.down)return;if(dist>limiteAnimacao(sa.tipo))return;
  const k=escolheTecA(m,o),T=TEC_A[k];sa.tec=k;sa.ult=k;sa.tg=T.tg;sa.ptB=T.alvo[Math.random()*T.alvo.length|0];sa.o=o;sa.acertou=false;
  sa.st=sa.peg!==T.peg?'troca':'arma';sa.t=0;sa.pegNova=T.peg;stats.golpes1=(stats.golpes1||0)+1;(stats.tecA||(stats.tecA={}))[k]=(stats.tecA[k]||0)+1}
 // mão esquerda: no pomo (meia), agarrando o outro (prese) ou cobrindo; no corpo de m
