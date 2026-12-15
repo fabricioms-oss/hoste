@@ -68,6 +68,20 @@ function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
   const penalidade=custo(a)+.00008*(a-base)**2;
   if(penalidade<valor){valor=penalidade;melhor=a}
  }
+ // Se o próprio eixo ombro–mão mudou muito, limitar só a rotação
+ // relativa pode arremessar o cotovelo. Compara a distância no espaço.
+ if(anterior&&dt>0&&valor>.0001){
+  const alvo=sub(anterior,meio);
+  const perto=Math.atan2(dot(alvo,v),dot(alvo,u));
+  const delta=Math.atan2(Math.sin(ang+perto),Math.cos(ang+perto));
+  const a=clampR(delta,-18*dt,18*dt)-ang;
+  const candidato=custo(a)+.00008*(a-base)**2;
+  if(candidato<valor){
+   const e=add(meio,add(sc(u,Math.cos(a)),sc(v,Math.sin(a))));
+   const [cabeca,raio]=volumes[0];
+   if(!invasao(S,e,cabeca,raio)&&!invasao(e,H,cabeca,raio))return a;
+  }
+ }
  return melhor;
 }
 

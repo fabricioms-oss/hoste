@@ -506,6 +506,37 @@ function vontade(m,fw){const o=m.tgt;let dvx=0,dvz=fw*.9;m.obj='avança';
  m.obj=p==='duelista'?'duela':'luta';return trabalho()}
 
 // Corrige só a velocidade desejada. O contato coletivo é resolvido depois.
+// Reserva espaço também para quem não é o alvo. A fileira seguinte
+// cede quando a da frente desacelera. Contatos físicos vêm depois.
+function folgaColetiva(m,vx,vz){
+ if(m.down||m.senta||m.ajoelha||m.congela>0||m.stun>0||m.resgata||m.recupera)return [vx,vz];
+ const fx=Math.sin(m.yaw),fz=Math.cos(m.yaw);
+ let cede=0;
+ for(const f of m.nbw){
+  if(f.down)continue;
+  const dx=f.x-m.x,dz=f.z-m.z,d2=dx*dx+dz*dz;
+  if(d2<1e-8||d2>4.84)continue;
+  const d=Math.sqrt(d2),x=dx/d,z=dz/d;
+  const radial=vx*x+vz*z;
+  if(f.team===m.team){
+   if(m.flee||x*fx+z*fz<.68||d>1.55)continue;
+   const segue=Math.max(-.48,Math.min(.5,x*f.vx+z*f.vz));
+   const teto=(d-1.14)*1.9+.6*segue;
+   cede=Math.max(cede,radial-teto);
+  }else{
+   const raio=Math.min(1.78,Math.max(1.16,(m.alc||1.6)-.14));
+   const teto=Math.max(-1.05,(d-raio)*2.5);
+   const corrige=Math.max(0,radial-teto);
+   vx-=corrige*x;vz-=corrige*z;
+  }
+ }
+ if(cede>0){
+  const passo=Math.min(cede,Math.max(0,vx*fx+vz*fz+.62))*(1-.5*clampR(P.pressao,0,1));
+  vx-=passo*fx;vz-=passo*fz;
+  if(passo>.3)m.obj='abre espaço';
+ }
+ return [vx,vz];
+}
 function regulaEspaco(m,vx,vz){
  if(m.down||m.flee||m.senta||m.ajoelha||m.resgata||m.mata||m.recupera||m.firme||
     m.congela>0||m.stun>0||m.tropeco>0||m.arq&&m.arqFase==='atira')return [vx,vz];
@@ -515,12 +546,12 @@ function regulaEspaco(m,vx,vz){
  for(const f of m.nb){
   if(f.team===m.team||f.down)continue;
   const r=hyp(f.x-m.x,f.z-m.z);
-  if(r<d-.08){o=f;d=r}
+  if(r<d){o=f;d=r}
  }
  if(!o||d<.001||d>3.4)return [vx,vz];
  const x=(o.x-m.x)/d,z=(o.z-m.z)/d;
  const experiencia=clampR(m.experiencia??.5,0,1);
- const alvo=Math.max(.91,m.alc||1.6);
+ const alvo=Math.max(1.28,m.alc||1.6);
  const foge=o.flee||((o.vx||0)*x+(o.vz||0)*z)>.65;
  const margem=foge?.04:.12+.06*experiencia;
  const erro=d-alvo;
@@ -620,7 +651,7 @@ function passoCorpos(dt){
   m.h=humor(m);pegada(m,dt);m.t+=m.st==='preparo'&&m.regrip?0:dt;m.cool-=dt;if(m.stun>0){m.stun-=dt;if(m.st!=='marcha')m.st='guarda'}
   alvoAngulos(m);const err=hyp(wrap(m.tAz-m.az),m.tEl-m.el)+Math.abs(m.tExt-m.ext)*2;   // alvo do estado atual (antes usava o da guarda e o recuo era pulado)
   if(m.st==='preparo'&&(m.t>.75||err<.25)&&m.plan&&!m.plan.linear&&hyp(wrap(m.plan.fim[0]-m.az)*Math.cos(m.el),m.plan.fim[1]-m.el)<.9){m.st='volta';m.t=0;stats.semEspaco++;m.semEsp=(m.semEsp||0)+.5}   // não conseguiu recuar a acha: não dá golpe sem força
-  else if(m.st==='preparo'&&!m.regrip&&(m.t>.75||err<.25)){m.st='golpe';m.t=0;cadeiaDe(m);const f=m.pernas*(m.plan&&m.plan.linear?1.3:1);if(f>.6){m.vx+=Math.sin(m.yaw)*1.1*f;m.vz+=Math.cos(m.yaw)*1.1*f}}
+  else if(m.st==='preparo'&&!m.regrip&&(m.t>.75||err<.25)){m.st='golpe';m.t=0;cadeiaDe(m);const f=m.pernas*(m.plan&&m.plan.linear?1.3:1);if(f>.6&&!P.espacoPessoal){m.vx+=Math.sin(m.yaw)*1.1*f;m.vz+=Math.cos(m.yaw)*1.1*f}}
   else if(m.st==='golpe'&&(m.t>.6||passou(m))){m.st='volta';m.t=0;if(!m.hitThis&&!m.toque)m.equil-=.12+.4*(m.cadeia-.5)}
   else if(m.st==='volta'&&m.t>.45){m.st='guarda';m.cool=(.3+Math.random()*.8)/m.agr}
   if(m.senta)m.stam=Math.min(1,m.stam+dt*.05*P.folego);
@@ -642,11 +673,12 @@ function passoCorpos(dt){
   if(!m.flee)for(const f of m.nb){if(f.team!==m.team||f.down)continue;const fx=m.x-f.x,fz=m.z-f.z,fd=hyp(fx,fz);if(fd<.85&&fd>1e-3){dvx+=fx/fd*(.85-fd)*2;dvz+=fz/fd*(.85-fd)*2}}
   if(P.espacoPessoal&&!stats.resultado){
    [dvx,dvz]=regulaEspaco(m,dvx,dvz);
+   [dvx,dvz]=folgaColetiva(m,dvx,dvz);
    if(ALT.size)[dvx,dvz]=evitaPilha(m,dvx,dvz);
   }
   if(stats.resultado){
    if(!aptoReuniao(m)&&!m.resgata)dvx=dvz=0;
-   else if(ALT.size&&clareira(m.x,m.z)){
+   else if(!m.destino&&ALT.size&&clareira(m.x,m.z)){
     const v=evitaPilha(m,dvx,dvz);
     if(v[0]||v[1]){dvx=v[0];dvz=v[1]}
    }
@@ -738,16 +770,60 @@ function organizarReuniao(){
   if(m.destino&&hyp(m.x-m.destino.x,m.z-m.destino.z)<.38)r.reunidos++;
  }
 }
+// Caminho local em torno de uma pilha. Calculado só quando o próximo
+// trecho está bloqueado. Guarda os pontos até percorrê-los.
+function rotaReuniao(m,destino){
+ const passo=.4,largura=31,origem=480;
+ const fila=[origem],pai=new Int16Array(largura*largura).fill(-1);
+ pai[origem]=origem;
+ const ponto=i=>[m.x+(i%largura-15)*passo,m.z+(Math.floor(i/largura)-15)*passo];
+ let fim=origem,melhor=Infinity;
+ for(let j=0;j<fila.length;j++){
+  const i=fila[j],[x,z]=ponto(i);
+  const d=hyp(x-destino.x,z-destino.z);
+  if(d<melhor){melhor=d;fim=i}
+  if(d<.3)break;
+  for(const k of [i-1,i+1,i-largura,i+largura]){
+   if(k<0||k>=pai.length||pai[k]!==-1||Math.abs(k%largura-i%largura)>1)continue;
+   const [a,b]=ponto(k);
+   pai[k]=i;
+   if(clareira(a,b))fila.push(k);
+  }
+ }
+ const rota=[];
+ for(let i=fim;i!==origem;i=pai[i])rota.push(ponto(i));
+ return rota;
+}
+function proximoTrecho(m,a){
+ if(!ALT.size||!clareira(m.x,m.z))return null;
+ const dx=a.x-m.x,dz=a.z-m.z,d=hyp(dx,dz);
+ if(d<.38)return null;
+ if(a.rota?.length){
+  const p=a.rota.at(-1);
+  if(hyp(p[0]-m.x,p[1]-m.z)<.23)a.rota.pop();
+  else if(!clareira(...p))a.rota=null;
+ }
+ if(!a.rota?.length){
+  const k=Math.min(1,.55/d);
+  if(clareira(m.x+dx*k,m.z+dz*k))return null;
+  if(!(simT<a.tentar)){
+   a.rota=rotaReuniao(m,a);
+   a.tentar=simT+.6;
+  }
+ }
+ return a.rota?.at(-1)||[m.x,m.z];
+}
 function depoisDaBatalha(m){
  if(m.resgata)return vontadeResgate(m);
  if(!aptoReuniao(m)){m.obj='descansa';return [0,0]}
  if(m.team!==stats.resultado.time){m.obj='deixa o campo';return [0,m.team?.85:-.85]}
  const a=m.destino;
  if(!a)return [0,0];
- const dx=a.x-m.x,dz=a.z-m.z,d=hyp(dx,dz);
- if(d<.22&&clareira(m.x,m.z)){m.obj='reunido';return [0,0]}
- m.obj='reagrupa';
- const v=Math.min(1.15,d*1.7)/(d||1);
+ const ponto=proximoTrecho(m,a);
+ const dx=(ponto?ponto[0]:a.x)-m.x,dz=(ponto?ponto[1]:a.z)-m.z,d=hyp(dx,dz);
+ if(!ponto&&d<.22&&clareira(m.x,m.z)){m.obj='reunido';return [0,0]}
+ m.obj=ponto?(d?'contorna obstáculo':'espera passagem'):'reagrupa';
+ const v=(ponto?.87:Math.min(1.15,d*1.7))/(d||1);
  return [dx*v,dz*v];
 }
 function passoCaixa(dtReal){const dt=dtReal*P.tempo;if(dt<=0)return;simT+=dt;

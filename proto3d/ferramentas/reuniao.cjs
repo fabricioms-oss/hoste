@@ -55,3 +55,15 @@ function campo(assert){
  assert.equal(livres.length,5);
  assert.equal(stats.resultado.reunidos,5);
 }
+Function('assert',src+'\n('+desvio.toString()+')(assert)')(assert);
+function desvio(assert){
+ ALT.clear();
+ for(let i=-8;i<=8;i++)ALT.set(hk(i*.2,2),.52);
+ const m={x:0,z:0},alvo={x:0,z:4};
+ const pontos=rotaReuniao(m,alvo);
+ assert(pontos.length);
+ assert(pontos.every(p=>clareira(...p)));
+ assert(pontos.some(([x])=>Math.abs(x)>2));
+ assert(hyp(pontos[0][0],pontos[0][1]-4)<.3);
+ console.log('Caminho livre contorna a barreira');
+}
