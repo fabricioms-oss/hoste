@@ -49,7 +49,7 @@ layout(location=5)in vec3 aQ;layout(location=6)in vec3 aW;
 uniform highp sampler2D uB;uniform mat4 uVP;uniform vec3 uL;uniform vec3 uMat[11];uniform vec3 uTeam[4];uniform int uArm;
 uniform vec3 uPele[4];uniform vec3 uCab[6];uniform vec3 uCam[4];uniform vec3 uCal[6];flat out vec3 vC;out vec3 vN;flat out float vM;out vec3 vWp;out vec3 vLocal;flat out int vDesign;
 uniform highp sampler2D uOld;
-uniform vec2 uShutter;
+uniform vec2 uShutter;uniform float uPrev;
 out vec2 vMotion;
 mat4 bone(highp sampler2D uB,int f,int b){int x=b*3;return transpose(mat4(texelFetch(uB,ivec2(x,f),0),texelFetch(uB,ivec2(x+1,f),0),texelFetch(uB,ivec2(x+2,f),0),vec4(0,0,0,1)));}
 float hs(uint s,uint k){uint h=s*747796405u+k*2891336453u+12345u;h^=h>>16;h*=2246822519u;h^=h>>13;h*=3266489917u;h^=h>>16;return float(h&65535u)/65535.;}
@@ -83,23 +83,29 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  if(aW.y>0.){mat4 Q=bone(uB,fl,pb);p=mix(p,(Q*vec4(forma(aQ,pb,gx,gb,gm),1.)).xyz,aW.y);}
  p*=alt;float c=cos(iA.z),s=sin(iA.z);
  vec3 w=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z)+vec3(iA.x,0.,iA.y);n=normalize(vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z));
- gl_Position=uVP*vec4(w,1.);vWp=w+n*.035;
-#ifdef SOMBRA
- vC=vec3(0);vN=n;vM=0.;return;
-#endif
  vMotion=vec2(0.);
- if(uShutter.x>0.){
+ if(uPrev>0.||uShutter.x>0.){
   vec4 prev=texelFetch(uOld,ivec2(textureSize(uOld,0).x-1,fl),0);
   if(prev.w>0.){
-   vec3 old=(bone(uOld,fl,b)*localPos).xyz;
+   mat4 oldM=bone(uOld,fl,b);vec3 old=(oldM*localPos).xyz;
    if(aW.y>0.)old=mix(old,(bone(uOld,fl,pb)*vec4(forma(aQ,pb,gx,gb,gm),1.)).xyz,aW.y);
    old*=alt;
    float co=cos(prev.z),si=sin(prev.z);
    old=vec3(co*old.x+si*old.z,old.y,-si*old.x+co*old.z)+vec3(prev.x,0.,prev.y);
    // Mesma câmera nos dois instantes. Ignora saltos de pose.
-   if(distance(w,old)<.8)vMotion=(uVP*vec4(w-old,0.)).xy*uShutter;
+   if(distance(w,old)<.8){
+    vMotion=(uVP*vec4(w-old,0.)).xy*uShutter;
+    w=mix(w,old,uPrev);
+    vec3 on=mat3(oldM)*aN;
+    on=vec3(co*on.x+si*on.z,on.y,-si*on.x+co*on.z);
+    if(dot(n,on)>-.85)n=normalize(mix(n,on,uPrev));
+   }
   }
  }
+ gl_Position=uVP*vec4(w,1.);vWp=w+n*.035;
+#ifdef SOMBRA
+ vC=vec3(0);vN=n;vM=0.;return;
+#endif
  vec3 col=m==2?uTeam[t*2]:m==5?uTeam[t*2+1]:m==6?uPele[int(hs(sd,9u)*3.99)]:m==7?(hs(sd,11u)<.15?uCab[5]:uCab[int(hs(sd,10u)*4.99)])
   :m==8?uCam[int(hs(sd,12u)*3.99)]:m==9?uCal[int(hs(sd,13u)*5.99)]:uMat[m];if(ly==2&&m<2&&ak>0)col=ak==1?mix(uMat[1],uMat[0],.35):uCam[2]*.85;
  if(disco)col=uMat[0];
@@ -309,14 +315,21 @@ let armadura=1;
 const shVAO=vao(()=>{buf(new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);instAttr()});
 const gVAO=vao(()=>{const S=800;buf(new Float32Array([-S,-S,S,S,S,-S,-S,-S,-S,S,S,S]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)});
 // Mantém só o retrato anterior. A ordem dos visíveis muda com a câmera.
-const trail={tex:gl.createTexture(),rows:0,ids:new Map(),last:null,scale:0};
-function motionFrame(frame,paused){
+const trail={tex:gl.createTexture(),rows:0,ids:new Map(),last:null,scale:0,weight:0,end:0,span:0};
+// Um intervalo de atraso para animar os quadros entre retratos da física.
+// O relógio é real, inclusive em câmera lenta. Nunca extrapola posições.
+function motionFrame(frame,paused,now){
  const t=trail,amount=globalThis.hosteVisual?.blur||0;
- t.scale=0;
- if(paused||!amount||halfH>32){t.last=null;return}
+ t.scale=t.weight=t.end=0;
+ if(paused||halfH>32){t.last=null;return}
  const prev=t.last,dt=prev?frame.tempo-prev.tempo:0;
- t.last=frame;
+ const elapsed=now-t.stamp;
+ t.stamp=now;t.last=frame;
  if(dt<=0||dt>.25||!frame.visN)return;
+ if(elapsed>0&&elapsed<85&&trail.fast&&frame.visN<=256&&halfH<16){
+  t.span=1000/30;t.end=now+t.span;
+ }
+ if(!amount&&!t.end)return;
  const width=NB*3+1,stride=width*4;
  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,t.tex);
  if(t.rows<frame.visN){
@@ -365,9 +378,16 @@ function luzCam(){const sp=Math.max(.3,Math.sin(cam.pitch)),R=Math.max(halfW,hal
 function lodAgora(){return false}
 // nível da malha pelo tamanho do homem na tela (pixels da imagem baixa): 2 caixas (<22) · 1 média (<70) · 0 completa
 function nivelMalha(){return lodMode}
+function bindPrevious(U){
+ gl.uniform1f(U.uPrev,trail.weight);
+ gl.uniform1i(U.uOld,5);
+ gl.activeTexture(gl.TEXTURE5);
+ gl.bindTexture(gl.TEXTURE_2D,trail.scale||trail.weight?trail.tex:boneTex);
+ gl.activeTexture(gl.TEXTURE0);
+}
 function sombraPassa(){if(!smFbo)smCria();luzCam();gl.bindFramebuffer(gl.FRAMEBUFFER,smFbo);gl.viewport(0,0,SMS,SMS);gl.clear(gl.DEPTH_BUFFER_BIT);
  gl.colorMask(false,false,false,false);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);
- gl.useProgram(pSm);const U=pSm.u;gl.uniformMatrix4fv(U.uVP,false,LVP);if(U.uArm)gl.uniform1i(U.uArm,armadura);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);if(U.uB)gl.uniform1i(U.uB,0);
+ gl.useProgram(pSm);const U=pSm.u;bindPrevious(U);gl.uniformMatrix4fv(U.uVP,false,LVP);if(U.uArm)gl.uniform1i(U.uArm,armadura);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);if(U.uB)gl.uniform1i(U.uB,0);
  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
  const nv=nivelMalha();gl.bindVertexArray(manVAO);if(nv===2)gl.drawElementsInstanced(gl.TRIANGLES,IM_LOD,gl.UNSIGNED_SHORT,0,visN);else desenhaGrupos(nv);   // sombra sem cor
  gl.cullFace(gl.BACK);gl.disable(gl.CULL_FACE);gl.colorMask(true,true,true,true)}
@@ -427,8 +447,7 @@ function renderQ(alpha){camera();fill(alpha);
  sangueDesenha();
  gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;
  const detalhe=Math.min(1,Math.max(0,(innerHeight*.9/halfH-90)/130));
- gl.uniform1i(U.uOld,5);
- gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,trail.scale?trail.tex:boneTex);
+ bindPrevious(U);
  gl.uniform2f(U.uShutter,trail.scale*lowW,trail.scale*lowH);
  gl.uniform1f(U.uMetal,globalThis.hosteVisual?.metal??1);gl.uniform1f(U.uDetalhe,detalhe);gl.uniformMatrix4fv(U.uVP,false,VP);sombraUsa(pMan);gl.uniform3fv(U.uL,SOL);
  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tabardos);gl.uniform1i(U.uCloth,4);gl.uniform3fv(U.uView,sc(camF,-1));

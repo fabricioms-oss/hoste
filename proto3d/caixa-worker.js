@@ -32,7 +32,7 @@ técnicas escolhidas: ${lista(S.porTipo)}`+(sel?`\nferimentos do escolhido: cabe
 // Só matrizes locais. Posição, orientação e simulação continuam a cada passo.
 // O buffer enviado é transferido para a página, por isso guardamos uma cópia.
 const posesDistantes=new WeakMap();
-let quadroVisual=0;
+let quadroVisual=0,ultimoTempo=-1;
 function escreverPose(m,bones,inicio){
   // O desenho pode ler a pose física deste passo, sem renovar as caixas por visibilidade.
   const cache=m.poseFisica?.t===simT?m.poseFisica:null;
@@ -42,7 +42,7 @@ function escreverPose(m,bones,inicio){
   for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=inicio+(b*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
 }
 function enviar(){
- quadroVisual++;
+ ultimoTempo=simT;quadroVisual++;
  // Altura aproximada em pixels CSS na câmera ortográfica.
  const pixels=cam?.altura*1.8/(2*cam?.hh);
  const intervalo=pixels<12?3:pixels<24?2:1;
@@ -84,7 +84,7 @@ function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last
  if(!pausado&&men.length){const t0=performance.now();saldo+=dt;
   while(saldo>=1/30){passoCaixa(1/30);for(const m of men)respirar(m,P.tempo/30);atualizarFeridas();saldo-=1/30}
   msMed+=(performance.now()-t0-msMed)*.1}
- if(livre&&men.length&&(!pausado||atualizar)){livre=false;atualizar=false;enviar()}
+ if(livre&&men.length&&(atualizar||(!pausado&&simT!==ultimoTempo))){livre=false;atualizar=false;enviar()}
  temporizador=setTimeout(tick,Math.max(0,1000/30-(performance.now()-now)))}   // simulação a 30 Hz: o resto do tempo fica para o desenho
 Object.assign(P,{porFileira:10,fileiras:5,arcos:false});
 reiniciar();tick();

@@ -20,6 +20,10 @@ function test(assert){
     if(tipo==='umBraco'&&m.cph<=.5&&m.cph>u)assert(Math.abs(m.z-z)<1e-6);
     last=mao;
    }else if(i>=hz){
+    // A raiz não deve saltar no último quadro de apoio da corrida.
+    if(tipo==='correr'&&hz===30&&last!==undefined)
+     assert(Math.abs(M[1][13]-last)<.055,'salto vertical na corrida');
+    last=M[1][13];
     min=Math.min(min,M[1][13]);max=Math.max(max,M[1][13]);
     if(M[1][8]*M[13][8]<0)opostos++;
    }

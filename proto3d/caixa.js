@@ -906,7 +906,7 @@ function coordenaPasso(m,dt,sp,fc){
   const abaixar=.075*Math.max(0,-g.longitudinal)+.025*Math.abs(g.lateral);
   g.flexao+=(abaixar-g.flexao)*(1-Math.exp(-dt*14));
  }
- const k=1-Math.exp(-dt*24),l=1-Math.exp(-dt*13);
+ const k=1-Math.exp(-dt*18),l=1-Math.exp(-dt*12);
  g.giro+=(frente*ganho-g.giro)*k;
  g.torax+=(g.giro-g.torax)*l;
  g.carga+=(apoio*ganho-g.carga)*k;
@@ -935,15 +935,10 @@ function cadeiaPasso(m,p){
  p.tp+=lean;p.np-=lean*.78;p.nk-=contra*.8;
  p.cabecaLateral=-(p.obliquo+.065*c-lateral)*.7;
  // Flexão na recepção e extensão no meio do apoio. A IK mantém o pé no chão.
- p.py-=Math.max(0,.5*g.ritmo-g.alto)*(.035+.044*r);
- // Pequena suspensão na corrida durante a transferência para o novo apoio.
- if(r>.01){
-  const f=m.pes.find(f=>f.ar);
-  if(f){
-   const u=f.t/f.dur,voo=.043*r*Math.sin(Math.PI*clampR((u-.72)/.28,0,1))**2;
-   p.ry+=voo;
-  }
- }
+ p.py-=Math.max(0,.5*g.ritmo-g.alto)*(.032+.025*r);
+ // Distribui a elevação pela fase de apoio. Evita levantar o pé
+ // plantado com uma translação da raiz no último instante da passada.
+ p.py+=.018*r*Math.max(0,g.alto+.5*g.ritmo);
  if((m.st==='marcha'||m.flee)&&!m.sa&&!m.arq&&!m.resgata&&!m.aperta){
   // As mãos ocupadas acompanham a cintura escapular como um único conjunto.
   p.gb=add(p.gb,[.024*c,.031*g.alto-.014*g.ritmo,(.043+.04*r)*bal]);
@@ -1657,7 +1652,7 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;return}if(!m.pes)inic
    if(u<.6&&!m.recupera)f.para=limPasso(m,[f.para[0]+(alvo[i][0]-f.para[0])*Math.min(1,dt*8),f.para[1]+(alvo[i][1]-f.para[1])*Math.min(1,dt*8)],pes[1-i].p);
    const w=u*u*(3-2*u),dl=hyp(f.para[0]-f.de[0],f.para[1]-f.de[1]);f.p=[f.de[0]+(f.para[0]-f.de[0])*w,f.de[1]+(f.para[1]-f.de[1])*w];
    // O tornozelo não desce abaixo da altura exigida pela rotação do pé.
-   const amplitude=Math.min(1,dl/.32),pico=.44*amplitude;
+   const amplitude=Math.min(1,dl/.32),pico=(.31+.09*corrida)*amplitude;
    const fase=u<.2?u/.2:(u-.2)/.8,ease=fase*fase*(3-2*fase);
    f.fp=u<.2?f.fp0+(pico-f.fp0)*ease:pico+(-.23*amplitude-pico)*ease;
    f.h=alturaApoio(f.fp)+(.012+(.054+.058*corrida)*amplitude)*16*u*u*(1-u)*(1-u);
