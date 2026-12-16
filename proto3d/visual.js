@@ -25,6 +25,7 @@
    values=data.values;original=data.original===true;
   }
  }catch{}
+ if(modoLeve){values=presets.Neutro.slice();original=true}
  document.body.insertAdjacentHTML('beforeend',`<style>
  #visualBtn,#visualPanel{position:fixed;right:8px;top:8px;z-index:11;background:#211e19f5;border:1px solid #877254;border-radius:12px;color:#ffe1a6;font:14px system-ui;margin:0}
  #visualBtn{height:42px;padding:0 14px}
@@ -58,7 +59,7 @@
   style.value=Object.keys(presets).find(k=>presets[k].every((x,i)=>x===values[i]))||'Personalizado';
   inputs.forEach(input=>{const i=+input.dataset.index;input.value=values[i];input.previousElementSibling.value=i===15?(values[i]?'Sim':'Não'):values[i]});
  }
- function save(){try{localStorage.setItem(key,JSON.stringify({values,original}))}catch{}}
+ function save(){if(modoLeve)return;try{localStorage.setItem(key,JSON.stringify({values,original}))}catch{}}
  inputs.forEach(input=>{const i=+input.dataset.index;
   input.oninput=()=>{values[i]=+input.value;original=false;apply()};
   input.onchange=save;

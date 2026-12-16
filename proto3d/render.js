@@ -4,7 +4,7 @@
 // ================= WebGL =================
 const cv=document.getElementById('c');
 const gl=cv.getContext('webgl2',{antialias:false,depth:false,alpha:false,powerPreference:'high-performance'});
-if(!gl){document.body.innerHTML='<p style="padding:20px">WebGL2 indisponível.</p>';throw new Error('no webgl2')}
+if(!gl){if(typeof avisarFalha==='function')avisarFalha('WebGL 2 indisponível. Abra em outro navegador com aceleração gráfica.');else document.body.innerHTML='<p style="padding:20px">WebGL2 indisponível.</p>';throw new Error('no webgl2')}
 function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);
  gl.shaderSource(sh,'#version 300 es\nprecision highp float;precision highp int;\n'+s);gl.compileShader(sh);
  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh)}
@@ -321,7 +321,7 @@ const trail={tex:gl.createTexture(),rows:0,ids:new Map(),last:null,scale:0,weigh
 function motionFrame(frame,paused,now){
  const t=trail,amount=globalThis.hosteVisual?.blur||0;
  t.scale=t.weight=t.end=0;
- if(paused||halfH>32){t.last=null;return}
+ if(paused||graficoLeve||halfH>32){t.last=null;return}
  const prev=t.last,dt=prev?frame.tempo-prev.tempo:0;
  const elapsed=now-t.stamp;
  t.stamp=now;t.last=frame;
@@ -361,7 +361,8 @@ for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.
 
 // ================= sombra pelo sol: mapa de profundidade visto da luz, só sobre a área da tela =================
 const pSm=prog('#define SOMBRA\n'+VS_MAN,'out vec4 o;void main(){o=vec4(0.);}');
-let SMS=2048,smTex=null,smFbo=null,LVP=new Float32Array(16);
+const graficoLeve=typeof modoLeve!=='undefined'&&modoLeve;
+let SMS=graficoLeve?512:2048,smTex=null,smFbo=null,LVP=new Float32Array(16);
 let smVazio=null;function smVazioCria(){smVazio=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,smVazio);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,1,1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,new Uint32Array([0xffffffff]));texNearest()}
 function smCria(){if(!smVazio)smVazioCria();if(smFbo){gl.deleteFramebuffer(smFbo);gl.deleteTexture(smTex)}smTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,smTex);
@@ -396,10 +397,14 @@ function sombraUsa(p){gl.uniform1f(p.u.uShadow,globalThis.hosteVisual?.shadow??1
 // alvo de baixa resolução
 let lodMode=0,flags=5,visN=0,aliveVis=0,lastTris=0;
 // resolução cheia da tela (pixels reais do aparelho, até 2× nos de alta densidade): sem pixelado, em qualquer zoom
-let pix=1/Math.min(2,self.devicePixelRatio||1),lowW=0,lowH=0,postFbo=null,postTex=null,fbo=null,colTex=null,depTex=null;
+let pix=graficoLeve?1:1/Math.min(2,self.devicePixelRatio||1),lowW=0,lowH=0,postFbo=null,postTex=null,fbo=null,colTex=null,depTex=null;
 function texNearest(){for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
-function resize(){lowW=Math.max(64,Math.floor(innerWidth/pix));lowH=Math.max(48,Math.floor(innerHeight/pix));
+function resize(){
+ const w=Math.max(64,Math.floor(innerWidth/pix)),h=Math.max(48,Math.floor(innerHeight/pix));
+ if(w===lowW&&h===lowH&&fbo)return;
+ globalThis.visualMudou=true;
+ lowW=w;lowH=h;
  cv.width=lowW;cv.height=lowH;cv.style.width=Math.round(lowW*pix)+'px';cv.style.height=Math.round(lowH*pix)+'px';
  if(fbo){gl.deleteFramebuffer(fbo);gl.deleteTexture(colTex);gl.deleteTexture(depTex)}
  if(postFbo){gl.deleteFramebuffer(postFbo);gl.deleteTexture(postTex)}
@@ -409,6 +414,9 @@ function resize(){lowW=Math.max(64,Math.floor(innerWidth/pix));lowH=Math.max(48,
  depTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,depTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,lowW,lowH,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);texNearest();
  fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,colTex,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depTex,0);
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer 3D indisponível');
+ gl.bindFramebuffer(gl.FRAMEBUFFER,postFbo);
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Framebuffer de saída indisponível');
  gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
 addEventListener('resize',resize);
 
