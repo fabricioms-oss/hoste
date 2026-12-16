@@ -60,7 +60,10 @@ function ik(S,T,pole){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1));d=Math.m
 //  coluna: flexão 80°, extensão 25°, rotação 45°, inclinação lateral 35° (lombar ~30% da rotação, ~55% da flexão; o resto no tórax)
 //  pescoço: flexão 45°, extensão 55°, rotação 70°; ombro: flexão 180° com elevação da escápula (ritmo escápulo-umeral ~2:1)
 //  cotovelo: flexão 150°, sem hiperextensão; quadril: flexão 120°, extensão 30°; joelho: flexão 135°; tornozelo: dorsiflexão 20°, plantar 50°
-const ROM={twist:.79,flex:1.4,ext:-.44,side:.61,nYaw:1.22,nFlex:.79,nExt:-.96,elbowMin:.17,kneeMax:2.36};
+const ROM={twist:.79,flex:1.4,ext:-.44,side:.61,nYaw:1.22,nFlex:.79,nExt:-.96,elbowMin:.17,kneeMax:2.36,hipMin:-.52,hipMax:2.094,
+ ankleUp:-.349,ankleDown:.87,footYaw:.78,nSide:.65};
+// Distância mínima quadril–tornozelo derivada do limite da dobradiça.
+const minPerna=Math.sqrt(LC*LC+LS*LS+2*LC*LS*Math.cos(ROM.kneeMax));
 const clampR=(v,a,b)=>Math.max(a,Math.min(b,v));
 // IK de dois ossos com comprimentos próprios (a = osso de cima, b = de baixo); dobra para o lado do polo
 function ik2(S,T,pole,a,b,dmin){let dv=sub(T,S),d=len(dv);const n=d>1e-6?sc(dv,1/d):[0,-1,0];d=Math.min(a+b-1e-3,Math.max(dmin||.05,d));
@@ -94,18 +97,20 @@ function colunaPose(P){
 function bake(P){
  const {pel,abd,tor}=colunaPose(P);
  const neck=M4.mul(tor,M4.mul(M4.T(0,.28,0),M4.mul(M4.RY(clampR(P.nk||0,-ROM.nYaw,ROM.nYaw)),M4.RX(clampR((P.np||0),ROM.nExt,ROM.nFlex)*.5))));
- let head=M4.mul(neck,M4.mul(M4.T(0,.04,0),M4.RX(clampR((P.np||0),ROM.nExt,ROM.nFlex)*.5+P.hp)));
- if(P.cabecaLateral)head=M4.mul(head,M4.RZ(P.cabecaLateral));
+ const flexCab=clampR((P.np||0)+(P.hp||0),ROM.nExt,ROM.nFlex);
+ let head=M4.mul(neck,M4.mul(M4.T(0,.04,0),M4.RX(flexCab-clampR(P.np||0,ROM.nExt,ROM.nFlex)*.5)));
+ if(P.cabecaLateral)head=M4.mul(head,M4.RZ(clampR(P.cabecaLateral,-ROM.nSide,ROM.nSide)));
  const M=new Array(NB);M[0]=M4.id();M[1]=pel;M[2]=abd;M[13]=tor;M[14]=neck;M[3]=head;
  // pernas: com pés dados, IK (joelho para a frente, pé chato no chão); sem, ângulos (passada e quedas)
  const pyw=P.pyaw,fwd=[Math.sin(pyw)*.3,0,Math.cos(pyw)];
- const pe=(sx,f,s,k)=>{const Hp=M4.p(pel,[sx,-.02,0]);if(f){const[K,A]=ik2(Hp,f,fwd,LC,LS,.3);
+ const pe=(sx,f,s,k)=>{const Hp=M4.p(pel,[sx,-.02,0]);if(f){const[K,A]=ik2(Hp,f,fwd,LC,LS,minPerna);
    const y1=nrm(sub(Hp,K)),z1=ortho(fwd,y1,[0,0,1]),y2=nrm(sub(K,A)),z2=ortho(fwd,y2,[0,0,1]);
    return[M4.B(crs(y1,z1),y1,z1,Hp),M4.B(crs(y2,z2),y2,z2,K),A]}
+  s=clampR(s,ROM.hipMin,ROM.hipMax);k=clampR(k,0,ROM.kneeMax);
   const th=M4.mul(pel,M4.mul(M4.T(sx,-.02,0),M4.RX(-s))),sh=M4.mul(th,M4.mul(M4.T(0,-.45,0),M4.RX(k)));const A=M4.p(sh,[0,-LS,0]);
   if(P.piso!=null&&A[1]<P.piso+.07){
    A[1]=P.piso+.07;
-   const [K,H]=ik2(Hp,A,fwd,LC,LS,.3);
+   const [K,H]=ik2(Hp,A,fwd,LC,LS,minPerna);
    if(K[1]>=P.piso+.054){
     const a=nrm(sub(Hp,K)),b=nrm(sub(K,H)),u=ortho(fwd,a,[0,0,1]),v=ortho(fwd,b,[0,0,1]);
     return [M4.B(crs(a,u),a,u,Hp),M4.B(crs(b,v),b,v,K),H];
@@ -123,7 +128,7 @@ function bake(P){
  // pés: chatos no chão (só o giro do corpo); de calcanhar levantado quando o tornozelo sobe
  const ft=(A,hl)=>M4.mul(M4.T(A[0],A[1],A[2]),M4.mul(M4.RY(pyw*.6),M4.RX(-clampR(hl,0,.87))));
  // pé com inclinação e rumo próprios (marcha): fp > 0 = ponta para baixo (calcanhar sobe), < 0 = ponta para cima (calcanhar toca)
- const ft2=(A,fp,fy)=>M4.mul(M4.T(A[0],A[1],A[2]),M4.mul(M4.RY(fy),M4.RX(fp)));
+ const ft2=(A,fp,fy)=>M4.mul(M4.T(A[0],A[1],A[2]),M4.mul(M4.RY(pyw+clampR(fy-pyw,-ROM.footYaw,ROM.footYaw)),M4.RX(clampR(fp,ROM.ankleUp,ROM.ankleDown))));
  M[17]=P.fpR!=null?ft2(aR,P.fpR,P.fyR||0):ft(aR,P.fR?Math.max(0,aR[1]-.07)*4:0);M[18]=P.fpL!=null?ft2(aL,P.fpL,P.fyL||0):ft(aL,P.fL?Math.max(0,aL[1]-.07)*4:0);
  // acha: no corpo (gb/db/eb, vindo da física) ou relativa ao tórax (poses antigas)
  let G=P.gb||M4.p(tor,P.g);const D=P.db?nrm(P.db):nrm(M4.v(tor,P.d)),Z=ortho(P.eb||M4.v(tor,P.e),D,M4.v(tor,[0,0,1]));

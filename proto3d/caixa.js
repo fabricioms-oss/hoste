@@ -379,8 +379,38 @@ function cadeiaDe(m,so){let frente=1,lados=1;const fx=Math.sin(m.yaw),fz=Math.co
  const pernas=frente*(.4+.6*m.stam)*Math.max(.2,m.equil),tronco=lados,c=.5+.35*pernas+.3*tronco;
  if(!so){m.pernas=pernas;m.tronco=tronco;m.cadeia=c}return c}
 // molas do corpo: o quadril é mais rápido que o tronco, que é mais rápido que a lança — a sequência sai daí
-function mola(m,k,v,alvo,K,dt){const c=2*Math.sqrt(K)*.75;m[v]+=(K*(alvo-m[k])-c*m[v])*dt;m[k]+=m[v]*dt}
-// Carga relativa para a animação, sem estimar a massa corporal em quilos.
+// Mola amortecida com resposta analítica, estável mesmo em quadros longos.
+function mola(m,k,v,alvo,K,dt){
+ const w=Math.sqrt(K*(m.respostaMuscular??1)),a=.8*w,b=.6*w;
+ const x=m[k]-alvo,u=m[v],e=Math.exp(-a*dt),c=Math.cos(b*dt),s=Math.sin(b*dt)/b;
+ m[k]=alvo+e*(x*c+(u+a*x)*s);
+ m[v]=e*(u*c-(a*u+w*w*x)*s);
+}
+// Estimativas de jogo em kg. Roupa e carga externa não integram a massa corporal.
+function cargaCorporal(m){
+ const corpo=75*(m.massa||1),roupa=25*cargaVestida(m);
+ const objeto=m.sa?(ARMA1[m.sa.tipo]?.m||0):m.larga||m.arq?0:P.massa+M_HASTE;
+ const b=m.cargaFisica||(m.cargaFisica={});
+ b.corpo=corpo;b.roupa=roupa;b.objeto=objeto;b.total=corpo+roupa+objeto;
+ const energia=.65+.35*clampR(m.stam??1,0,1);
+ b.pernas=energia*(m.fPerna??1)*(1-.28*(m.fadiga?.pernas||0));
+ b.bracos=energia*(m.fBraco??1)*(1-.32*(m.fadiga?.bracos||0));
+ const g=m.sa?.g||m.g;
+ b.dist=g?Math.min(1,Math.hypot(g[0],g[2])):.2;
+ // A contribuição da carga à inércia cresce com o quadrado da distância.
+ b.inercia=.12*corpo+.15*roupa+objeto*b.dist*b.dist;
+ m.respostaMuscular=clampR((.55*b.pernas+.45*b.bracos)*13/b.inercia,.25,1.2);
+ return b;
+}
+function separarContato(a,b){
+ const dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz;
+ if(d2>=4*BODY_R*BODY_R)return;
+ const d=Math.sqrt(d2),nx=d?dx/d:1,nz=d?dz/d:0;
+ const ma=a.cargaFisica.total,mb=b.cargaFisica.total;
+ const excesso=2*BODY_R-d,da=excesso*mb/(ma+mb),db=excesso-da;
+ a.x-=nx*da;a.z-=nz*da;b.x+=nx*db;b.z+=nz*db;
+ a.press+=excesso*2;b.press+=excesso*2;
+}
 function cargaVestida(m){return ({placa:1,malha:.65,gambeson:.3})[armDe(m)]||0}
 // Uma única tentativa por desequilíbrio. A decisão aguarda o pouso do pé.
 function tentarApoio(m,degrau=0){
@@ -431,10 +461,14 @@ function corpoAtivo(m,dt){const A=poseAlvo(m),lut=!!A,tw=m.tronco;
  mola(m,'hip','vh',hT,260,dt);mola(m,'torc','vt',tT,180,dt);mola(m,'lean','vl',lT,140,dt);mola(m,'peso','vp',pT,90,dt);mola(m,'passo','vs',sT,90,dt);mola(m,'joelho','vj',jT,60,dt);
  // equilíbrio: volta devagar; abaixo de 0,35 tropeça (fica vulnerável); abaixo de zero vai ao chão por um instante
  // centro de massa (corpo + acha, com a cabeça da acha pesada) contra a base dos pés: fora dela, perde o equilíbrio
- {const pz=.1*m.peso,sl=Math.sin(m.lean),rc=(P.massa*1.4+M_HASTE*.69)/(P.massa+M_HASTE)-(m.mao||0),gz=(m.g?m.g[2]:.2)+Math.cos(m.el)*Math.cos(m.az)*(rc+m.ext);
-  const mb=M_TOT*(SEG.tronco+SEG.cabeca),ma=M_TOT*2*(SEG.braco+SEG.antebraco+SEG.mao),ml=M_TOT*2*(SEG.coxa+SEG.perna+SEG.pe),mw=P.massa+M_HASTE;
+ {const pz=.1*m.peso,sl=Math.sin(m.lean),b=m.cargaFisica||cargaCorporal(m);
+  const mw=b.objeto,gz=m.sa?.g?.[2]??((m.g?.[2]??.2)+Math.cos(m.el)*Math.cos(m.az)*((P.massa*1.4+M_HASTE*.69)/(P.massa+M_HASTE)-(m.mao||0)+m.ext));
+  // Distribuição aproximada da roupa entre cabeça/tronco, braços e pernas.
+  const mb=b.corpo*(SEG.tronco+SEG.cabeca)+.6*b.roupa;
+  const ma=b.corpo*2*(SEG.braco+SEG.antebraco+SEG.mao)+.16*b.roupa;
+  const ml=b.corpo*2*(SEG.coxa+SEG.perna+SEG.pe)+.24*b.roupa;
   const frente=.3+.35*m.passo,tras=-.36-.08*Math.max(0,-m.peso);
-  const cz=(mb*(pz+.32*sl)+M_TOT*SEG.cabeca*.3*sl+ma*(pz+(m.g?m.g[2]:.2)*.7)+ml*(frente+tras)/2+mw*gz)/(mb+ma+ml+mw);m.cmz=cz;
+  const cz=(mb*(pz+.32*sl)+b.corpo*SEG.cabeca*.3*sl+ma*(pz+(m.sa?.g?.[2]??m.g?.[2]??.2)*.7)+ml*(frente+tras)/2+mw*gz)/(mb+ma+ml+mw);m.cmz=cz;
   const fora=Math.max(0,cz-frente-.06,tras-.06-cz);if(fora>0)m.equil-=dt*fora*25}
  m.equil=Math.min(1,m.equil+dt*.3*(.4+.6*m.stam)*(1-.5*lamaEm(m.x,m.z)));if(m.tropeco>0)m.tropeco-=dt;
  else if(m.equil<.35){m.tropeco=.5+Math.random()*.5;stats.tropecos=(stats.tropecos||0)+1;if(m.st!=='marcha')m.st='guarda';if(m.equil<-.35){cair(m,'tomba','consciente',null);stats.derrubados=(stats.derrubados||0)+1}else tentarApoio(m)}}
@@ -651,6 +685,7 @@ function vizinhos(){const n=men.length;let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;
   for(let gx=cx-1;gx<=cx+1;gx++){if(gx<0||gx>=nc)continue;for(let gz=cz-1;gz<=cz+1;gz++){if(gz<0||gz>=nr)continue;const c=gx*nr+gz;
    for(let q=ini[c],e=ini[c+1];q<e;q++){const j=ord[q];if(j<=i)continue;const b=men[j],dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz;if(d2<16){a.nb.push(b);b.nb.push(a);if(d2<6.76){a.nbw.push(b);b.nbw.push(a)}}}}}}}
 function passoCorpos(dt){
+ for(const m of men)if(!m.down||m.fall<=.5)cargaCorporal(m);
  // vizinhos por grade de 4 m (antes era todo mundo contra todo mundo): nb até 4 m (decisões), nbw até 2,6 m (colisão da acha)
  // grade em vetores (ordenação por contagem, estável): mesma vizinhança e mesma ordem de antes, sem Map
  vizinhos();
@@ -702,13 +737,13 @@ function passoCorpos(dt){
   if(m.stun>0){dvx*=.2;dvz*=.2}
   // monte alto demais vira parede: não se sobe mais de ~45 cm de uma vez
   {const d=hyp(dvx,dvz);if(d>.05){const ux=dvx/d,uz=dvz/d;if(altura(m.x+ux*.3,m.z+uz*.3)-(m.hPe||0)>.45){dvx-=ux*d;dvz-=uz*d;if(hyp(m.vx,m.vz)>.1){const vn=m.vx*ux+m.vz*uz;if(vn>0){m.vx-=ux*vn;m.vz-=uz*vn}}}}}
-  let ax=dvx-m.vx,az=dvz-m.vz;const am=hyp(ax,az),lim=3*dt*(1-.5*lamaEm(m.x,m.z));if(am>lim){ax*=lim/am;az*=lim/am}m.vx+=ax;m.vz+=az;
+  let ax=dvx-m.vx,az=dvz-m.vz;const am=hyp(ax,az),lim=3*dt*(1-.5*lamaEm(m.x,m.z))*clampR(104*m.cargaFisica.pernas/m.cargaFisica.total,.3,1.2);if(am>lim){ax*=lim/am;az*=lim/am}m.vx+=ax;m.vz+=az;
   const o=m.tgt,sp=hyp(m.vx,m.vz),cM=m.resgata?pontoCaido(m.resgata,.8):m.mataModo==='pe'&&m.mata?pontoCaido(m.mata,.7):null,face=cM?Math.atan2(cM[0]-m.x,cM[2]-m.z):m.flee&&sp>.3?Math.atan2(m.vx,m.vz):o&&hyp(o.x-m.x,o.z-m.z)<4?Math.atan2(o.x-m.x,o.z-m.z):m.uni&&!m.solto?m.uni.yaw:sp>.3?Math.atan2(m.vx,m.vz):m.yaw;
   const gmax=(m.st==='golpe'?1.2:m.h.giro),yt=Math.max(-gmax,Math.min(gmax,wrap(face-m.yaw)*6));m.yv+=Math.max(-14*dt,Math.min(14*dt,yt-m.yv));m.yaw+=m.yv*dt;
   m.ox=m.x;m.oz=m.z;m.x+=m.vx*dt;m.z+=m.vz*dt;m.press=0}
  // contato duro entre corpos (o aperto nasce daqui)
  for(let it=0;it<4;it++){contatoCaidos();for(const a of men){if(a.down&&a.fall>.5)continue;for(const b of a.nbw){if(b.idx<a.idx||b.down&&b.fall>.5)continue;
-  const dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz;if(d2<4*BODY_R*BODY_R&&d2>1e-12){const d=Math.sqrt(d2);const pen=(2*BODY_R-d)/2/d;a.x-=dx*pen;a.z-=dz*pen;b.x+=dx*pen;b.z+=dz*pen;a.press+=pen*d*4;b.press+=pen*d*4}}}}
+  separarContato(a,b)}}}
  contatoCaidos();for(const m of men){if(m.down)continue;const mv=Math.abs(m.x-(m.lx||0))+Math.abs(m.z-(m.lz||0))+Math.abs(wrap(m.yaw-(m.lyaw||0)));
   if(!stats.resultado&&!m.calmo&&(mv>.01||((m.idx+frameN)&1))){liberar(m);m.lx=m.x;m.lz=m.z;m.lyaw=m.yaw}}   // parado: confere em quadros alternados
  // velocidade vem do deslocamento, mas empurrão de contato não vira arremesso: limite de corrida de homem armado (~4 m/s)

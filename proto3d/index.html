@@ -63,13 +63,13 @@ body:not(.oculto) #busca{display:none}
  <div id="dados"></div>
 </article>
 <nav id="barra"><button id="campo">Campo</button> <button id="menos">−</button> <button id="mais">＋</button> <button id="pausa">Pausar</button></nav>
-<script src="corpo.js"></script>
+<script src="corpo.js?v=corpo2"></script>
 <script src="malha.js"></script>
 <script src="render.js?v=rastro3"></script>
 <script>
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
-const W=new Worker('caixa-worker.js?v=animo1');
+const W=new Worker('caixa-worker.js?v=corpo2');
 const P={porFileira:10,fileiras:5,espaco:.9,forca:300,massa:2.5,coragem:.5,pressao:.25,folego:1,tempo:1,arm:['placa','malha'],arcos:false,disciplina:.65,empurra:.4,lama:0,flechas:0,arqueiros:0};
 const espacoPessoal=document.getElementById('espacoPessoal');
 espacoPessoal.checked=new URLSearchParams(location.search).get('distancia')!=='0';
