@@ -194,10 +194,60 @@ function poseVisual(m,p,r,t){
  return M;
 }
 
+// Expressão corporal contínua. Só lê a simulação e não consome seus sorteios.
+function estadoCorporal(m,dt){
+ const s=m.animo||(m.animo={medo:0,raiva:0,alerta:0,olhar:0,tempo:0});
+ const treino=m.experiencia??.5,disc=m.disc??.5;
+ const controle=.55*treino+.45*disc;
+ const ativo=!m.posBatalha&&!m.down;
+ const o=ativo&&m.tgt&&!m.tgt.down?m.tgt:null;
+ const perto=o?clampR((4.5-Math.hypot(o.x-m.x,o.z-m.z))/2.8,0,1):0;
+ const medo=ativo?Math.max(m.fear||0,m.flee?.88:0,m.congela>0?.95:0):0;
+ const pressao=Math.min(1,m.press||0);
+ const irritacao=ativo&&!m.flee?Math.max(m.encurr?1:0,
+  (m.flash>0?.85:0)+perto*(.18+.38*(m.wounds||0))+.36*pressao):0;
+ const raiva=clampR(irritacao*(m.agr??1)*(1-.34*controle),0,1);
+ const alerta=ativo?clampR((m.papel==='cauteloso'?.3:.04)+.35*medo+
+  .28*pressao+.36*perto+.16*(1-treino),0,1):0;
+ // Um susto chega antes de a pessoa conseguir se recompor.
+ const segue=(a,b,subir,baixar)=>a+(b-a)*(1-Math.exp(-dt/(b>a?subir:baixar)));
+ s.medo=segue(s.medo,medo,.19,1.8);
+ s.raiva=segue(s.raiva,raiva,.24,2.6);
+ s.alerta=segue(s.alerta,alerta,.4,1.4);
+ s.controle=controle;
+ s.furia=clampR((s.raiva-.52)/.38,0,1);
+ s.tempo+=dt;
+ // Olhares breves com pausas. Cada pessoa tem fase e intervalo próprios.
+ const id=m.idx||0;
+ const fase=s.tempo*(1.1+.35*(m.temp||1))+id*2.4;
+ const olhar=Math.sin(fase)*Math.max(0,Math.cos(fase*1.63+id))**3;
+ s.olhar=segue(s.olhar,olhar*s.alerta*(1-.8*perto)*(1-.45*disc),.13,.13);
+ return s;
+}
+function expressaoCorporal(m,q,r){
+ const s=m.animo;
+ if(!s||m.recupera||m.stun>0||m.resgata||m.mata)return;
+ const medo=s.medo*(1-.4*s.controle);
+ const impulso=(s.raiva+.45*s.furia)*(1-.65*medo)*(1-.55*r.esforco);
+ const tensao=medo+.32*s.alerta;
+ const passo=m.ciclo?.carga||0;
+ // O peso assenta nos joelhos. Preserva os alvos dos pés e das mãos.
+ q.py-=.038*tensao+.013*impulso;
+ const inclina=.084*impulso+.036*medo;
+ q.tp+=inclina;
+ q.np+=.088*medo-.63*inclina;
+ q.nk+=.42*s.olhar;
+ q.ombrosResp+=.023*tensao+.009*impulso;
+ q.clavicula+=.04*impulso*passo;
+ q.tr+=.036*(1-s.controle)*passo*(.45+tensao);
+ q.ty+=.065*s.olhar;
+}
+
 // A fase acompanha o relógio da batalha inclusive fora da câmera.
 // Ganhos visuais de esforço, sem alterar contatos ou decisões.
 function respirar(m,dt){
  if(m.chao==='morto'||m.chao==='ko')return;
+ const animo=estadoCorporal(m,dt);
  const r=m.respiracao||(m.respiracao={fase:((m.idx||0)*2.4)%6.283185,esforco:0});
  // A reação percorre a fileira com atraso e desaparece quando abre espaço.
  const repouso=!m.down&&!m.larga&&!m.sa&&!m.arq&&!m.resgata&&!m.mata&&
@@ -227,7 +277,7 @@ function respirar(m,dt){
  f.bracos=acumular(f.bracos,cargaB);
  const alvo=Math.min(1,falta+.32*ritmo+.15*Math.max(f.pernas,f.bracos));
  r.esforco+=(alvo-r.esforco)*(1-Math.exp(-dt/(alvo>r.esforco?.8:3)));
- r.fase=(r.fase+dt*2*Math.PI*(.24+.44*r.esforco))%(2*Math.PI);
+ r.fase=(r.fase+dt*2*Math.PI*(.24+.44*r.esforco+.15*animo.medo+.1*animo.raiva))%(2*Math.PI);
 }
 function poseRespirada(m,p){
  // No modo padrão, desloca só os alvos visuais, sem alterar a trajetória física.
@@ -247,6 +297,7 @@ function poseRespirada(m,p){
  q.py-=.025*pernas*pernas;
  q.clavicula+=.014*bracos*bracos*Math.sin(9*r.fase);
  q.ombrosResp=-.022*bracos+(.002+.009*e)*onda-.012*e*e;
+ expressaoCorporal(m,q,r);
  if(r.fila>.001&&p.gb&&!m.larga&&!m.sa&&!m.arq&&!m.resgata&&!p.hRb&&!p.hLb){
   const lado=(m.col||0)%2?1:-1,apoio=r.fila*(.9+.1*onda);
   q.py-=.035*apoio;

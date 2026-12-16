@@ -58,7 +58,7 @@ body:not(.oculto) #busca{display:none}
 <script>
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
-const W=new Worker('caixa-worker.js?v=rastro3');
+const W=new Worker('caixa-worker.js?v=animo1');
 const P={porFileira:10,fileiras:5,espaco:.9,forca:300,massa:2.5,coragem:.5,pressao:.25,folego:1,tempo:1,arm:['placa','malha'],arcos:false,disciplina:.65,empurra:.4,lama:0,flechas:0,arqueiros:0};
 const espacoPessoal=document.getElementById('espacoPessoal');
 espacoPessoal.checked=new URLSearchParams(location.search).get('distancia')!=='0';
@@ -85,7 +85,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.ke
 window.medir=()=>W.postMessage({medir:1});   // no console: medir() → resultado aparece no console
 function pan(dx,dy){const k=2*cam.zoom/innerHeight,g=nrm([camF[0],0,camF[2]]);cam.x-=camR[0]*dx*k-g[0]*dy*k/Math.sin(cam.pitch);cam.z-=camR[2]*dx*k-g[2]*dy*k/Math.sin(cam.pitch)}
 let S=null,novo=false;
-</script><script src="painel.js?v=rastro3"></script><script>
+</script><script src="painel.js?v=animo1"></script><script>
 'use strict';
 let inicial=true,ultimaVista='';
 W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}if(m.sg)sangueRecebe(m.sg);S=m;if(inicial){inicial=false;campo()}novo=true;idUI("numero").max=m.n;exibirFicha()};

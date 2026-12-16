@@ -12,6 +12,8 @@ function exibirFicha(){
  const linhas=[(f.team?'França':'Inglaterra')+' · '+f.papel+' · '+f.estado+(f.equipamento?' · '+f.equipamento:''),
   ...(f.movimento?[f.movimento+' · Experiência '+pc(f.experiencia??.5)]:[]),
   'Fôlego '+pc(f.folego)+' · Medo '+pc(f.medo)+' · Coragem '+pc(f.coragem),
+  ...(f.animo?[(f.animo.furia>.3?'Fúria '+pc(f.animo.furia):'Raiva '+pc(f.animo.raiva))+
+   ' · Alerta '+pc(f.animo.alerta)+' · Autocontrole '+pc(f.animo.controle)]:[]),
   'Fadiga · braços '+pc(f.fadiga?.bracos||0)+' · pernas '+pc(f.fadiga?.pernas||0),
   'Equilíbrio '+pc(f.equilibrio)+(f.disciplina!=null?' · Disciplina '+pc(f.disciplina):''),
   'Sangue '+pc(f.sangue)+(f.litrosIniciais?' · '+(f.sangue*f.litrosIniciais).toFixed(2).replace('.',',')+' de '+f.litrosIniciais.toFixed(2).replace('.',',')+' L':'')+(f.sangrando?' · Sangrando':''),
