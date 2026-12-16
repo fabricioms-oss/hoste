@@ -1036,7 +1036,7 @@ function cair(o,estilo,depois,m,lado){if(o.down)return;
  o.senta=false;o.firme=null;if(o.mata){o.mata.matador=null;o.mata=null}o.ajoelha=false;o.sa=null;const tr={from:poseDe(o),t:0,dur:.2};if(!o.larga)largar(o);
  const sp=hyp(o.vx,o.vz);o.fd=lado?o.yaw+lado*Math.PI/2:sp>.25?Math.atan2(o.vx,o.vz):m?Math.atan2(o.x-m.x,o.z-m.z):o.yaw+Math.PI;
  o.recupera=null;o.tropeco=0;o.velQueda=sp;
- o.down=true;o.fall=0;o.chao='cai';o.roll0=0;o.estilo=estilo;o.depois=depois;o.queda=tipoQueda(o,estilo,lado);o.ladoQ=lado||(wrap(o.fd-o.yaw)>0?1:-1);
+ o.giroSolo=0;o.rastro=null;o.down=true;o.fall=0;o.chao='cai';o.roll0=0;o.estilo=estilo;o.depois=depois;o.queda=tipoQueda(o,estilo,lado);o.ladoQ=lado||(wrap(o.fd-o.yaw)>0?1:-1);
  {const q=o.queda;if(q==='nuca'||q==='arqueia')o.fd=o.yaw+(Math.random()-.5)*.6;else if(q==='rigido'||q==='peito')o.fd=o.yaw+Math.PI+(Math.random()-.5)*.6;else if(q==='barriga')o.fd=o.yaw+o.ladoQ*(Math.PI/2+(Math.random()-.5)*.8)}
  o.qv=Math.random()*1000;o.qT=.8+Math.random()*.5;   // cada queda é de um jeito: semente das variações e ritmo próprio
 o.giro=o.queda==='lado'?o.ladoQ*(.6+Math.random()*.6):0;stats.quedas=stats.quedas||{};stats.quedas[o.queda]=(stats.quedas[o.queda]||0)+1;o.tc=0;o.tq=simT;o.trans=tr;o.flee=false;stats.caidos++}
@@ -1080,7 +1080,7 @@ function passoChao(m,dt){m.tc+=dt;separaCorpos(m,dt);
  if(m.chao==='arrasta'&&m.matador&&(m.matador.ajoelha||hyp(m.matador.x-m.x,m.matador.z-m.z)<1.4))return;   // preso: quem acaba com ele ajoelha em cima ou pisa/segura   // preso por quem está ajoelhado em cima
  if(m.chao==='arrasta'){if(pernas&&!inim&&!pis&&!cola&&m.tc>3&&m.sangue>.65){iniciaLevanta(m);return}
   // gira o corpo devagar (pés como pivô) até a cabeça apontar para longe do inimigo / para trás da própria linha; vai de cabeça
-  const fw=m.team?-1:1;ex-=fw*.3;const alvo=Math.atan2(ex,ez),dv=Math.max(-.5*dt,Math.min(.5*dt,wrap(alvo-m.fd)));m.fd+=dv;m.yaw+=dv;
+  orientaArrasto(m,ex,ez,dt);
   // avança só quando uma mão (de bruços) ou um pé (de costas) está apoiado e puxando: o corpo anda o que a mão recua
   const vm=.22*m.fBraco*(m.ff.pD+m.ff.pE<1.2?1.3:1)*(m.arrTipo==='quatro'?1.7:m.arrTipo==='umBraco'?.6:1)/(m.qT||1),T=.8/Math.max(.05,vm);avancarChao(m,dt/T)}}
 // jeito de se arrastar: de costas empurra com os pés; com braços e pernas inteiros às vezes vai de quatro; braço ferido → um braço só
@@ -1096,6 +1096,20 @@ function cicloArrasta(u){
 function percursoApoio(u){
  const volta=Math.floor(u),x=Math.max(0,2*(u-volta)-1);
  return AMP_ARR*(volta+x*x*(3-2*x));
+}
+function orientaArrasto(m,ex,ez,dt){
+ // Frente da formação é Z. Filtra mudanças de rumo e limita a aceleração angular.
+ const fw=m.team?-1:1;
+ // Pequena assimetria persistente do apoio, sem sortear uma direção por quadro.
+ const fase=m.qv||0;
+ const desvio=.13*Math.sin(fase)+.08*Math.sin(fase+(m.tc||0)*.42);
+ const alvo=Math.atan2(ex+.3*Math.sin(desvio),ez-fw*.3*Math.cos(desvio));
+ const erro=wrap(alvo-m.fd);
+ const taxa=clampR(erro*1.8,-.42,.42);
+ const atual=m.giroSolo||0;
+ m.giroSolo=atual+(taxa-atual)*(1-Math.exp(-dt*3));
+ const giro=m.giroSolo*dt;
+ m.fd+=giro;m.yaw+=giro;
 }
 function avancarChao(m,du){
  const u=m.cph||0,unico=m.arrTipo==='umBraco',direita=m.ff.bD<=m.ff.bE;
@@ -1187,7 +1201,7 @@ function mistura(a,b,u){const r={};for(const k in b){let x=a[k],y=b[k];
   if(typeof y==='number'&&typeof x==='number')r[k]=x+(y-x)*u;
   else if(Array.isArray(y)&&Array.isArray(x)&&x.length===y.length)r[k]=y.map((v,i)=>x[i]+(v-x[i])*u);else r[k]=y}
  if(b.fa==null&&a.fa!=null)r.fa=a.fa*(1-u);return r}
-function curar(m){if(m.mata)m.mata.matador=null;Object.assign(m,{sa:null,mata:null,ajoelha:false,soltouAcha:false,wounds:0,ff:{cab:0,tro:0,bD:0,bE:0,pD:0,pE:0},sangue:1,sangra:0,elmo:true,ko:0,vento:0,chao:null,tc:0,armaChao:null,larga:false,trans:null,fBraco:1,fPerna:1})}
+function curar(m){if(m.mata)m.mata.matador=null;Object.assign(m,{sa:null,mata:null,ajoelha:false,soltouAcha:false,wounds:0,ff:{cab:0,tro:0,bD:0,bE:0,pD:0,pE:0},sangue:1,sangra:0,sgExt:0,sgT:0,rastro:null,poca:null,embebe:null,feridas:[],elmo:true,ko:0,vento:0,chao:null,tc:0,armaChao:null,larga:false,trans:null,fBraco:1,fPerna:1})}
 
 // ================= armas de uma mão: espada (2ª) e adaga rondel (3ª) =================
 // Mão = mola com força limitada (braço ~260 N); lâmina segue a direção com giro limitado. A lâmina é um segmento testado
@@ -1915,7 +1929,10 @@ function maoLivre(m){return m.larga&&!m.sa||m.sa&&m.sa.tipo==='adaga'||m.down}
 // quanto o acolchoado de cada região segura antes de pingar (fração do volume de sangue; 1 = ~5 L):
 // acolchoado já molhado de suor segura pouco: tronco ~0,18 L, mangas e coxas ~0,06 L, touca ~0,04 L
 function capAcolch(m,arm,i){if(i===0)return m.elmo!==false&&arm!=='nenhuma'?.008:0;if(arm==='nenhuma')return 0;return i===1?.035:.012}
-function sangrarF(m,dt){const F=m.feridas;if(!F||!F.length||m.chao==='morto'){m.aperta=null;if(m.chao==='morto'&&F&&F.length)sangraMorto(m,dt);return}
+// A fração circulante pertence ao indivíduo. Cinco litros por adulto de
+// referência, ajustados pela massa relativa quando definida pelo modelo.
+function capacidadeSangue(m){return m.litrosIniciais??=5*(m.massa||1)}
+function sangrarF(m,dt){const F=m.feridas;if(!F||!F.length||m.chao==='morto'){m.aperta=null;m.sangra=0;if(m.chao==='morto'&&F&&F.length)sangraMorto(m,dt);return}
  let pior=null,pv=0;for(const w of F){if(w.ext>pv&&w.reg!=='bE'){pv=w.ext;pior=w}}
  const pode=pior&&pv>.0004&&maoLivre(m)&&m.chao!=='ko'&&(m.down||!m.tgt||hyp(m.tgt.x-m.x,m.tgt.z-m.z)>2.5||m.flee);
  m.aperta=pode?pior:null;
@@ -1923,8 +1940,9 @@ function sangrarF(m,dt){const F=m.feridas;if(!F||!F.length||m.chao==='morto'){m.
   const e=w.ext*(w===m.aperta?(w.art?.4:.3):1)*(m.down?.85:1);w.e=e;ext+=e;int+=w.int}
  for(let i=F.length-1;i>=0;i--)if(F[i].ext<1e-5&&F[i].int<1e-5)F.splice(i,1);
  // o coração bombeia menos com menos sangue: a vazão cai junto com a pressão
- const pr=Math.max(.25,Math.min(1,(m.sangue-.35)/.5));ext*=pr;int*=pr;
- m.sangra=ext+int;m.sangue-=(ext+int)*dt;m.sgT=(m.sgT||0)+dt;
+ const pr=Math.min(clampR((m.sangue-.35)/.5,.25,1),m.sangue/Math.max(1e-12,(ext+int)*dt));
+ ext*=pr;int*=pr;
+ m.sangra=ext+int;m.sangue=Math.max(0,m.sangue-(ext+int)*dt);m.sgT=(m.sgT||0)+dt;
  // o acolchoado embebe primeiro: sob placa ou malha há gambeson (e touca sob o elmo); só depois de encharcado o sangue
  // escorre e pinga. Na placa a mancha de fora aparece pelas juntas; na malha e no gambeson ela se vê enquanto embebe.
  const arm=armDe(m),ab=m.embebe||(m.embebe=[0,0,0,0,0,0]),mc=m.mancha||(m.mancha=[0,0,0,0,0,0]);let sai=0;
@@ -1936,26 +1954,46 @@ function sangrarF(m,dt){const F=m.feridas;if(!F||!F.length||m.chao==='morto'){m.
  if(m.down&&m.poca&&m.poca.vol>.15){mc[1]=Math.min(1,mc[1]+dt*.01);mc[4]=Math.min(1,mc[4]+dt*.008);mc[5]=Math.min(1,mc[5]+dt*.008)}
  atualizaFerido(m)}
 // morto: o coração parou; escorre só um pouco pela gravidade e para
-function sangraMorto(m,dt){let ext=0;for(const w of m.feridas){w.ext*=Math.exp(-dt/20);ext+=w.ext}m.sgExt=(m.sgExt||0)+ext*dt*.3;m.sgT=(m.sgT||0)+dt;if(ext<1e-5)m.feridas.length=0}
+function sangraMorto(m,dt){let ext=0;for(const w of m.feridas){w.ext*=Math.exp(-dt/20);ext+=w.ext}const sai=Math.min(m.sangue,ext*dt*.3);
+ m.sangue-=sai;m.sgExt=(m.sgExt||0)+sai;m.sgT=(m.sgT||0)+dt;if(ext<1e-5)m.feridas.length=0}
 // gotas, jorros e poças para o desenho. M = matrizes dos ossos no corpo (do bake do quadro). Fila SGQ:
 // ['g',x,y,z,vx,vy,vz] gota; ['p',id,x,y,z,r] poça; ['j',x,y,z,n,v] jato do golpe
+// Um único destino por parcela perdida. Acumula o volume ao longo do
+// deslocamento real do corpo, sem transformar balanço de membros em trilha.
+function depositaArrasto(m,p,litros,dt){
+ let r=m.rastro;
+ if(!r||hyp(m.x-r.x,m.z-r.z)>.6){
+  m.rastro={x:m.x,z:m.z,cx:p[0],cz:p[2],dist:0,vol:0};
+  return false;
+ }
+ const dx=m.x-r.x,dz=m.z-r.z,d=hyp(dx,dz);
+ r.x=m.x;r.z=m.z;
+ if(d<.002*dt)return false;
+ // Segue a área de contato com atraso, sem saltar entre feridas.
+ const k=1-Math.exp(-dt*3);
+ r.cx+=dx+(p[0]-r.cx-dx)*k;r.cz+=dz+(p[2]-r.cz-dz)*k;
+ r.dist+=d;r.vol+=litros;
+ if(r.dist<.085)return true;
+ const vol=r.vol,dist=r.dist;r.vol=r.dist=0;
+ if(vol<.00018)return true;
+ const ang=Math.atan2(dx,dz);
+ const raio=Math.min(.135,Math.sqrt(vol/(Math.PI*.32)));
+ const forca=Math.min(1,vol/(dist*.045));
+ const fase=(m.idx||0)*1.7+(m.rDist=(m.rDist||0)+dist)*3.4;
+ const lat=.024*Math.sin(fase);
+ SGQ.push(['r',r.cx-dx/d*dist*.5+dz/d*lat,r.cz-dz/d*dist*.5-dx/d*lat,
+  ang,forca,raio*(.88+.12*Math.cos(fase))]);
+ return true;
+}
 function emiteSangue(m,M,id){const t=m.sgT||0,v=m.sgExt||0;m.sgT=0;m.sgExt=0;if(!m.feridas||!m.feridas.length||t<=0)return;
  const hb=m.hPe||0;
  if(m.down){ // caído: poça embaixo da ferida que mais sangra; cresce com o volume (película de ~3 mm: 1 L ≈ 0,33 m²)
   let w=m.feridas[0];for(const q of m.feridas)if(q.ext>w.ext)w=q;const P_=toW(m,M4.p(M[w.b],w.pl));
-  // arrastando-se (ou arrastado): deixa um rastro contínuo no chão
-  // arrasto: o borrão muda de largura e de força com o caminho (o corpo rola, a ferida encosta e desencosta do chão),
-  // desvia de lado a lado, falha, enfraquece quando o sangue acaba; quem se arrasta deixa as mãos marcadas dos lados
-  {const R=m.rastro;if(!R)m.rastro=[P_[0],P_[2]];else{const dx=P_[0]-R[0],dz=P_[2]-R[1],d=hyp(dx,dz);if(d>.6)m.rastro=[P_[0],P_[2]];else if(d>.1+Math.random()*.08){
-   const sd=(m.idx||0)*1.7,L=(m.rDist=(m.rDist||0)+d),onda=.5+.5*Math.sin(L*2.1+sd)*Math.sin(L*.73+sd*2.3),fo=Math.min(1,Math.sqrt(v*6e4))*(.35+.65*onda)*Math.min(1,m.sangue*1.4);
-   const px=-dz/d,pz=dx/d,lat=.07*Math.sin(L*2.9+sd)+.03*(Math.random()-.5),cx=(R[0]+P_[0])/2+px*lat,cz=(R[1]+P_[2])/2+pz*lat;
-   if(fo>.22&&Math.random()>.18*(1-fo))SGQ.push(['r',cx,cz,Math.atan2(dx,dz)+(Math.random()-.5)*.35,Math.min(1,.2+fo),(.06+.16*fo)*(.7+.6*onda)]);
-   else if(v>0&&Math.random()<.3+fo*2)SGQ.push(['g',cx+px*(Math.random()-.5)*.2,.02,cz+pz*(Math.random()-.5)*.2,0,0,0]);
-   if(m.chao==='arrasta'&&(m.maoSg>0||fo>.3)&&(m.mao_d=(m.mao_d||0)+d)>.45){m.mao_d=0;const s_=Math.random()<.5?1:-1;SGQ.push(['m',P_[0]+dx/d*.35+px*.3*s_,P_[2]+dz/d*.35+pz*.3*s_,.5+Math.random()*.4])}
-   m.rastro=[P_[0],P_[2]]}}}
+  const litros=v*capacidadeSangue(m);
+  if(depositaArrasto(m,P_,litros,t)||litros<=0)return;
   if(!m.poca||hyp(m.poca.x-P_[0],m.poca.z-P_[2])>.45){m.poca={x:P_[0],z:P_[2],y:altura(P_[0],P_[2]),vol:0,id:(m.idx||0)*64+((m.npoca=(m.npoca||0)+1)%64)}}
-  m.poca.vol+=v*5;const r=Math.sqrt(m.poca.vol*.001/.003/Math.PI);if(r>.02)SGQ.push(['p',m.poca.id,m.poca.x,m.poca.y,m.poca.z,Math.min(1.1,r)]);return}
- m.poca=null;const n=Math.min(25*t,v*4000+(Math.random()<(v*4000%1)?1:0))|0;
+  m.poca.vol+=litros;const r=Math.sqrt(m.poca.vol*.001/.003/Math.PI);if(r>.02)SGQ.push(['p',m.poca.id,m.poca.x,m.poca.y,m.poca.z,Math.min(1.1,r)]);return}
+ m.poca=null;m.rastro=null;const n=Math.min(25*t,v*4000+(Math.random()<(v*4000%1)?1:0))|0;
  for(let i=0;i<n&&SGQ.length<1500;i++){let tot=0;for(const w of m.feridas)tot+=w.ext;let x=Math.random()*tot,w=m.feridas[0];for(const q of m.feridas){x-=q.ext;if(x<=0){w=q;break}}
   if(w.encharcado===false&&w!==m.aperta)continue;   // ainda embebendo o acolchoado: nada sai
   const Mb=M[w.b],pb=M4.p(Mb,w.pl),P_=toW(m,pb);P_[1]+=hb;

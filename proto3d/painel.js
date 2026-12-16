@@ -14,7 +14,7 @@ function exibirFicha(){
   'Fôlego '+pc(f.folego)+' · Medo '+pc(f.medo)+' · Coragem '+pc(f.coragem),
   'Fadiga · braços '+pc(f.fadiga?.bracos||0)+' · pernas '+pc(f.fadiga?.pernas||0),
   'Equilíbrio '+pc(f.equilibrio)+(f.disciplina!=null?' · Disciplina '+pc(f.disciplina):''),
-  'Sangue '+pc(f.sangue)+(f.sangrando?' · Sangrando':''),
+  'Sangue '+pc(f.sangue)+(f.litrosIniciais?' · '+(f.sangue*f.litrosIniciais).toFixed(2).replace('.',',')+' de '+f.litrosIniciais.toFixed(2).replace('.',',')+' L':'')+(f.sangrando?' · Sangrando':''),
   ...(feridas.length?[feridas.join(' · ')]:[]),
   'Derrubou '+f.quedas+' · Matou '+f.mortes,...f.diario];
  const texto=linhas.join('\n');

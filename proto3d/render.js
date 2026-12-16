@@ -502,7 +502,7 @@ uniform float uLama;
 void main(){float a=atan(vQ.y,vQ.x),r=length(vQ),age=max(0.,uT-vS.y),L=uLama;
  if(vS.z>9.5){ // borrão do arrasto: listras no sentido do arrasto (pano e armadura raspando), falhas, bordas comidas
   vec2 p=vQ;float f=vS.x,n=vn(vWd.xz*9.),n2=vn(vWd.xz*3.+7.);
-  float borda=.4+.35*f+.45*(n-.5),ponta=1.-.35*vn(vWd.xz*5.+2.);if(abs(p.x)>borda||abs(p.y)>ponta)discard;
+  float borda=.4+.35*f+.45*(n-.5),ponta=1.-.35*vn(vWd.xz*5.+2.);if(length(vec2(p.x/borda,p.y/ponta))>1.)discard;
   if(n2<.42-.35*f||vn(vWd.xz*16.+5.)<.17-.17*f)discard;}
  else if(vS.z>.5){ // pegada: sola alongada, calcanhar e ponta; some aos poucos conforme o pé limpa
   vec2 p=vQ;float sola=length(vec2(p.x*1.15,(p.y-.15)*.75)),calc=length(vec2(p.x*1.3,(p.y+.55)*1.4));if(min(sola,calc)>.62)discard;

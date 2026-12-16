@@ -54,11 +54,11 @@ body:not(.oculto) #busca{display:none}
 <nav id="barra"><button id="campo">Campo</button> <button id="menos">−</button> <button id="mais">＋</button> <button id="pausa">Pausar</button></nav>
 <script src="corpo.js"></script>
 <script src="malha.js"></script>
-<script src="render.js?v=passo2"></script>
+<script src="render.js?v=rastro3"></script>
 <script>
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
-const W=new Worker('caixa-worker.js?v=passo2');
+const W=new Worker('caixa-worker.js?v=rastro3');
 const P={porFileira:10,fileiras:5,espaco:.9,forca:300,massa:2.5,coragem:.5,pressao:.25,folego:1,tempo:1,arm:['placa','malha'],arcos:false,disciplina:.65,empurra:.4,lama:0,flechas:0,arqueiros:0};
 const espacoPessoal=document.getElementById('espacoPessoal');
 espacoPessoal.checked=new URLSearchParams(location.search).get('distancia')!=='0';
@@ -85,7 +85,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.ke
 window.medir=()=>W.postMessage({medir:1});   // no console: medir() → resultado aparece no console
 function pan(dx,dy){const k=2*cam.zoom/innerHeight,g=nrm([camF[0],0,camF[2]]);cam.x-=camR[0]*dx*k-g[0]*dy*k/Math.sin(cam.pitch);cam.z-=camR[2]*dx*k-g[2]*dy*k/Math.sin(cam.pitch)}
 let S=null,novo=false;
-</script><script src="painel.js"></script><script>
+</script><script src="painel.js?v=rastro3"></script><script>
 'use strict';
 let inicial=true,ultimaVista='';
 W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}if(m.sg)sangueRecebe(m.sg);S=m;if(inicial){inicial=false;campo()}novo=true;idUI("numero").max=m.n;exibirFicha()};
@@ -139,4 +139,4 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
 resize();cam.zoom=7;cam.x=0;cam.z=0;requestAnimationFrame(loop);
 </script><button id="ui" title="mostrar/esconder painéis">☰</button>
 <script>{const b=document.getElementById('ui'),t=()=>document.body.classList.toggle('oculto');b.onclick=t;document.body.classList.add('oculto')}</script>
-<script src="visual.js?v=passo2"></script></body></html>
+<script src="visual.js?v=rastro3"></script></body></html>
