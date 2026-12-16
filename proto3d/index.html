@@ -15,14 +15,10 @@ body.oculto #hud,body.oculto #pan,body.oculto #ov{display:none}
 @media (max-width:700px){#pan{width:calc(100% - 32px);max-height:45%;font-size:11px}#hud{max-width:calc(100% - 24px);font-size:10px;white-space:pre-wrap}}
 #c{touch-action:none}#ov{width:100vw;height:100vh}
 body.oculto #ov{display:block}
-#barra,#ficha,#busca{position:fixed;background:#1e1b17eb;color:#f5e9cf;border:1px solid #857352;border-radius:12px;padding:8px;font:14px/1.5 system-ui}
+#barra,#busca{position:fixed;background:#1e1b17eb;color:#f5e9cf;border:1px solid #857352;border-radius:12px;padding:8px;font:14px/1.5 system-ui}
 #barra{bottom:8px;left:8px;padding:4px}
 #busca{left:8px;top:8px}
-#ficha{bottom:68px;left:8px;width:min(365px,100% - 34px);max-height:32vh;overflow:auto}
-#ficha b{font:19px Georgia;color:#f0cf95}
-#dados{white-space:pre-line}
-#barra button,#busca button,#ficha button{font:14px system-ui;margin:0;border-radius:7px;min-height:39px}
-#ficha button{float:right;margin-left:4px}
+#barra button,#busca button{font:14px system-ui;margin:0;border-radius:7px;min-height:39px}
 #numero{width:62px;font:16px system-ui;background:#39342e;color:white;border:0;padding:8px;border-radius:6px}
 #resumo{display:block;color:#f0cf95}
 body:not(.oculto) #busca{display:none}
@@ -33,7 +29,7 @@ body:not(.oculto) #busca{display:none}
 #equip input,#equip select,#equip button{box-sizing:border-box;width:100%;font-size:16px;min-height:36px;border-radius:6px}
 #equip button{margin-top:6px}#equip output{display:block;margin-top:4px}
 #equip output.erro{color:#ffaf98}
-</style></head><body>
+</style><link rel="stylesheet" href="ficha.css?v=1"></head><body>
 <canvas id="c"></canvas><canvas id="ov" style="position:fixed;left:0;top:0;pointer-events:none"></canvas><div id="hud"></div>
 <div id="pan"><b>Caixa de areia</b>
 <details id="equip"><summary>Armas por exército</summary>
@@ -50,7 +46,22 @@ body:not(.oculto) #busca{display:none}
 <div style="margin-top:8px;opacity:.8">clique num soldado para ver os arcos que ele testa (verde = livre até o alvo, laranja = chega sem espaço para acelerar, vermelho = travado, amarelo = escolhido); as pancadas perto dele aparecem com a energia<br>arrastar: mover · roda: zoom · Q/E: girar<br><a href="exercitos.html">Exércitos · zoom e fichas</a><br><a href="massa.html">teste de massa (20 mil)</a></div></div>
 <form id="busca"><span id="resumo">Hoste · Preparando batalha</span>
 <input id="numero" type="number" min="1" required aria-label="Número do soldado" placeholder="Nº"><button>Localizar</button></form>
-<article id="ficha" hidden><button id="fechar" aria-label="Fechar">×</button><button id="seguir">Seguir</button><b id="pessoa"></b><div id="dados"></div></article>
+<article id="ficha" hidden aria-labelledby="pessoa">
+ <header>
+  <svg id="brasao" viewBox="0 0 32 38" aria-hidden="true">
+   <path d="M1 2H31V16Q31 29 16 37Q1 29 1 16Z" fill="#f2e7c9" stroke="#e5bb74"/>
+   <path class="ingles" d="M13 2H19V13H31V19H19V35L16 37L13 35V19H1V13H13Z" fill="#ab3b34"/>
+   <g class="frances"><path d="M1 2H31V16Q31 29 16 37Q1 29 1 16Z" fill="#204479" stroke="#e5bb74"/>
+   <path fill="#ffd487" d="M16 5Q9 13 15 20H13C11 7 1 14 7 20Q8 15 11 20H10V22H14L11 26L15 25L16 30L17 25L21 26L18 22H22V20H21Q24 15 25 20C31 14 21 7 19 20H17Q23 13 16 5Z"/></g>
+  </svg>
+  <div class="identidade"><div id="origem"></div><h2 id="pessoa"></h2></div>
+  <div class="acoes"><button id="seguir">Seguir</button><button id="fechar" aria-label="Fechar ficha">×</button></div>
+ </header>
+ <div id="funcao"></div>
+ <div id="situacao"><span id="atividade"></span><span id="aviso"></span></div>
+ <nav aria-label="Seções da ficha"><button>Condição</button><button>Perfil</button><button>Diário</button></nav>
+ <div id="dados"></div>
+</article>
 <nav id="barra"><button id="campo">Campo</button> <button id="menos">−</button> <button id="mais">＋</button> <button id="pausa">Pausar</button></nav>
 <script src="corpo.js"></script>
 <script src="malha.js"></script>
@@ -85,7 +96,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.ke
 window.medir=()=>W.postMessage({medir:1});   // no console: medir() → resultado aparece no console
 function pan(dx,dy){const k=2*cam.zoom/innerHeight,g=nrm([camF[0],0,camF[2]]);cam.x-=camR[0]*dx*k-g[0]*dy*k/Math.sin(cam.pitch);cam.z-=camR[2]*dx*k-g[2]*dy*k/Math.sin(cam.pitch)}
 let S=null,novo=false;
-</script><script src="painel.js?v=animo1"></script><script>
+</script><script src="painel.js?v=ficha1"></script><script>
 'use strict';
 let inicial=true,ultimaVista='';
 W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}if(m.sg)sangueRecebe(m.sg);S=m;if(inicial){inicial=false;campo()}novo=true;idUI("numero").max=m.n;exibirFicha()};

@@ -2,25 +2,87 @@
 const idUI=k=>document.getElementById(k),toques=new Map();
 let seguir=false,toque=null;
 const pc=v=>Math.round(100*Math.max(0,Math.min(1,v)))+'%';
+const secoesFicha=[...document.querySelectorAll('#ficha nav button')];
+let secaoFicha=0,ultimoSoldado=-1,ultimaLista='';
+function textoFicha(id,valor){
+ const el=idUI(id);
+ if(el.textContent!==valor)el.textContent=valor;
+}
+function abrirSecao(i){
+ secaoFicha=i;ultimaLista='';
+ secoesFicha.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));
+ idUI('ficha').scrollTop=0;
+ idUI('dados').innerHTML=i===2?
+  '<div class="grade"><div>Derrubou <strong id="quedasFicha"></strong></div><div>Matou <strong id="mortesFicha"></strong></div></div><ol id="eventos"></ol>':
+  '<div class="grade"></div><div class="nota" id="notaFicha"></div>';
+ if(i!==2){
+  const grade=idUI('dados').firstElementChild;
+  for(const chave of i===0?['sangue','folego','equilibrio','bracos','pernas']:['experiencia','disciplina','medo','coragem','raiva','alerta','controle','pressao']){
+   const item=document.createElement('div');
+   item.className=chave;item.id='valor-'+chave;
+   item.innerHTML='<div class="medida"><span></span><strong></strong></div><div class="trilho" aria-hidden="true"><i></i></div>';
+   grade.append(item);
+  }
+ }
+}
+secoesFicha.forEach((b,i)=>b.onclick=()=>{abrirSecao(i);exibirFicha()});
+function medida(chave,nome,v,extra=''){
+ const el=idUI('valor-'+chave);
+ el.hidden=!Number.isFinite(v);
+ if(el.hidden)return;
+ const linha=el.firstElementChild,valor=pc(v);
+ if(linha.firstChild.textContent!==nome)linha.firstChild.textContent=nome;
+ if(linha.lastChild.textContent!==extra+valor){
+  linha.lastChild.textContent=extra+valor;
+  el.lastElementChild.firstChild.style.width=valor;
+ }
+}
 function exibirFicha(){
  const f=S.ficha,box=idUI('ficha');
  box.hidden=!f;
- if(!f){seguir=false;return}
- idUI('pessoa').textContent=f.nome+'  #'+(S.selIdx+1);
- const locais={cab:'cabeça',tro:'tronco',bD:'braço D',bE:'braço E',pD:'perna D',pE:'perna E'};
- const feridas=Object.entries(f.feridas).filter(([,v])=>v>0).map(([k,v])=>locais[k]+' '+pc(v));
- const linhas=[(f.team?'França':'Inglaterra')+' · '+f.papel+' · '+f.estado+(f.equipamento?' · '+f.equipamento:''),
-  ...(f.movimento?[f.movimento+' · Experiência '+pc(f.experiencia??.5)]:[]),
-  'Fôlego '+pc(f.folego)+' · Medo '+pc(f.medo)+' · Coragem '+pc(f.coragem),
-  ...(f.animo?[(f.animo.furia>.3?'Fúria '+pc(f.animo.furia):'Raiva '+pc(f.animo.raiva))+
-   ' · Alerta '+pc(f.animo.alerta)+' · Autocontrole '+pc(f.animo.controle)]:[]),
-  'Fadiga · braços '+pc(f.fadiga?.bracos||0)+' · pernas '+pc(f.fadiga?.pernas||0),
-  'Equilíbrio '+pc(f.equilibrio)+(f.disciplina!=null?' · Disciplina '+pc(f.disciplina):''),
-  'Sangue '+pc(f.sangue)+(f.litrosIniciais?' · '+(f.sangue*f.litrosIniciais).toFixed(2).replace('.',',')+' de '+f.litrosIniciais.toFixed(2).replace('.',',')+' L':'')+(f.sangrando?' · Sangrando':''),
-  ...(feridas.length?[feridas.join(' · ')]:[]),
-  'Derrubou '+f.quedas+' · Matou '+f.mortes,...f.diario];
- const texto=linhas.join('\n');
- if(idUI('dados').textContent!==texto)idUI('dados').textContent=texto;
+ if(!f){seguir=false;ultimoSoldado=-1;return}
+ if(ultimoSoldado!==S.selIdx){abrirSecao(0);ultimoSoldado=S.selIdx}
+ box.classList.toggle('franca',!!f.team);
+ textoFicha('pessoa',f.nome);
+ textoFicha('origem',(f.team?'França':'Inglaterra')+' · Nº '+(S.selIdx+1));
+ textoFicha('funcao',[f.papel,f.equipamento].filter(Boolean).join(' · '));
+ textoFicha('atividade',[...new Set([f.estado,f.movimento].filter(Boolean))].join(' · '));
+ textoFicha('aviso',f.sangrando?' · Sangrando':'');
+ if(secaoFicha===0){
+  const litros=n=>n.toFixed(2).replace('.',',');
+  medida('sangue','Sangue',f.sangue,f.litrosIniciais?litros(f.sangue*f.litrosIniciais)+' / '+litros(f.litrosIniciais)+' L · ':'');
+  medida('folego','Fôlego',f.folego);
+  medida('equilibrio','Equilíbrio',f.equilibrio);
+  medida('bracos','Fadiga · braços',f.fadiga?.bracos??0);
+  medida('pernas','Fadiga · pernas',f.fadiga?.pernas??0);
+  const locais={cab:'Cabeça',tro:'Tronco',bD:'Braço direito',bE:'Braço esquerdo',pD:'Perna direita',pE:'Perna esquerda'};
+  const lesoes=Object.entries(f.feridas).filter(([,v])=>v>0).map(([k,v])=>locais[k]+' '+(v<.005?'<1%':pc(v)));
+  idUI('notaFicha').classList.toggle('lesao',lesoes.length>0);
+  textoFicha('notaFicha',lesoes.length?'Ferimentos · '+lesoes.join(' · '):'Sem ferimentos registrados');
+ }else if(secaoFicha===1){
+  medida('experiencia','Experiência',f.experiencia);
+  medida('disciplina','Disciplina',f.disciplina);
+  medida('medo','Medo',f.medo);
+  medida('coragem','Coragem',f.coragem);
+  const a=f.animo;
+  medida('raiva',a?.furia>.3?'Fúria':'Raiva',a?.furia>.3?a.furia:a?.raiva);
+  medida('alerta','Alerta',a?.alerta);
+  medida('controle','Autocontrole',a?.controle);
+  medida('pressao','Pressão',f.pressao);
+  textoFicha('notaFicha','Origem · '+(f.lugar||'Desconhecida'));
+ }else{
+  textoFicha('quedasFicha',String(f.quedas));
+  textoFicha('mortesFicha',String(f.mortes));
+  const lista=f.diario.join('\n')||'Sem eventos registrados';
+  if(ultimaLista===lista)return;
+  ultimaLista=lista;
+  const eventos=idUI('eventos');eventos.replaceChildren();
+  for(const item of lista.split('\n')){
+   const li=document.createElement('li'),partes=item.match(/^(\d+ s)\s+(.*)$/);
+   if(partes){const tempo=document.createElement('time');tempo.textContent=partes[1];li.append(tempo)}
+   li.append(partes?partes[2]:item);eventos.append(li);
+  }
+ }
 }
 function selecionar(i){
  seguir=false;W.postMessage({sel:i});
@@ -54,7 +116,8 @@ function vista(){
  if(!S)return;
  if(seguir&&S.selInfo){cam.x=S.selInfo[0];cam.z=S.selInfo[1]}
  // qualidade máxima em qualquer zoom (regra do Fabricio): a caixa de areia não troca de malha pela distância
- idUI('seguir').textContent=seguir?'Soltar':'Seguir';
+ textoFicha('seguir',seguir?'Soltar':'Seguir');
+ idUI('seguir').setAttribute('aria-pressed',String(seguir));
  const fim=S.resultado;
  const resumo=fim?(fim[0]<0?'Sem vencedor':(fim[0]?'França':'Inglaterra')+' venceu · '+fim[1]+'/'+fim[2]+' reunidos'):S.n+' soldados · '+Math.floor(S.tempo)+' s';
  if(idUI('resumo').textContent!==resumo)idUI('resumo').textContent=resumo;
