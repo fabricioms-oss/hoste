@@ -45,7 +45,7 @@ function enviar(){
  ultimoTempo=simT;quadroVisual++;
  // Altura aproximada em pixels CSS na câmera ortográfica.
  const pixels=cam?.altura*1.8/(2*cam?.hh);
- const intervalo=pixels<12?3:pixels<24?2:1;
+ const intervalo=1;   // qualidade máxima em qualquer zoom (regra do Fabricio): toda pose a cada quadro, de perto e de longe
  const n=men.length,pos=new Float32Array(n*3);let q=0,alive=0;
  const visivel=m=>{if(!cam)return true;const qx=m.x-cam.e[0],qy=.9-cam.e[1],qz=m.z-cam.e[2];
   return Math.abs(qx*cam.r[0]+qy*cam.r[1]+qz*cam.r[2])<cam.hw+2.5&&Math.abs(qx*cam.u[0]+qy*cam.u[1]+qz*cam.u[2])<cam.hh+2.5};
