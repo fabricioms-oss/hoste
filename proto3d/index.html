@@ -55,7 +55,7 @@ body:not(.oculto) #busca{display:none}
    <path fill="#ffd487" d="M16 5Q9 13 15 20H13C11 7 1 14 7 20Q8 15 11 20H10V22H14L11 26L15 25L16 30L17 25L21 26L18 22H22V20H21Q24 15 25 20C31 14 21 7 19 20H17Q23 13 16 5Z"/></g>
   </svg>
   <div class="identidade"><div id="origem"></div><h2 id="pessoa"></h2></div>
-  <div class="acoes"><button id="seguir">Seguir</button><button id="fechar" aria-label="Fechar ficha">×</button></div>
+  <div class="acoes"><button id="seguir">Seguir</button><button id="controlar" aria-pressed="false" title="Assumir este soldado (T)">Controlar</button><button id="fechar" aria-label="Fechar ficha">×</button></div>
  </header>
  <div id="funcao"></div>
  <div id="situacao"><span id="atividade"></span><span id="aviso"></span></div>
@@ -92,7 +92,7 @@ document.getElementById('c').addEventListener('webglcontextlost',e=>{
 <script>
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
-const W=new Worker('caixa-worker.js?v=corpo2');
+const W=new Worker('caixa-worker.js?v=jog1');
 W.addEventListener('error',()=>avisarFalha('A simulação foi interrompida.'));
 // padrão escolhido pelo Fabricio (18/12): vermelhos só adaga, azuis só espada, sem armadura
 const P={porFileira:22,fileiras:5,col0:22,col1:22,fil0:5,fil1:5,espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disciplina:.65,empurra:1,lama:.25,flechas:0,arqueiros:0};
@@ -177,6 +177,6 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  fr++;if(ft>.5){fps=fr/ft;fr=ft=0;hud.textContent=`FPS ${fps.toFixed(0)}   ${medeTexto()}   `+(S?S.hud:'')}
  requestAnimationFrame(loop)}
 resize();cam.zoom=7;cam.x=0;cam.z=0;requestAnimationFrame(loop);
-</script><button id="ui" title="mostrar/esconder painéis">☰</button>
+</script><script src="jogador.js?v=1"></script><button id="ui" title="mostrar/esconder painéis">☰</button>
 <script>{const b=document.getElementById('ui'),t=()=>document.body.classList.toggle('oculto');b.onclick=t;document.body.classList.add('oculto')}</script>
 <script src="visual.js?v=neutro1"></script></body></html>
