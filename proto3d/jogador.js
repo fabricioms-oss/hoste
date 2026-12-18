@@ -1,58 +1,68 @@
 'use strict';
-// Controlar um soldado (inspirado no controle de Half Sword): o mouse leva as mãos e a arma; quem decide a velocidade
-// do golpe é o quanto você mexe o mouse, limitado pela força, fôlego e ferimentos do homem (a física está em caixa.js).
-// Mouse: posição da arma (levar ao canto da tela gira o corpo) · botão esquerdo segurado: ponta à frente (estocada)
-// botão direito ou F: lâmina ↔ martelo · W A S D: andar · Shift: correr · Q E: girar · T: assumir/soltar · Esc: solta o mouse
-const jog={i:-1,J:{cx:0,cy:0,est:false,mart:false,mx:0,mz:0,corre:false,yaw:0},teclas:new Set(),envio:0,yawCam:null,ultimo:0};
-const jogHud=document.createElement('div');
-jogHud.id='jogHud';
-jogHud.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#eee;font:12px monospace;padding:6px 10px;border-radius:6px;display:none;pointer-events:none;text-align:center;line-height:1.5;z-index:5;white-space:pre';
-document.body.append(jogHud);
-const jogMira=document.createElement('canvas');jogMira.width=jogMira.height=64;jogMira.style.cssText='display:block;margin:4px auto 0';
-const jogTexto=document.createElement('div');jogHud.append(jogTexto,jogMira);
-const jmx=jogMira.getContext('2d');
-const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
+// Controlar um soldado (esquema pedido pelo Fabricio, à moda de Half Sword):
+// W A S D anda em relação à câmera · botão do meio segurado (ou Q/E) gira a câmera, e o corpo vira para onde ela olha
+// botão esquerdo segurado + mouse: as mãos e a arma seguem o mouse; a direção e a velocidade do movimento fazem o golpe
+//   (de cima, de lado, de baixo), com a força, o torque, o fôlego e as feridas do homem (física em caixa.js)
+// Alt segurado + esquerdo: estocada (mouse para frente empurra a ponta, para trás puxa) · botão direito segurado: defesa
+// 1 2 3 4: acha, espada, adaga, malho · Shift corre · Z trava no inimigo · F lâmina/martelo · Esc ou T devolve o soldado
+const jog={i:-1,J:{cx:0,cy:0,est:false,ext:.45,mart:false,mx:0,mz:0,corre:false,yaw:0,trava:false},teclas:new Set(),
+ envio:0,yawCam:null,ultimo:0,esq:false,dir:false,meio:false,alt:false,pitch0:null,t:0,prendeu:false};
+// sem interface na tela enquanto controla: só o campo de batalha
+{const st=document.createElement('style');st.textContent='body.jogando>*:not(#c):not(script):not(style){display:none!important}';document.head.append(st)}
+const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),lim=(v,a,b)=>Math.max(a,Math.min(b,v));
+const jogPrende=()=>{if(document.pointerLockElement!==cv)try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}};
 
 function jogAssumir(i){
  if(i<0||!S){jogSoltar();return}
- jog.i=i;jog.ultimo=performance.now();jog.J.cx=0;jog.J.cy=0;jog.J.est=false;jog.yawCam=null;
+ Object.assign(jog.J,{cx:0,cy:0,est:false,ext:.45,trava:false});
+ jog.i=i;jog.ultimo=performance.now();jog.yawCam=null;jog.esq=jog.dir=jog.meio=jog.alt=false;jog.prendeu=false;delete jog.J.arma;
  if(S.selInfo&&S.selIdx===i)jog.J.yaw=S.selInfo[2];
- cam.zoom=Math.min(cam.zoom,3.2);
- jogHud.style.display='block';idUI('controlar').textContent='Soltar';idUI('controlar').setAttribute('aria-pressed','true');
- W.postMessage({jog:{i,J:{...jog.J}}});
+ if(jog.pitch0==null)jog.pitch0=cam.pitch;
+ cam.zoom=2.4;cam.pitch=.62;
+ idUI('controlar').textContent='Soltar';idUI('controlar').setAttribute('aria-pressed','true');idUI('controlar').blur();
+ document.body.classList.add('jogando');
+ W.postMessage({jog:{i,J:{...jog.J}}});jogPrende();
 }
 function jogSoltar(){
  if(jog.i>=0)W.postMessage({jog:{i:-1}});
- jog.i=-1;jogHud.style.display='none';
+ jog.i=-1;jog.teclas.clear();document.body.classList.remove('jogando');
+ if(jog.pitch0!=null){cam.pitch=jog.pitch0;jog.pitch0=null}
  idUI('controlar').textContent='Controlar';idUI('controlar').setAttribute('aria-pressed','false');
  if(document.pointerLockElement===cv)document.exitPointerLock();
 }
 idUI('controlar').onclick=()=>{if(jog.i>=0)jogSoltar();else if(S&&S.selIdx>=0)jogAssumir(S.selIdx)};
+// Esc solta o mouse (o navegador faz isso sozinho): soltar o mouse devolve o soldado ao comportamento dele
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===cv)jog.prendeu=true;else if(jog.i>=0&&jog.prendeu)jogSoltar()});
 
-// cursor virtual: com o mouse preso (pointer lock) soma o movimento; solto, usa a posição na tela
-function jogCursor(dx,dy){const J=jog.J;J.cx+=dx;J.cy+=dy;
- if(J.cx>1){jogGira(-(J.cx-1)*1.6);J.cx=1}else if(J.cx<-1){jogGira((-1-J.cx)*1.6);J.cx=-1}
- J.cy=Math.max(-1,Math.min(1,J.cy))}
-function jogGira(d){const J=jog.J,real=S&&S.selInfo?S.selInfo[2]:J.yaw;J.yaw=real+Math.max(-.9,Math.min(.9,wrapA(J.yaw+d-real)))}
+const jogEstoc=()=>jog.alt&&jog.esq;
 addEventListener('pointerdown',e=>{if(jog.i<0||e.target!==cv)return;e.stopPropagation();e.preventDefault();
- if(document.pointerLockElement!==cv&&e.pointerType==='mouse'){cv.requestPointerLock?.();return}
- if(e.button===0)jog.J.est=true;else if(e.button===2)jog.J.mart=!jog.J.mart},true);
-addEventListener('pointerup',e=>{if(jog.i<0)return;if(e.button===0)jog.J.est=false;if(e.target===cv)e.stopPropagation()},true);
+ if(e.pointerType==='mouse'&&document.pointerLockElement!==cv)jogPrende();
+ if(e.button===0)jog.esq=true;else if(e.button===2)jog.dir=true;else if(e.button===1)jog.meio=true},true);
+addEventListener('pointerup',e=>{if(jog.i<0)return;if(e.button===0)jog.esq=false;if(e.button===2)jog.dir=false;if(e.button===1)jog.meio=false;if(e.target===cv)e.stopPropagation()},true);
+// com o mouse preso os eventos vão para o documento; sem prender, o movimento relativo também existe
 addEventListener('pointermove',e=>{if(jog.i<0)return;
- if(document.pointerLockElement===cv){jogCursor(e.movementX/260,-e.movementY/260);e.stopPropagation();return}
- if(e.target!==cv)return;e.stopPropagation();
- const cx=(e.clientX-innerWidth/2)/(innerWidth*.32),cy=-(e.clientY-innerHeight*.5)/(innerHeight*.36);
- jog.J.cy=Math.max(-1,Math.min(1,cy));jog.J.cx=Math.max(-1,Math.min(1,cx));
- if(Math.abs(cx)>1)jog.giroBorda=-(cx-Math.sign(cx))*1.2;else jog.giroBorda=0},true);
+ if(document.pointerLockElement!==cv&&e.target!==cv)return;e.stopPropagation();
+ if(e.buttons!=null){jog.esq=!!(e.buttons&1);jog.dir=!!(e.buttons&2);jog.meio=!!(e.buttons&4)}
+ const dx=e.movementX||0,dy=e.movementY||0,J=jog.J;
+ if(jog.meio){jogOlha(-dx*.0035);cam.pitch=lim(cam.pitch+dy*.0025,.25,1.3)}
+ else if(jogEstoc()){J.cx=lim(J.cx+dx/300,-1,1);J.ext=lim(J.ext-dy/350,-.12,.45)}
+ else if(jog.esq||jog.dir){J.cx=lim(J.cx+dx/220,-1,1);J.cy=lim(J.cy-dy/220,-1,1)}},true);
+addEventListener('auxclick',e=>{if(jog.i>=0&&e.button===1)e.preventDefault()},true);
+// olhar gira o corpo: o rumo pedido não passa de ~70° à frente do corpo real (o corpo gira com a força das pernas)
+function jogOlha(d){const J=jog.J;if(J.trava)return;const real=S&&S.selInfo?S.selInfo[2]:J.yaw;J.yaw=real+lim(wrapA(J.yaw+d-real),-1.2,1.2)}
 cv.addEventListener('contextmenu',e=>{if(jog.i>=0)e.preventDefault()});
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;const k=e.key.toLowerCase();
  if(k==='t'){if(jog.i>=0)jogSoltar();else if(S&&S.selIdx>=0)jogAssumir(S.selIdx);return}
  if(jog.i<0)return;
+ if(e.key==='Escape'){jogSoltar();return}
  if(k==='f')jog.J.mart=!jog.J.mart;
- if('wasdqe'.includes(k)&&k.length===1){jog.teclas.add(k);e.stopImmediatePropagation()}
- if(e.key==='Shift')jog.J.corre=true},true);
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();jog.teclas.delete(k);if(e.key==='Shift')jog.J.corre=false});
-addEventListener('blur',()=>{jog.teclas.clear();jog.J.est=false;jog.J.corre=false});
+ else if(k==='z')jog.J.trava=!jog.J.trava;
+ else if(e.key==='Alt'){jog.alt=true;e.preventDefault()}
+ else if('1234'.includes(k)&&k.length===1)jog.J.arma=['acha','espada','adaga','malho'][+k-1];
+ else if(e.key==='Shift')jog.J.corre=true;
+ if('wasdqe1234'.includes(k)&&k.length===1){jog.teclas.add(k);e.stopImmediatePropagation();e.preventDefault()}},true);
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();jog.teclas.delete(k);if(e.key==='Shift')jog.J.corre=false;if(e.key==='Alt'){jog.alt=false;e.preventDefault()}});
+addEventListener('blur',()=>{jog.teclas.clear();jog.esq=jog.dir=jog.meio=jog.alt=false;jog.J.corre=false});
 
 function jogQuadro(){
  if(jog.i<0)return;
@@ -60,20 +70,19 @@ function jogQuadro(){
  if(S.jogIdx>=0)jog.ultimo=performance.now();
  const now=performance.now(),dt=Math.min(.1,(now-(jog.t||now))/1000);jog.t=now;const J=jog.J,t=jog.teclas;
  J.mx=(t.has('d')?1:0)-(t.has('a')?1:0);J.mz=(t.has('w')?1:0)-(t.has('s')?1:0);
- if(t.has('q'))jogGira(1.8*dt);if(t.has('e'))jogGira(-1.8*dt);
- if(jog.giroBorda&&document.pointerLockElement!==cv)jogGira(jog.giroBorda*dt);
- if(now-jog.envio>30){jog.envio=now;W.postMessage({jog:{i:jog.i,J:{...J}}})}
+ J.est=jogEstoc();J.def=jog.dir&&!jog.esq;
+ if(t.has('q'))jogOlha(1.8*dt);if(t.has('e'))jogOlha(-1.8*dt);
+ // solto o botão, os braços voltam à guarda (a arma não fica pendurada no ar)
+ if(!jog.esq&&!jog.dir&&!J.est){const k=Math.min(1,dt*2.5);J.cx-=J.cx*k;J.cy-=J.cy*k}
+ if(!J.est)J.ext=.45;
  const si=S.selInfo;
  if(si&&S.selIdx===jog.i){
+  if(J.trava)J.yaw=si[2];
+  else J.yaw=si[2]+lim(wrapA(J.yaw-si[2]),-1.2,1.2);
+  if(now-jog.envio>30){jog.envio=now;W.postMessage({jog:{i:jog.i,J:{...J}}})}
   cam.x=si[0];cam.z=si[1];
-  const alvo=si[2]+Math.PI;if(jog.yawCam==null)jog.yawCam=alvo;
-  jog.yawCam+=wrapA(alvo-jog.yawCam)*Math.min(1,dt*4);cam.yaw=jog.yawCam;
-  const caido=si[3],folego=Math.round((si[4]||0)*100);
-  const txt=`${caido?'NO CHÃO':'você'} · fôlego ${folego}% · ${J.est?'ESTOCADA':J.mart?'martelo':'lâmina'}${J.corre?' · correndo':''}\nmouse: arma (canto gira) · esq.: ponta · dir./F: martelo · WASD · Shift · Q/E · T: soltar`;
-  if(jogTexto.textContent!==txt)jogTexto.textContent=txt;
+  const alvo=(J.trava?si[2]:J.yaw)+Math.PI;if(jog.yawCam==null)jog.yawCam=alvo;
+  jog.yawCam+=wrapA(alvo-jog.yawCam)*Math.min(1,dt*(J.trava?5:14));cam.yaw=jog.yawCam;
  }
- // mira: onde o mouse está pedindo a arma
- jmx.clearRect(0,0,64,64);jmx.strokeStyle='#888';jmx.strokeRect(4.5,4.5,55,55);
- jmx.fillStyle=J.est?'#ffd84a':'#fff';jmx.beginPath();jmx.arc(32+J.cx*27,32-J.cy*27,4,0,7);jmx.fill();
 }
 {const vista0=vista;vista=function(){jogQuadro();vista0()}}

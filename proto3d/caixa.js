@@ -718,12 +718,12 @@ function passoCorpos(dt){
   // amigo logo à frente no caminho: não empurra às cegas, só com a pressão ajustável (o esmagamento continua possível)
   // tempo de seguimento constante (Seyfried et al. 2005/2009: 1/ρ = a + b·v, a ≈ 0,36 m, b ≈ 1 s): a velocidade cai com a folga até
   // o da frente; com placa o corpo ocupa ~0,6 m. Além disso só empurra com a fração 'pressao' do que queria (urgência aumenta)
-  const vd=hyp(dvx,dvz);if(vd>.3&&!m.flee){let vmax=vd;for(const f of m.nb){if(f.team!==m.team||f.down)continue;const fx=f.x-m.x,fz=f.z-m.z,fd=hyp(fx,fz);
+  const vd=hyp(dvx,dvz);if(vd>.3&&!m.flee&&!m.jog){let vmax=vd;for(const f of m.nb){if(f.team!==m.team||f.down)continue;const fx=f.x-m.x,fz=f.z-m.z,fd=hyp(fx,fz);
    if(fd<2.5&&(fx*dvx+fz*dvz)/(fd*vd)>.7){const fv=Math.max(0,(f.vx*dvx+f.vz*dvz)/vd);vmax=Math.min(vmax,Math.max(0,(fd-.62)/1.0)+fv*.5)}}
    if(vmax<vd){const k=(vmax+P.pressao*(m.urg>1?1.5:1)*(vd-vmax))/vd;dvx*=k;dvz*=k}}
   // espaço para o braço: afasta-se de amigos colados dos lados
-  if(!m.flee)for(const f of m.nb){if(f.team!==m.team||f.down)continue;const fx=m.x-f.x,fz=m.z-f.z,fd=hyp(fx,fz);if(fd<.85&&fd>1e-3){dvx+=fx/fd*(.85-fd)*2;dvz+=fz/fd*(.85-fd)*2}}
-  if(P.espacoPessoal&&!stats.resultado){
+  if(!m.flee&&!m.jog)for(const f of m.nb){if(f.team!==m.team||f.down)continue;const fx=m.x-f.x,fz=m.z-f.z,fd=hyp(fx,fz);if(fd<.85&&fd>1e-3){dvx+=fx/fd*(.85-fd)*2;dvz+=fz/fd*(.85-fd)*2}}
+  if(P.espacoPessoal&&!stats.resultado&&!m.jog){
    [dvx,dvz]=regulaEspaco(m,dvx,dvz);
    [dvx,dvz]=folgaColetiva(m,dvx,dvz);
    if(ALT.size)[dvx,dvz]=evitaPilha(m,dvx,dvz);
@@ -739,7 +739,7 @@ function passoCorpos(dt){
   // monte alto demais vira parede: não se sobe mais de ~45 cm de uma vez
   {const d=hyp(dvx,dvz);if(d>.05){const ux=dvx/d,uz=dvz/d;if(altura(m.x+ux*.3,m.z+uz*.3)-(m.hPe||0)>.45){dvx-=ux*d;dvz-=uz*d;if(hyp(m.vx,m.vz)>.1){const vn=m.vx*ux+m.vz*uz;if(vn>0){m.vx-=ux*vn;m.vz-=uz*vn}}}}}
   let ax=dvx-m.vx,az=dvz-m.vz;const am=hyp(ax,az),lim=3*dt*(1-.5*lamaEm(m.x,m.z))*clampR(104*m.cargaFisica.pernas/m.cargaFisica.total,.3,1.2);if(am>lim){ax*=lim/am;az*=lim/am}m.vx+=ax;m.vz+=az;
-  const o=m.tgt,sp=hyp(m.vx,m.vz),cM=m.resgata?pontoCaido(m.resgata,.8):m.mataModo==='pe'&&m.mata?pontoCaido(m.mata,.7):null,face=m.jog?m.J.yaw:cM?Math.atan2(cM[0]-m.x,cM[2]-m.z):m.flee&&sp>.3?Math.atan2(m.vx,m.vz):o&&hyp(o.x-m.x,o.z-m.z)<4?Math.atan2(o.x-m.x,o.z-m.z):m.uni&&!m.solto?m.uni.yaw:sp>.3?Math.atan2(m.vx,m.vz):m.yaw;
+  const o=m.tgt,sp=hyp(m.vx,m.vz),cM=m.resgata?pontoCaido(m.resgata,.8):m.mataModo==='pe'&&m.mata?pontoCaido(m.mata,.7):null,face=m.jog?jogRumo(m):cM?Math.atan2(cM[0]-m.x,cM[2]-m.z):m.flee&&sp>.3?Math.atan2(m.vx,m.vz):o&&hyp(o.x-m.x,o.z-m.z)<4?Math.atan2(o.x-m.x,o.z-m.z):m.uni&&!m.solto?m.uni.yaw:sp>.3?Math.atan2(m.vx,m.vz):m.yaw;
   const gmax=(m.st==='golpe'?1.2:m.h.giro),yt=Math.max(-gmax,Math.min(gmax,wrap(face-m.yaw)*6));m.yv+=Math.max(-14*dt,Math.min(14*dt,yt-m.yv));m.yaw+=m.yv*dt;
   m.ox=m.x;m.oz=m.z;m.x+=m.vx*dt;m.z+=m.vz*dt;m.press=0}
  // contato duro entre corpos (o aperto nasce daqui)
@@ -2059,22 +2059,37 @@ function bitsSangue(m){const c=m.mancha;let v=0;if(c)for(let i=0;i<6;i++)v+=Math
 // Mexer o mouse rápido = golpe rápido; a energia na hora do contato decide o ferimento, como para qualquer um.
 // m.J (vem da página): cx, cy ∈ [-1,1] (cursor virtual: direita/cima), est (ponta à frente), mart (bate com o martelo),
 // mx, mz (teclas: direita, frente), corre, yaw (rumo desejado do corpo).
+// estocada: J.ext ∈ [-.12,.45] diz quanto a ponta vai à frente (no modo estocada o mouse empurra e puxa)
+function jogExt(J){return Math.max(0,Math.min(1,((J.ext??.45)+.12)/.57))}
+// rumo: o corpo segue a câmera; travado no alvo (Z), encara o inimigo
+function jogRumo(m){const J=m.J,o=m.tgt;if(J.trava&&o&&!o.down&&hyp(o.x-m.x,o.z-m.z)<5)return Math.atan2(o.x-m.x,o.z-m.z);return J.yaw}
 function jogDir(az,el){const c=Math.cos(el);return[Math.sin(az)*c,Math.sin(el),Math.cos(az)*c]}
 function decideJog(m,dt){m.flee=false;m.congela=0;m.solto=true;m.plan=null;if(m.st!=='guarda')m.st='guarda';
  m.foe=m.tgt=acharAlvo(m);m.obj='controlado por você';
- if(m.equipamento&&m.equipamento!=='acha'&&!m.sa&&!m.larga)sacar(m,m.equipamento);
+ const pede=m.J.arma,tem=m.sa?m.sa.tipo:'acha';
+ // 1 2 3 4: acha, espada, adaga, malho (guarda a que tem e saca a outra; a acha volta às mãos)
+ if(pede&&pede!==tem){if(pede==='acha'){if(m.sa)guardar(m);m.equipamento='acha';m.larga=false;m.trans={from:poseDe(m),t:0,dur:.5}}else{if(m.sa)guardar(m);m.equipamento=pede;sacar(m,pede)}}
+ else if(m.equipamento&&m.equipamento!=='acha'&&!m.sa&&!m.larga)sacar(m,m.equipamento);
  if(m.larga&&!m.sa)sacar(m,'espada')}
 function vontadeJog(m){const J=m.J;m.obj='controlado por você';let mx=J.mx||0,mz=J.mz||0;const l=hyp(mx,mz);if(l<.01)return[0,0];mx/=l;mz/=l;
  const c=Math.cos(m.yaw),s=Math.sin(m.yaw),p0=-mx,v=(J.corre?2.6:1.3)*(mz<0?.7:1);   // de costas anda mais devagar
  return[(c*p0+s*mz)*v,(-s*p0+c*mz)*v]}
-function alvoJog(m){const J=m.J;m.tAz=-J.cx*1.3;m.tEl=.5+J.cy*(J.cy>0?1.1:1.0);m.tExt=J.est?.45:-.12;m.tMao=0;m.tPgap=PEGA.guarda[0];m.tFace=J.mart?Math.PI:0;m.face=J.mart?'martelo':'lamina';m.apara=null}
+function alvoJog(m){const J=m.J;
+ // defesa (botão direito): põe a haste entre si e a arma de quem ameaça; sem ameaça, haste alta e atravessada à frente
+ if(J.def){const a=ameaca(m);if(a){const h=toB(m,pontoW(a,a.az,a.el,a.ext,1.4)),bx=h[0]-PIV[0],bz=h[2]-PIV[2];
+   m.tAz=Math.max(-1.3,Math.min(1.3,Math.atan2(bx,bz)));m.tEl=Math.max(.2,Math.min(1.6,Math.atan2(h[1]-PIV[1],hyp(bx,bz))+.2));m.apara=a}
+  else{m.tAz=-J.cx*.9;m.tEl=1.05+J.cy*.45;m.apara=null}m.tExt=-.15;m.tMao=0;m.tPgap=PEGA.guarda[0];m.tFace=0;return}m.tAz=-J.cx*1.3;m.tEl=.5+J.cy*(J.cy>0?1.1:1.0);m.tExt=J.est?Math.max(-.12,Math.min(.45,J.ext??.45)):-.12;m.tMao=0;m.tPgap=PEGA.guarda[0];m.tFace=J.mart?Math.PI:0;m.face=J.mart?'martelo':'lamina';m.apara=null}
 function jogPlano(m){return{tipo:m.J.est?'furo':m.J.mart?'impacto':'corte',nome:'seu golpe'}}
 // fôlego: arma acelerando com força custa (o golpe dos outros custa ~0,07 por golpe); o acerto só rearma depois de a
 // arma sair do contato e parar de embalar por 0,3 s (senão a lâmina encostada contaria vários golpes)
 function jogFolego(m,vel,dt,forca){if(forca)m.stam=Math.max(0,m.stam-dt*.08/P.folego);
  if(m.hitThis||m.sa&&m.sa.acertou){if(vel<1.2)m.jogRearma=(m.jogRearma||0)+dt;else m.jogRearma=0;if(m.jogRearma>.3){m.hitThis=false;if(m.sa)m.sa.acertou=false;m.jogRearma=0}}}
 function jogMao(m,sa,dt){const J=m.J,cx=J.cx,cy=J.cy,est=!!J.est;let h,v;
- if(sa.tipo==='adaga'){h=[-.18-cx*.26,1.2+cy*.3,.32+(est?.3:0)];v=jogDir(-cx*.9,est?cy*.5:cy*1.1-.3);sa.tg='furo'}
- else{h=[-cx*.3,1.2+cy*.3,.32-Math.max(0,cy)*.18+Math.max(0,-cy)*.12+(est?.3:0)];v=est?jogDir(-cx*.45,cy*.4):jogDir(-cx*.8,.55+cy*1.3);sa.tg=est?'furo':sa.tipo==='malho'?'impacto':'corte'}
+ // defesa: a lâmina atravessada na frente do corpo, na altura e no lado para onde o mouse aponta (ou contra quem ameaça)
+ if(J.def){const a=ameaca(m);let qx=cx,qy=cy;if(a){const hh=toB(m,pontoW(a,a.az,a.el,a.ext,1.4));qx=Math.max(-1,Math.min(1,-hh[0]/.5));qy=Math.max(-1,Math.min(1,(hh[1]-1.3)/.4))}
+  h=sa.tipo==='adaga'?[-.12-qx*.2,1.25+qy*.25,.3]:[-qx*.18,1.3+qy*.25,.34];v=nrm([qx>0?-.8:.8,.55+qy*.3,.25]);sa.tg='corte';
+  jogFolego(m,Math.max(sa.w||0,len(sa.vg)*2),dt,false);return{h,v,tw:h[0]*1.2,cheio:false}}
+ if(sa.tipo==='adaga'){h=[-.18-cx*.26,1.2+cy*.3,.32+(est?.3*jogExt(J):0)];v=jogDir(-cx*.9,est?cy*.5:cy*1.1-.3);sa.tg='furo'}
+ else{h=[-cx*.3,1.2+cy*.3,.32-Math.max(0,cy)*.18+Math.max(0,-cy)*.12+(est?.3*jogExt(J):0)];v=est?jogDir(-cx*.45,cy*.4):jogDir(-cx*.8,.55+cy*1.3);sa.tg=est?'furo':sa.tipo==='malho'?'impacto':'corte'}
  const ang=Math.acos(Math.max(-1,Math.min(1,dot(sa.v,v))));jogFolego(m,Math.max(sa.w||0,len(sa.vg)*2),dt,ang>.25||len(sub(h,sa.g))>.15);
  return{h,v,tw:h[0]*1.5,cheio:ang>.25}}
