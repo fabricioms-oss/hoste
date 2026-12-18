@@ -13,8 +13,8 @@
  for(const [i,preset] of Object.values(presets).entries())preset.push([22,30,35,15,0,0,0][i]);
  const labels=['Exposição','Contraste','Saturação','Temperatura','Sombras','Brilho do metal','Névoa','Vinheta','Granulação','Nitidez','Tamanho do grão','Curva de filme','Vibrância','Sombras frias e luz quente','Bloom','Grão animado','Desfoque de movimento'];
  const min=[-50,-50,-100,-100,0,0,0,0,0,0,0,0,0,0,0,0,0],max=[50,50,100,100,150,200,100,100,100,100,100,100,100,100,100,1,100];
- const key='hoste.visual.2';
- let values=presets['Hoste FX'].slice(),original=false;
+ const key='hoste.visual.3';   // padrão Neutro (Fabricio, 18/12): escolhas guardadas antes não valem mais
+ let values=presets.Neutro.slice(),original=false;
  try{
   const data=JSON.parse(localStorage.getItem(key));
   if(Array.isArray(data?.values)&&data.values.length===16){
