@@ -94,7 +94,9 @@ document.getElementById('c').addEventListener('webglcontextlost',e=>{
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
 const W=new Worker('caixa-worker.js?v=corpo2');
 W.addEventListener('error',()=>avisarFalha('A simulação foi interrompida.'));
-const P={porFileira:10,fileiras:5,espaco:.9,forca:300,massa:2.5,coragem:.5,pressao:.25,folego:1,tempo:1,arm:['placa','malha'],arcos:false,disciplina:.65,empurra:.4,lama:0,flechas:0,arqueiros:0};
+// padrão escolhido pelo Fabricio (18/12): vermelhos só adaga, azuis só espada, sem armadura
+const P={porFileira:22,fileiras:5,col0:22,col1:22,fil0:5,fil1:5,espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disciplina:.65,empurra:1,lama:.25,flechas:0,arqueiros:0};
+const COMPOSICAO=[[0,0,100,0],[0,100,0,0]];   // acha, espada, adaga, malho (%)
 const espacoPessoal=document.getElementById('espacoPessoal');
 espacoPessoal.checked=new URLSearchParams(location.search).get('distancia')!=='0';
 espacoPessoal.onchange=()=>W.postMessage({P:{espacoPessoal:espacoPessoal.checked}});
@@ -104,13 +106,15 @@ apoios.checked=new URLSearchParams(location.search).get('apoios')==='1';
 apoios.onchange=()=>{sangueLimpa();W.postMessage({P:{apoios:apoios.checked},reset:true})};
 if(apoios.checked)W.postMessage({P:{apoios:true},reset:true});
 const ARMS=['placa','malha','gambeson','nenhuma'];
-const CTRL=[['porFileira','homens por fileira',2,100,1,1],['fileiras','fileiras',1,12,1,1],['espaco','espaço entre homens (m)',.6,1.6,.05,1],
+const CTRL=[['col0','vermelhos: homens por fileira',1,100,1,1],['fil0','vermelhos: fileiras',1,12,1,1],['col1','azuis: homens por fileira',1,100,1,1],['fil1','azuis: fileiras',1,12,1,1],['espaco','espaço entre homens (m)',.6,1.6,.05,1],
  ['forca','força do corpo no golpe (N·m)',80,450,10,0],['massa','peso da cabeça da acha (kg)',1,5,.25,0],['coragem','coragem',0,1,.05,0],['pressao','pressão das fileiras de trás',0,1,.05,0],
  ['disciplina','disciplina (fica no lugar, troca de fileira)',0,1,.05,1],['empurra','fileiras de trás encostam e empurram',0,1,.05,0],['lama','lama no campo',0,1,.05,0],['flechas','flechas nos flancos (acertos/homem/s)',0,.2,.01,0],['arqueiros','arqueiros por flanco (atiram, depois entram com malho)',0,40,1,1],
  ['folego','fôlego',.3,3,.1,0],['tempo','velocidade do tempo',.05,1,.05,0]];
 const sl=document.getElementById('sl');
 sl.innerHTML=CTRL.map(([k,l,a,b,s])=>`<label>${l}: <span id="v_${k}">${P[k]}</span><input type="range" id="s_${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></label>`).join('');
-for(const[k,,,,,re]of CTRL){const el=document.getElementById('s_'+k);el.oninput=()=>{P[k]=+el.value;document.getElementById('v_'+k).textContent=el.value;if(re)sangueLimpa();W.postMessage({P:k==='disciplina'?{disc:[P[k],P[k]]}:{[k]:P[k]},reset:!!re})}}
+for(const[k,,,,,re]of CTRL){const el=document.getElementById('s_'+k);el.oninput=()=>{P[k]=+el.value;document.getElementById('v_'+k).textContent=el.value;if(re)sangueLimpa();W.postMessage({P:mandar(k),reset:!!re})}}
+function mandar(k){if(k==='disciplina')return{disc:[P[k],P[k]]};if(/^(col|fil)[01]$/.test(k))return{colT:[P.col0,P.col1],filT:[P.fil0,P.fil1]};return{[k]:P[k]}}
+{const ini={};for(const[k]of CTRL)Object.assign(ini,mandar(k));W.postMessage({P:{...ini,arm:P.arm,arcos:P.arcos,composicao:COMPOSICAO},reset:true})}
 for(const t of[0,1]){const el=document.getElementById('a'+t);el.innerHTML=ARMS.map(k=>`<option${k===P.arm[t]?' selected':''}>${k}</option>`).join('');el.onchange=()=>{P.arm[t]=el.value;W.postMessage({P:{arm:P.arm}})}}
 document.getElementById('cArc').onchange=e=>{P.arcos=e.target.checked;W.postMessage({P:{arcos:P.arcos}})};
 let paused=false;

@@ -182,7 +182,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012)
    const v=seletor.value;
    if(v!=='')definir(tipos.map((_,i)=>v==='mix'?25:i===Number(v)?100:0));
   };
-  definir([100,0,0,0]);
+  definir(COMPOSICAO[t]);
   return {ler,definir,validar};
  });
  idUI('copiar').onclick=()=>{if(grupos[0].validar())grupos[1].definir(grupos[0].ler())};
@@ -196,4 +196,5 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012)
   else idUI('situacao').textContent='Confira os totais. A batalha continua sem alterações.';
  };
  idUI('padrao').onclick=()=>{grupos.forEach(g=>g.definir([100,0,0,0]));aplicar(null)};
+ for(const k of ['arqueiros','flechas'])idUI('s_'+k).disabled=true;idUI('situacao').textContent='Composição fixa ativa';
 }
