@@ -57,9 +57,14 @@ export const SEG={
 export const NOMES=Object.keys(SEG);
 // músculos: torque máximo (N·m, força de um homem treinado), frequência ω (rad/s) e amortecimento ζ. Ganho I·ω² e
 // I·2ζω com I = inércia do próprio segmento (a junta esférica não passa rotação: cada segmento segue o seu alvo).
-// Com passo de 1/360 s, ω·dt ≤ 0,25: estável. O que dá o peso do golpe é o torque máximo, não o ganho.
-const MUSC={ventre:[260,60,1],peito:[220,60,1],cabeca:[40,50,1],bracoD:[90,55,.9],anteD:[70,55,.9],maoD:[22,55,.9],
- bracoE:[90,55,.9],anteE:[70,55,.9],maoE:[22,55,.9],coxaD:[300,60,1],pernaD:[260,60,1],peD:[110,55,1],coxaE:[300,60,1],pernaE:[260,60,1],peE:[110,55,1]};
+// Com passo de 1/600 s, ω·dt ≤ 0,2: estável. O que dá o peso do golpe é o torque máximo, não o ganho.
+const MUSC={ventre:[260,40,1],peito:[220,40,1],cabeca:[40,30,1],bracoD:[90,40,1],anteD:[70,40,1],maoD:[45,60,1],
+ bracoE:[90,40,1],anteE:[70,40,1],maoE:[30,50,1],coxaD:[300,45,1],pernaD:[260,45,1],peD:[110,40,1],coxaE:[300,45,1],pernaE:[260,45,1],peE:[110,40,1]};
+// inércia que cada junta move (repouso): Σ m·d² de tudo que fica depois dela, mais a arma nos braços direito e esquerdo
+const ISUB={};{const filhos={};for(const n of Object.keys(SEG)){const p=SEG[n].pai;if(p)(filhos[p]=filhos[p]||[]).push(n)}
+ const desc=n=>[n,...(filhos[n]||[]).flatMap(desc)];
+ for(const n of Object.keys(SEG)){if(!SEG[n].pai)continue;let I=0;for(const d of desc(n)){const s=SEG[d],r=len(sub(s.p,SEG[n].j));I+=s.m*(r*r+.01)}ISUB[n]=I}}
+function inerciaJunta(h,n){let I=ISUB[n];const a=h.arma;if(a&&/^(braco|ante|mao)/.test(n)){const l=n.slice(-1);if(temMao(h,l)){const d=n.startsWith('braco')?.56:n.startsWith('ante')?.28:0,ig=a.A.m*(a.A.cm-a.A.peg[1])**2+a.A.m*a.A.L*a.A.L/12;I+=(a.A.m*d*d+ig)*(temMao(h,'E')?.5:1)}}return I}
 const DOB={anteD:[0,2.5],anteE:[0,2.5],pernaD:[0,2.4],pernaE:[0,2.4]};   // +Z local do osso aponta para o cotovelo/joelho: dobrar é girar + em X   // cotovelo e joelho só dobram para um lado
 
 // armas (massa, comprimento, pontos de pegada a partir do pomo/conto, colisores)
@@ -81,16 +86,17 @@ function colisorDe(R,f){return f[0]==='b'?R.ColliderDesc.cuboid(f[1],f[2],f[3]):
 export function criarHomem(M,{x=0,z=0,yaw=0,time=0,arma='espada',forca=1}={}){
  const R=M.RAPIER,w=M.world,rq=Q.yaw(yaw),h={time,yaw,forca,b:{},j:{},col:{},M,
   vida:{cabeca:0,tronco:0,bracoD:0,bracoE:0,pernaD:0,pernaE:0},consc:1,folego:1,equil:1,caido:0,
-  I:{},alvoMao:[-.1,1.25,.45],quer:{vx:0,vz:0,yaw},pes:null,arma:null,mostra:{}};
+  I:{},anc:{},alvoMao:[-.1,1.25,.45],quer:{vx:0,vz:0,yaw},pes:null,arma:null,mostra:{}};
  const grupo=time?0x0002:0x0001;
  for(const n of NOMES){const s=SEG[n],p=add([x,0,z],Q.rot(rq,s.p));
   const b=w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...p).setRotation(o4(rq)).setLinearDamping(.05).setAngularDamping(.8).setCanSleep(false));
   const c=w.createCollider(colisorDe(R,s.f).setMass(s.m).setFriction(n.startsWith('pe')?1.2:.6).setRestitution(0).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS),b);
   h.b[n]=b;h.col[n]=c;M.porColisor.set(c.handle,{h,seg:n});const pi=b.principalInertia();h.I[n]=[pi.x,pi.y,pi.z]}   // eixos principais = eixos locais (formas alinhadas)
  for(const n of NOMES){const s=SEG[n];if(!s.pai)continue;const pb=h.b[s.pai],cb=h.b[n],pa=SEG[s.pai].p;
-  const a1=sub(s.j,pa),a2=sub(s.j,s.p);
+  const a1=sub(s.j,pa),a2=sub(s.j,s.p);h.anc[n]=o3(a2);
   const d=s.dob?R.JointData.revolute(o3(a1),o3(a2),o3(s.dob)):R.JointData.spherical(o3(a1),o3(a2));
-  const jt=w.createImpulseJoint(d,pb,cb,true);jt.setContactsEnabled(false);if(s.dob&&DOB[n])jt.setLimits(DOB[n][0],DOB[n][1]);h.j[n]=jt}
+  const jt=w.createImpulseJoint(d,pb,cb,true);jt.setContactsEnabled(false);if(s.dob&&DOB[n])jt.setLimits(DOB[n][0],DOB[n][1]);
+  const raw=w.impulseJoints.raw;const mod=BRACO.test(n)?1:0;for(const a of s.dob?[3]:EIXOS)raw.jointConfigureMotorModel(jt.handle,a,mod);h.j[n]=jt}   // 1 = por força (braços: sabem do peso da arma), 0 = por aceleração
  // braço contra coxa e mão contra coxa do mesmo homem: contato desligado (são vizinhos no corpo parado)
  h.pes={D:{p:v3(h.b.peD.translation()),planta:true,t:0,de:null,para:null},E:{p:v3(h.b.peE.translation()),planta:true,t:0,de:null,para:null}};
  if(arma)darArma(M,h,arma);
@@ -116,7 +122,7 @@ export function darArma(M,h,tipo){const R=M.RAPIER,w=M.world,A=ARMAS[tipo];
 function pegar(M,h,lado,y){const R=M.RAPIER,w=M.world,a=h.arma;if(!a)return;const mao=h.b['mao'+lado];
  // leva a mão até o ponto da pegada antes de prender (a junta não pode nascer esticada)
  const q=q4(a.b.rotation());
- const qm=q4(mao.rotation()),rel=Q.mul(Q.conj(qm),q);
+ const qm=q4(mao.rotation()),rel=Q.mul(Q.conj(qm),q);if(lado==='D')a.relD=rel;   // mão → arma (para o punho saber girar a mão)
  const d=lado==='D'?R.JointData.fixed({x:0,y:0,z:0},o4([0,0,0,1]),{x:0,y:y,z:0},o4(Q.conj(rel))):R.JointData.spherical({x:0,y:0,z:0},{x:0,y:y,z:0});
  const jt=w.createImpulseJoint(d,mao,a.b,true);jt.setContactsEnabled(false);a.juntas.push({lado,jt,y})}
 export function soltarMao(M,h,lado){const a=h.arma;if(!a)return;for(const j of a.juntas.filter(j=>j.lado===lado))M.world.removeImpulseJoint(j.jt,true);a.juntas=a.juntas.filter(j=>j.lado!==lado)}
@@ -125,13 +131,19 @@ export function temMao(h,lado){return!!(h.arma&&h.arma.juntas.some(j=>j.lado===l
 // ---------- músculos ----------
 // PD entre o segmento e o pai, para uma orientação desejada no mundo. Torque interno: o pai recebe o oposto
 // (o momento do corpo se conserva; girar o braço gira o tronco ao contrário). Força limitada × saúde × fôlego.
-function musculo(h,n,qDes,dt,k=1){const s=SEG[n],c=h.b[n],p=h.b[s.pai],[tmax,w,z]=MUSC[n],I=h.I[n];
- const qc=q4(c.rotation()),e=Q.log(Q.mul(qDes,Q.conj(qc))),wc=v3(c.angvel()),wp=v3(p.angvel());
- const f=forcaDe(h,n)*k,ww=w*Math.sqrt(f),iq=Q.conj(qc),el=Q.rot(iq,e),wl=Q.rot(iq,sub(wc,wp));
- // ganho por eixo principal: cada eixo com a inércia dele (girar o braço em torno do próprio eixo é bem mais leve)
- let t=Q.rot(qc,[I[0]*(ww*ww*el[0]-2*z*ww*wl[0]),I[1]*(ww*ww*el[1]-2*z*ww*wl[1]),I[2]*(ww*ww*el[2]-2*z*ww*wl[2])]);
- if(s.dob){const ax=Q.rot(qc,s.dob);t=sc(ax,dot(t,ax))}   // dobradiça: só o torque no eixo dela
- t=clampLen(t,tmax*f);c.applyTorqueImpulse(o3(sc(t,dt)),true);p.applyTorqueImpulse(o3(sc(t,-dt)),true);return t}
+// Músculo = motor da junta do Rapier (resolvido junto com as juntas, implícito: pode ser firme sem explodir).
+// Alvo: a rotação relativa pai→filho que deixa o filho na orientação desejada no mundo, com o pai onde está.
+// Rigidez I·ω² e amortecimento I·2ζω (N·m), com I = tudo que a junta move, arma incluída; teto = torque máximo.
+const EIXOS=[3,4,5],BRACO=/^(braco|ante|mao)/;
+function musculo(h,n,qDes,dt,k=1){const s=SEG[n],j=h.j[n],p=h.b[s.pai],[tmax,w,z]=MUSC[n];
+ const rel=Q.mul(Q.conj(q4(p.rotation())),qDes),e=Q.log(rel),f=forcaDe(h,n)*k,ww=w*Math.sqrt(f),I=BRACO.test(n)?inerciaJunta(h,n):1,kp=I*ww*ww,kd=I*2*z*ww,T=tmax*f;
+ if(s.dob){motor(h,n,[dot(e,s.dob)],kp,kd,T);return}
+ // esférica: o motor do Rapier mede o erro por eixo de um jeito que erra com ângulos grandes. Então o quadro da junta no
+ // filho é girado para que "erro zero" seja a pose desejada, e o alvo dos três eixos é sempre 0 (exato em qualquer ângulo)
+ h.j[n].setLocalFrame2(h.anc[n],o4(Q.conj(rel)));motor(h,n,[0,0,0],kp,kd,T)}
+// a API do Rapier para JS não expõe motor na junta esférica: vai direto no conjunto de juntas
+function motor(h,n,alvos,kp,kd,T){const raw=h.M.world.impulseJoints.raw,hd=h.j[n].handle;
+ for(let i=0;i<alvos.length;i++){raw.jointConfigureMotorPosition(hd,EIXOS[i],alvos[i],kp,kd);raw.jointSetMotorMaxForce(hd,EIXOS[i],T)}}
 function forcaDe(h,n){const v=h.vida,fol=.45+.55*h.folego,c=h.consc;let f=h.forca*fol*c;
  if(n.endsWith('D')&&(n.startsWith('braco')||n.startsWith('ante')||n.startsWith('mao')))f*=1-v.bracoD*.85;
  else if(n.endsWith('E')&&(n.startsWith('braco')||n.startsWith('ante')||n.startsWith('mao')))f*=1-v.bracoE*.85;
@@ -181,11 +193,11 @@ export function controlar(M,h,dt){
   let F=[(vq[0]-pv[0])*mT*5,0,(vq[2]-pv[2])*mT*5];F=clampLen(F,mT*9.81*.5*fPer);
   const Ft=[F[0],Fy,F[2]];pel.applyImpulse(o3(sc(Ft,dt)),true);
   for(const l of apoio)b['pe'+l].applyImpulse(o3(sc(Ft,-dt/apoio.length)),true);
-  const e=Q.log(Q.mul(qPel,Q.conj(qp))),wv=v3(pel.angvel());
-  const Ip=Math.min(...h.I.pelve)*3,wP=80*Math.sqrt(fPer);let T=sub(sc(e,Ip*wP*wP*h.equil),sc(wv,Ip*2*wP));T=clampLen(T,520*fPer*Math.max(.2,h.equil));
-  // o torque de ficar em pé não vai para os pés: a sola (26 cm) não segura esse torque e o pé viraria. No corpo de verdade
-  // isso é o conjunto tornozelo + quadril + passo; aqui é a "capacidade de equilíbrio", que o golpe e o tropeço tiram.
-  pel.applyTorqueImpulse(o3(sc(T,dt)),true);
+  // equilíbrio: torque que põe a pelve em pé e no rumo. Não vai para os pés (a sola de 26 cm não segura esse torque e o pé
+  // viraria); no corpo de verdade é tornozelo + quadril + passo. Aqui é a "capacidade de equilíbrio", que golpe e tropeço
+  // tiram. Sem pé no chão, zero.
+  const e=Q.log(Q.mul(qPel,Q.conj(qp))),wv=v3(pel.angvel()),Ip=Math.min(...h.I.pelve)*3,wP=80*Math.sqrt(fPer);
+  let T=sub(sc(e,Ip*wP*wP*h.equil),sc(wv,Ip*2*wP));T=clampLen(T,520*fPer*Math.max(.2,h.equil));pel.applyTorqueImpulse(o3(sc(T,dt)),true);
  }
  // 3) pernas: passo quando o pé fica longe de onde deveria estar; IK leva coxa e perna; o pé vai pelo ar em arco
  passos(h,dt,pp,pv,qy,fw,lado);
@@ -199,9 +211,9 @@ export function controlar(M,h,dt){
 }
 function noChao(M,c){let toca=false;M.world.contactPair(c,M.chaoC,(man)=>{if(man.numContacts()>0)toca=true});return toca}
 function massaTotal(h){if(h._m)return h._m;let m=0;for(const n of NOMES)m+=SEG[n].m;return h._m=m+(h.arma?h.arma.A.m:0)}
-function mole(h,dt){// caído: músculos fracos, só o suficiente para não virar pano (ele ainda se protege um pouco)
- for(const n of NOMES)if(SEG[n].pai&&n!=='maoD'&&n!=='maoE'){const c=h.b[n],p=h.b[SEG[n].pai],rel=sub(v3(c.angvel()),v3(p.angvel())),kd=Math.min(...h.I[n])*2*8;c.applyTorqueImpulse(o3(sc(rel,-dt*kd)),true);p.applyTorqueImpulse(o3(sc(rel,dt*kd)),true)}}
-
+function mole(h,dt){// caído: músculos quase soltos (só seguram um pouco a pose atual), sem força para se pôr de pé
+ for(const n of NOMES){const s=SEG[n];if(!s.pai)continue;const rel=Q.log(Q.mul(Q.conj(q4(h.b[s.pai].rotation())),q4(h.b[n].rotation())));
+  if(s.dob)motor(h,n,[dot(rel,s.dob)],0,BRACO.test(n)?ISUB[n]*12:12,MUSC[n][0]*.15);else{h.j[n].setLocalFrame2(h.anc[n],o4(Q.conj(Q.mul(Q.conj(q4(h.b[s.pai].rotation())),q4(h.b[n].rotation())))));motor(h,n,[0,0,0],0,BRACO.test(n)?ISUB[n]*12:12,MUSC[n][0]*.15)}}}
 function passos(h,dt,pp,pv,qy,fw,lado){const P=h.pes,base=[pp[0],0,pp[2]];
  for(const l of['D','E']){const s=l==='D'?-1:1,F=P[l];
   // onde o pé deveria estar: debaixo do quadril, um pouco à frente do lado da arma, e adiantado pela velocidade
@@ -221,18 +233,18 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
   let alvo=l==='D'?alvoW:temMao(h,'E')&&h.arma?add(v3(h.arma.b.translation()),Q.rot(q4(h.arma.b.rotation()),[0,h.arma.A.peg[0],0])):add(ombro,Q.rot(qpe,[s*.05,-.45,.18]));
   if(l==='E'&&h.agarra)alvo=h.agarra.pt();
   const polo=add(Q.rot(qpe,[s*.6,-1,-.3]),[0,0,0]),r=ik2(ombro,alvo,.28,.28,polo);
-  musculo(h,'braco'+l,osso(sub(r.m,ombro),polo),dt,.6);musculo(h,'ante'+l,osso(sub(r.fim,r.m),polo),dt,.6);
+  musculo(h,'braco'+l,osso(sub(r.m,ombro),polo),dt);musculo(h,'ante'+l,osso(sub(r.fim,r.m),polo),dt);
   if(l==='D'||!temMao(h,'E')){// puxão da mão: mola com força máxima do braço (≈ 260 N com duas mãos), reação no peito
-   const fB=forcaDe(h,'braco'+l),Fm=(l==='D'?240:140)*fB;let F=sub(sc(sub(alvo,pm),900*fB),sc(sub(v3(mao.linvel()),v3(b.peito.linvel())),45*Math.sqrt(fB)));
+   const fB=forcaDe(h,'braco'+l),Fm=(l==='D'?240:140)*fB;let F=sub(sc(sub(alvo,pm),5000*fB),sc(sub(v3(mao.linvel()),v3(b.peito.linvel())),190*Math.sqrt(fB)));
    F=clampLen(F,Fm);mao.applyImpulse(o3(sc(F,dt)),true);b.peito.applyImpulseAtPoint(o3(sc(F,-dt)),o3(ombro),true);
    h.folego=Math.max(0,h.folego-len(F)*dt*.00004)}}
- // punho: gira a arma para a direção pedida (h.mira, no espaço do rumo); torque pequeno: quem embala é o braço
- if(h.arma&&temMao(h,'D')){const a=h.arma,qa=q4(a.b.rotation()),eixo=Q.rot(qa,[0,1,0]),mira=nrm(Q.rot(qy,h.mira||[0,.7,.7]));
-  const ax=cross(eixo,mira),ang=Math.asin(Math.min(1,len(ax)))+(dot(eixo,mira)<0?Math.PI/2:0);
-  const fio=Q.rot(qa,[1,0,0]),quer=h.fio?nrm(Q.rot(qy,h.fio)):null;
-  let T=sc(nrm(ax),ang*90*forcaDe(h,'maoD'));if(quer){const tw=cross(fio,sub(quer,sc(eixo,dot(quer,eixo))));T=add(T,sc(eixo,dot(tw,eixo)*20))}
-  T=sub(T,sc(sub(v3(a.b.angvel()),v3(b.anteD.angvel())),3));T=clampLen(T,(temMao(h,'E')?45:22)*forcaDe(h,'maoD'));
-  a.b.applyTorqueImpulse(o3(sc(T,dt)),true);b.anteD.applyTorqueImpulse(o3(sc(T,-dt)),true)}}
+ // punho: músculo do punho (motor) leva a mão à orientação que deixa a arma apontada para h.mira, com o fio para h.fio
+ // (ou mantém o fio onde está). Força do punho limitada: quem embala a arma é o braço e o corpo.
+ if(h.arma&&temMao(h,'D')&&h.arma.relD){const a=h.arma,qa=q4(a.b.rotation()),y=nrm(Q.rot(qy,h.mira||[0,.7,.7]));
+  let x=h.fio?Q.rot(qy,h.fio):Q.rot(qa,[1,0,0]);x=sub(x,sc(y,dot(x,y)));if(len(x)<1e-3)x=Q.rot(qy,[1,0,0]);x=nrm(x);
+  const qW=Q.base(x,y,cross(x,y));musculo(h,'maoD',Q.mul(qW,Q.conj(a.relD)),dt);
+  if(!temMao(h,'E'))return}
+ musculo(h,'maoE',q4(b.anteE.rotation()),dt,.5)}
 
 // ---------- passo do mundo: controle, física, contatos que ferem ----------
 export function passo(M,dtQuadro,sub=6){const dt=dtQuadro/sub;M.world.timestep=dt;
