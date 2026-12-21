@@ -5,8 +5,10 @@
 //   (de cima, de lado, de baixo), com a força, o torque, o fôlego e as feridas do homem (física em caixa.js)
 // Alt segurado + esquerdo: estocada (mouse para frente empurra a ponta, para trás puxa) · botão direito segurado: defesa
 // 1 2 3 4: acha, espada, adaga, malho · Shift corre · Z trava no inimigo · F lâmina/martelo · Esc ou T devolve o soldado
-const jog={i:-1,J:{cx:0,cy:0,est:false,ext:.45,mart:false,mx:0,mz:0,corre:false,yaw:0,trava:false},teclas:new Set(),
- envio:0,yawCam:null,ultimo:0,esq:false,dir:false,meio:false,alt:false,pitch0:null,t:0,prendeu:false};
+// do Half Sword: duplo clique esquerdo = estocada rápida · R pegada curta (meia-espada, meia-haste, malho curto, adaga no pomo)
+// X troca a mão da frente na acha · G agarra com a mão esquerda a gola ou a arma de quem estiver ao alcance (G de novo solta)
+const jog={i:-1,J:{cx:0,cy:0,est:false,ext:.45,mart:false,mx:0,mz:0,corre:false,yaw:0,trava:false,curta:false,troca:false,agarraN:0},teclas:new Set(),
+ envio:0,yawCam:null,ultimo:0,esq:false,dir:false,meio:false,alt:false,pitch0:null,t:0,prendeu:false,clique:0,rapida:0};
 // sem interface na tela enquanto controla: só o campo de batalha
 {const st=document.createElement('style');st.textContent='body.jogando>*:not(#c):not(script):not(style){display:none!important}';document.head.append(st)}
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),lim=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -14,7 +16,7 @@ const jogPrende=()=>{if(document.pointerLockElement!==cv)try{const p=cv.requestP
 
 function jogAssumir(i){
  if(i<0||!S){jogSoltar();return}
- Object.assign(jog.J,{cx:0,cy:0,est:false,ext:.45,trava:false});
+ Object.assign(jog.J,{cx:0,cy:0,est:false,ext:.45,trava:false,curta:false,troca:false});
  jog.i=i;jog.ultimo=performance.now();jog.yawCam=null;jog.esq=jog.dir=jog.meio=jog.alt=false;jog.prendeu=false;delete jog.J.arma;
  if(S.selInfo&&S.selIdx===i)jog.J.yaw=S.selInfo[2];
  if(jog.pitch0==null)jog.pitch0=cam.pitch;
@@ -37,7 +39,7 @@ document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElemen
 const jogEstoc=()=>jog.alt&&jog.esq;
 addEventListener('pointerdown',e=>{if(jog.i<0||e.target!==cv)return;e.stopPropagation();e.preventDefault();
  if(e.pointerType==='mouse'&&document.pointerLockElement!==cv)jogPrende();
- if(e.button===0)jog.esq=true;else if(e.button===2)jog.dir=true;else if(e.button===1)jog.meio=true},true);
+ if(e.button===0){jog.esq=true;const t=performance.now();if(t-jog.clique<280&&!jog.alt){jog.rapida=t;jog.clique=0}else jog.clique=t}else if(e.button===2)jog.dir=true;else if(e.button===1)jog.meio=true},true);
 addEventListener('pointerup',e=>{if(jog.i<0)return;if(e.button===0)jog.esq=false;if(e.button===2)jog.dir=false;if(e.button===1)jog.meio=false;if(e.target===cv)e.stopPropagation()},true);
 // com o mouse preso os eventos vão para o documento; sem prender, o movimento relativo também existe
 addEventListener('pointermove',e=>{if(jog.i<0)return;
@@ -57,10 +59,13 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
  if(e.key==='Escape'){jogSoltar();return}
  if(k==='f')jog.J.mart=!jog.J.mart;
  else if(k==='z')jog.J.trava=!jog.J.trava;
+ else if(k==='r'&&!e.repeat)jog.J.curta=!jog.J.curta;
+ else if(k==='x'&&!e.repeat)jog.J.troca=!jog.J.troca;
+ else if(k==='g'&&!e.repeat)jog.J.agarraN=(jog.J.agarraN+1)%1000;
  else if(e.key==='Alt'){jog.alt=true;e.preventDefault()}
  else if('1234'.includes(k)&&k.length===1)jog.J.arma=['acha','espada','adaga','malho'][+k-1];
  else if(e.key==='Shift')jog.J.corre=true;
- if('wasdqe1234'.includes(k)&&k.length===1){jog.teclas.add(k);e.stopImmediatePropagation();e.preventDefault()}},true);
+ if('wasdqe1234rxg'.includes(k)&&k.length===1){jog.teclas.add(k);e.stopImmediatePropagation();e.preventDefault()}},true);
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();jog.teclas.delete(k);if(e.key==='Shift')jog.J.corre=false;if(e.key==='Alt'){jog.alt=false;e.preventDefault()}});
 addEventListener('blur',()=>{jog.teclas.clear();jog.esq=jog.dir=jog.meio=jog.alt=false;jog.J.corre=false});
 
@@ -71,6 +76,8 @@ function jogQuadro(){
  const now=performance.now(),dt=Math.min(.1,(now-(jog.t||now))/1000);jog.t=now;const J=jog.J,t=jog.teclas;
  J.mx=(t.has('d')?1:0)-(t.has('a')?1:0);J.mz=(t.has('w')?1:0)-(t.has('s')?1:0);
  J.est=jogEstoc();J.def=jog.dir&&!jog.esq;
+ // duplo clique: estocada curta sem o Alt (recolhe a ponta e empurra em 0,18 s, segura até 0,35 s)
+ const tr=now-jog.rapida;if(jog.rapida&&tr<350){J.est=true;J.ext=-.12+.57*Math.min(1,tr/180)}else if(jog.rapida){jog.rapida=0;J.ext=.45}
  if(t.has('q'))jogOlha(1.8*dt);if(t.has('e'))jogOlha(-1.8*dt);
  // solto o botão, os braços voltam à guarda (a arma não fica pendurada no ar)
  if(!jog.esq&&!jog.dir&&!J.est){const k=Math.min(1,dt*2.5);J.cx-=J.cx*k;J.cy-=J.cy*k}

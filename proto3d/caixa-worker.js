@@ -2,7 +2,7 @@
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no repositório fica em js/; no artefato publicado, ao lado
-importScripts('fichas.js','corpo.js','caixa.js?v=jog3','medir.js','movimento.js');
+importScripts('fichas.js','corpo.js','caixa.js?v=jog4','medir.js','movimento.js');
 let jogador=null,atualizar=true,cam=null,pausado=false,last=performance.now(),livre=true,msMed=0;
 const PAPEIS_=PAPEIS;
 let temporizador,oculta=false;

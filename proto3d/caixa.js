@@ -302,9 +302,21 @@ function alvoAngulos(m){
  if(m.fear>.45){m.tAz+=m.trem[0];m.tEl+=m.trem[1]}
  if(m.stun>0){m.tEl=-.3;m.tExt=0}}
 
+// embalo do corpo (Half Sword: passo para o lado do golpe e giro do tronco somam; passo atrás tira): a velocidade
+// do ponto de contato no mundo = arma em relação ao corpo + corpo andando + corpo girando. Só o corpo de quem bate:
+// o alvo vindo de encontro já entra pelo empurrão do contato. Ombro e braço cedem: chega ~60% do embalo do corpo,
+// e só com o braço firme no golpe (arma a 3 m/s ou mais); arma quase parada encostando é empurrão, não golpe.
+// dir = direção (mundo, unitária) do movimento da arma no contato; v = velocidade dela em relação ao corpo.
+// Devolve o fator da energia ((v+.6·vc)/v)², limitado: o corpo não vira catapulta e passo atrás não zera de todo.
+function embalo(m,o,p,dir,v){const dx=p[0]-m.x,dz=p[2]-m.z,yv=m.yv||0,bx=(m.vx||0)+yv*dz,bz=(m.vz||0)-yv*dx;
+ const s=.6*Math.min(1,v/3)*(bx*dir[0]+bz*dir[2]),V=Math.max(v,2),f=(V+s)/V;return Math.max(.5,Math.min(1.8,f*f))}
+function dirGolpe(m,sa,p){const vg=sa.vg||[0,0,0],l=len(vg);if(l>.4){const w=toW({x:0,z:0,yaw:m.yaw},vg);return sc(w,1/l)}
+ const dx=p[0]-m.x,dz=p[2]-m.z,d=hyp(dx,dz)||1;return[dx/d,0,dz/d]}
 function evento(p,txt,cor){eventos.push({p:[p[0],p[1],p[2]],txt,cor,t:0});if(eventos.length>40)eventos.shift()}
 function bate(m,c){if(c.tipo==='chao'&&m.mata&&m.mataModo==='pe'&&chaoNoCaido(m.mata,c.p))c={tipo:'caido',o:m.mata,r:c.r,p:c.p};const I=inercia(),w=hyp(m.waz*Math.cos(m.el),m.wel),r=Math.max(.3,Math.abs((c.r??1.2)-(m.mao||0)));
- let E=.5*I*w*w+.5*(P.massa+M_HASTE)*m.vext*m.vext;const conta=E>8&&!m.toque;m.toque=true;
+ let E=.5*I*w*w+.5*(P.massa+M_HASTE)*m.vext*m.vext;
+ if((c.tipo==='corpo'||c.tipo==='caido')&&c.o&&c.p){const[g,d]=wgeo(m.az,m.el,m.ext,m),[g2,d2]=wgeo(m.az+m.waz*.01,m.el+m.wel*.01,m.ext+m.vext*.01,m),dv=toW({x:0,z:0,yaw:m.yaw},sub(add(g2,sc(d2,r)),add(g,sc(d,r)))),vw=len(dv)*100;if(vw>.3)E*=embalo(m,c.o,c.p,sc(dv,100/vw),vw)}
+ const conta=E>8&&!m.toque;m.toque=true;
  const empurra=!m.jog&&(m.plan||{}).tipo==='furo'&&m.mata===c.o&&m.plan.linear;   // ponta encostada no caído: o peso do corpo empurra mesmo sem embalo
  if(c.tipo==='caido'&&(m.st==='golpe'||m.jog)&&!m.hitThis&&(empurra||E>((m.plan||{}).tipo==='furo'?4:15))&&c.o.chao!=='morto'){m.hitThis=true;const pl=m.jog?jogPlano(m):m.plan||{},tp=pl.tipo==='furo'?'furo':pl.tipo==='corte'?'corte':'impacto';if(tp==='furo'&&m.mata===c.o)E+=25;   // ponta para baixo: o peso do corpo vai atrás
   const[c0,c1]=caidoSeg(c.o),ex=c1[0]-c0[0],ez=c1[2]-c0[2],u=((c.p[0]-c0[0])*ex+(c.p[2]-c0[2])*ez)/(ex*ex+ez*ez);evento(c.p,`${pl.nome||''} no caído: ${E|0} J → ${ferir(c.o,m,c,tp,E,false,u>.78?'cabeca':u>.45?'tronco':Math.random()<.5?'pD':'pE')}`,'#fd6')}
@@ -881,6 +893,7 @@ function depoisDaBatalha(m){
 function passoCaixa(dtReal){const dt=dtReal*P.tempo;if(dt<=0)return;simT+=dt;
  verificarResultado(dt);
  if(!stats.resultado)for(const m of men){if(m.down)continue;m.dec+=dt;if(m.dec>=m.reac){decide(m,m.dec);m.dec=0}}
+ for(const m of men)if(m.jog&&!m.down){jogAgarra(m,dt);jogPegada(m)}   // o jogador não espera o tempo de reação da IA
  montaPilhas(dt);
  if(stats.resultado)organizarReuniao();
  else{passoUnidades(dt);passoAmbiente(dt)}
@@ -1231,6 +1244,7 @@ function poseFerido(m,p){const f=m.ff,lm=f.pD-f.pE;
  else if(m.sa&&m.sa.tipo==='adaga'&&m.sa.v&&!m.ajoelha&&!m.mata){const sa=m.sa;if(sa.sacada)p.dg={g:sa.g,d:sa.v,e:[0,1,0]};p.hRb=sa.g;p.hLb=maoEsqAdaga(m);p.hR=p.hL=null;p.ty=(p.ty||0)+(sa.tw||0);p.tp=(p.tp||0)+(sa.tpp||0)}
  else if(m.sa){const sa=m.sa,A={g:sa.g,d:sa.d,e:[0,1,0]};if(sa.sacada){if(sa.tipo==='espada')p.sw=A;else p.dg=A}p.hRb=sa.g;
   p.hLb=m.ajoelha&&sa.tipo==='adaga'&&(sa.st==='arma'||sa.st==='golpe')?add(sa.g,[.06,.04,-.03]):[.18,m.ajoelha?.8:1.12,.3];p.hR=p.hL=null}
+ if(m.pega&&m.pega.mao&&m.sa&&p.hRb){p.hLb=m.pega.mao;p.hL=null}
  return p}
 function mistura(a,b,u){const r={};for(const k in b){let x=a[k],y=b[k];
   if(k==='fa'||k==='fd'){x=x==null?0:x;y=y==null?0:y;if(k==='fd'){const d=wrap(y-x);r[k]=x+d*u}else r[k]=x+(y-x)*u;continue}
@@ -1286,7 +1300,7 @@ function passoArma1(m,dt){if((m.sa.tipo==='espada'||m.sa.tipo==='malho')&&!m.ajo
  if(!hit&&!bloq){sa.g=g2;sa.d=d2;m.seg=[A,B];return}
  // contato: a lâmina para; se era golpe, a energia vai para o ferimento
  const v=len(sa.vg)+(sa.tg==='corte'?wAng*k.L*.8:0);
- if(hit&&hit.o&&gol&&!sa.acertou&&v>1.2){sa.acertou=true;const o=hit.o,meff=sa.tg==='corte'?.7:m.ajoelha?9:2.5,E=.5*meff*v*v;
+ if(hit&&hit.o&&gol&&!sa.acertou&&v>1.2){sa.acertou=true;const o=hit.o,meff=sa.tg==='corte'?.7:m.ajoelha?9:2.5,E=.5*meff*v*v*embalo(m,o,hit.p,dirGolpe(m,sa,hit.p),v);
   const costas=Math.cos(wrap(Math.atan2(m.x-o.x,m.z-o.z)-o.yaw))<-.3;let res;
   if(hit.caido){const acha=Math.random()<(o.chao==='ko'?.55:.3);res=ferir(o,m,hit,'furo',E,false,sa.reg,acha?(sa.reg==='cabeca'?'viseira':'axila'):null);stats.punhaladas=(stats.punhaladas||0)+1}
   else res=ferir(o,m,hit,sa.tg,E,costas);
@@ -1624,7 +1638,7 @@ function passoEspada(m,dt){const sa=m.sa,W=WEAP[sa.tipo],ESPD=W.D,PEG_E=W.PEG,GU
  const gol=sa.st==='golpe'||(sa.st==='jog'&&(sa.w>3||vl>2.5));
  if(hit&&hit.o&&gol&&!sa.acertou){const o=hit.o,r=Math.max(.2,len(sub(hit.p,toW(m,g2)))),vp=sa.w*r+len(sa.vg);
   // energia: giro (espada + braços) e a mão empurrando; meia-espada e estocada levam o corpo atrás da ponta
-  const E=sa.tg==='furo'?.5*(sa.peg==='meia'?6:3)*Math.pow(len(sa.vg)+sa.w*.1,2):.5*I*sa.w*sa.w+.5*(ESPD.m+1)*vl*vl;
+  const E=(sa.tg==='furo'?.5*(sa.peg==='meia'?6:3)*Math.pow(len(sa.vg)+sa.w*.1,2):.5*I*sa.w*sa.w+.5*(ESPD.m+1)*vl*vl)*embalo(m,o,hit.p,dirGolpe(m,sa,hit.p),vp);
   if(vp>1.2&&E>3){sa.acertou=true;const costas=Math.cos(wrap(Math.atan2(m.x-o.x,m.z-o.z)-o.yaw))<-.3,res=hit.caido?ferir(o,m,hit,sa.tg,E,false,sa.reg==='cabeca'?'cabeca':'tronco'):ferir(o,m,hit,sa.tg,E,costas);
    if(T&&T.efeito==='equil')o.equil-=.6;
    if(o.team===m.team)stats.amigos++;else stats.acertos++;
@@ -1887,7 +1901,7 @@ function passoAdaga(m,dt){const sa=m.sa;sa.t+=dt;if(m.jog&&sa.sacada&&sa.st!=='s
   if(o.seg&&segDist(A,B,o.seg[0],o.seg[1])<.04){hit={arma:o,p:B};break}}
  if(!hit&&!bloq){sa.g=g2;sa.v=v2;sa.d=v2;m.seg=[A,B];return}
  const gol=sa.st==='golpe'||(sa.st==='jog'&&vl>2);
- if(hit&&hit.o&&gol&&!sa.acertou&&vl>1){sa.acertou=true;const o=hit.o,E=.5*(T?T.meff:2.5)*vl*vl*(sa.agarra?1.15:1);   // preso pela outra mão, não escapa da ponta
+ if(hit&&hit.o&&gol&&!sa.acertou&&vl>1){sa.acertou=true;const o=hit.o,E=.5*(T?T.meff:2.5)*vl*vl*(sa.agarra?1.15:1)*embalo(m,o,hit.p,dirGolpe(m,sa,hit.p),vl);   // preso pela outra mão, não escapa da ponta
   const costas=Math.cos(wrap(Math.atan2(m.x-o.x,m.z-o.z)-o.yaw))<-.3,res=ferir(o,m,hit,sa.tg,E,costas);
   if(o.team===m.team)stats.amigos++;else stats.acertos++;
   evento(hit.p,`${T?T.nome:'adaga'}: ${E|0} J → ${res}`,'#fd6')}
@@ -2071,6 +2085,46 @@ function decideJog(m,dt){m.flee=false;m.congela=0;m.solto=true;m.plan=null;if(m.
  if(pede&&pede!==tem){if(pede==='acha'){if(m.sa)guardar(m);m.equipamento='acha';m.larga=false;m.trans={from:poseDe(m),t:0,dur:.5}}else{if(m.sa)guardar(m);m.equipamento=pede;sacar(m,pede)}}
  else if(m.equipamento&&m.equipamento!=='acha'&&!m.sa&&!m.larga)sacar(m,m.equipamento);
  if(m.larga&&!m.sa)sacar(m,'espada')}
+// Pegada do jogador (Half Sword: meia-espada = mão de trás na lâmina; perde alcance, ganha controle e força na ponta):
+// J.curta → acha na meia-haste (mãos correm para o meio), espada na meia-espada, malho curto, adaga com a mão no pomo.
+// Agarrar (J.agarraN muda a cada toque em G): a mão esquerda pega a gola ou a arma de quem estiver ao alcance.
+// Só com a mão esquerda livre: a espada e o malho passam a uma mão; com a acha (duas mãos sempre) não dá.
+function jogPegada(m){const J=m.J,sa=m.sa;
+ if(m.pega&&(!sa||sa.tipo==='acha'))m.pega=null;
+ if(!sa||!sa.v||sa.st==='saca')return;const ag=!!m.pega;
+ const quer=sa.tipo==='adaga'?(J.curta?'meia':'baixo'):ag?'uma':J.curta?(sa.tipo==='malho'?'curta':'meia'):duasMaos(m)?'duas':'uma';
+ if(sa.peg!==quer){sa.peg=quer;if(sa.tipo!=='adaga'&&quer==='duas')sa.guarda=WEAP[sa.tipo].G2[0]}}
+const OMBRO_E=[.18,1.4,.05],ALC_MAO=.68;
+function pontoSeg(a,b,p){const ab=sub(b,a),t=Math.max(0,Math.min(1,dot(sub(p,a),ab)/(dot(ab,ab)||1)));return add(a,sc(ab,t))}
+function jogAgarra(m,dt){const J=m.J,n=J.agarraN|0;
+ if(n!==(m.jogAgN|0)){m.jogAgN=n;
+  if(m.pega){m.pega=null}
+  else if(m.sa&&m.sa.tipo!=='acha'&&m.sa.sacada){const sh=toW(m,OMBRO_E);let best=null,bd=ALC_MAO+.25;
+   for(const o of men){if(o===m||o.down)continue;if(hyp(o.x-m.x,o.z-m.z)>1.6)continue;
+    // gola: atrás do pescoço, à altura do ombro de quem é agarrado
+    const gp=[o.x,1.38,o.z],dg=len(sub(gp,sh));if(dg<bd){bd=dg;best={o,tipo:'gola'}}
+    // arma: o ponto da haste/lâmina dele mais perto da mão
+    if(o.seg){const q=pontoSeg(o.seg[0],o.seg[1],sh),da=len(sub(q,sh));if(da<bd-.05){bd=da;best={o,tipo:'arma'}}}}
+   if(best){m.pega=best;stats.agarra=(stats.agarra||0)+1;evento([best.o.x,1.6,best.o.z],best.tipo==='gola'?'agarrou pela gola':'agarrou a arma dele','#fc8')}
+   else evento([m.x,1.8,m.z],'nada ao alcance da mão','#aaa')}}
+ const g=m.pega;if(!g)return;const o=g.o;
+ if(o.down&&g.tipo==='arma'||o.chao==='morto'){m.pega=null;return}
+ const sh=toW(m,OMBRO_E);let q=g.tipo==='gola'?[o.x-Math.sin(o.yaw)*.12,1.38,o.z-Math.cos(o.yaw)*.12]:o.seg?pontoSeg(o.seg[0],o.seg[1],sh):null;
+ if(!q){m.pega=null;return}
+ let d=sub(q,sh),l=len(d);
+ // o braço tem comprimento: longe demais, o outro escapa (ou arrasta junto, se o puxão for pequeno)
+ if(l>ALC_MAO+.25){m.pega=null;evento([o.x,1.6,o.z],'escapou da mão','#aaa');return}
+ if(l>ALC_MAO){const ex=(l-ALC_MAO),ux=d[0]/l,uz=d[2]/l,ma=cargaCorporal(m).total||1,mo=cargaCorporal(o).total||1,k=ex*12*dt;
+  // puxão: os dois corpos se aproximam conforme a massa; quem é puxado perde o equilíbrio pelo tranco
+  const dvo=k*ma/(ma+mo)*20;o.vx-=ux*dvo;o.vz-=uz*dvo;m.vx+=ux*k*mo/(ma+mo)*20;m.vz+=uz*k*mo/(ma+mo)*20;
+  o.equil-=dvo*(g.tipo==='gola'?.35:.12)}
+ if(g.tipo==='arma'){   // arma presa: o embalo dele morre na minha mão; força contra força para soltar
+  if(o.sa){o.sa.w=(o.sa.w||0)*.3;if(o.sa.vg)o.sa.vg=sc(o.sa.vg,.3)}else{o.waz*=.3;o.wel*=.3;o.vext*=.3}
+  const fo=(o.fBraco||1)*(.4+.6*o.stam),fm=(m.fBraco||1)*(.4+.6*m.stam)*.55;   // uma mão contra as duas dele
+  if(Math.random()<dt*1.6*fo/(fo+fm)){m.pega=null;evento([o.x,1.6,o.z],'arrancou a arma da sua mão','#aaa');return}}
+ else if(Math.random()<dt*.35*(.4+.6*o.stam)){m.pega=null;evento([o.x,1.6,o.z],'soltou-se da gola','#aaa');return}
+ m.stam=Math.max(0,m.stam-dt*.03/P.folego);
+ g.mao=toB(m,l>ALC_MAO?add(sh,sc(d,ALC_MAO/l)):q)}
 function vontadeJog(m){const J=m.J;m.obj='controlado por você';let mx=J.mx||0,mz=J.mz||0;const l=hyp(mx,mz);if(l<.01)return[0,0];mx/=l;mz/=l;
  const c=Math.cos(m.yaw),s=Math.sin(m.yaw),p0=-mx,v=(J.corre?2.6:1.3)*(mz<0?.7:1);   // de costas anda mais devagar
  return[(c*p0+s*mz)*v,(-s*p0+c*mz)*v]}
@@ -2078,7 +2132,7 @@ function alvoJog(m){const J=m.J;
  // defesa (botão direito): põe a haste entre si e a arma de quem ameaça; sem ameaça, haste alta e atravessada à frente
  if(J.def){const a=ameaca(m);if(a){const h=toB(m,pontoW(a,a.az,a.el,a.ext,1.4)),bx=h[0]-PIV[0],bz=h[2]-PIV[2];
    m.tAz=Math.max(-1.3,Math.min(1.3,Math.atan2(bx,bz)));m.tEl=Math.max(.2,Math.min(1.6,Math.atan2(h[1]-PIV[1],hyp(bx,bz))+.2));m.apara=a}
-  else{m.tAz=-J.cx*.9;m.tEl=1.05+J.cy*.45;m.apara=null}m.tExt=-.15;m.tMao=0;m.tPgap=PEGA.guarda[0];m.tFace=0;return}m.tAz=-J.cx*1.3;m.tEl=.5+J.cy*(J.cy>0?1.1:1.0);m.tExt=J.est?Math.max(-.12,Math.min(.45,J.ext??.45)):-.12;m.tMao=0;m.tPgap=PEGA.guarda[0];m.tFace=J.mart?Math.PI:0;m.face=J.mart?'martelo':'lamina';m.apara=null}
+  else{m.tAz=-J.cx*.9;m.tEl=1.05+J.cy*.45;m.apara=null}m.tExt=-.15;m.tMao=J.curta?.55:0;m.tPgap=J.curta?PEGA.meia[0]:PEGA.guarda[0];m.tTroca=J.troca?1:0;m.tFace=0;return}m.tAz=-J.cx*1.3;m.tEl=.5+J.cy*(J.cy>0?1.1:1.0);m.tExt=J.est?Math.max(-.12,Math.min(.45,J.ext??.45)):-.12;m.tMao=J.curta?.55:0;m.tPgap=J.curta?PEGA.meia[0]:J.est?PEGA.estocada[0]:PEGA.guarda[0];m.tTroca=J.troca?1:0;m.tFace=J.mart?Math.PI:0;m.face=J.mart?'martelo':'lamina';m.apara=null}
 function jogPlano(m){return{tipo:m.J.est?'furo':m.J.mart?'impacto':'corte',nome:'seu golpe'}}
 // fôlego: arma acelerando com força custa (o golpe dos outros custa ~0,07 por golpe); o acerto só rearma depois de a
 // arma sair do contato e parar de embalar por 0,3 s (senão a lâmina encostada contaria vários golpes)
