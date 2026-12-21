@@ -69,17 +69,24 @@ const DOB={anteD:[0,2.5],anteE:[0,2.5],pernaD:[0,2.4],pernaE:[0,2.4]};   // +Z l
 
 // armas (massa, comprimento, pontos de pegada a partir do pomo/conto, colisores)
 export const ARMAS={
- espada:{nome:'espada longa',guarda:{m:[-.04,1.12,.36],d:[0,.75,.66]},m:1.45,L:1.22,peg:[.06,.2],cm:.33,col:[{f:['b',.012,.15,.012],y:.12},{f:['b',.11,.012,.015],y:.26,guarda:1},{f:['b',.024,.47,.004],y:.74,gume:1}],ponta:1.22},
- acha:{nome:'acha de armas',guarda:{m:[-.1,1.12,.42],d:[-.25,.55,.8]},m:2.5,L:1.75,peg:[.55,1.05],cm:1.15,col:[{f:['c',.7,.018],y:.85},{f:['b',.02,.1,.06],y:1.63,gume:1,cabeca:1},{f:['b',.012,.06,.02],y:1.72,ponta:1}],ponta:1.75},
+ // medidas iguais às armas desenhadas no Hoste (corpo.js): osso = ponto da arma (do pomo/conto) onde fica a origem do osso
+ // do desenho; alc = distância de luta; uma = só a mão direita segura
+ espada:{nome:'espada longa',guarda:{m:[-.04,1.12,.36],d:[0,.75,.66]},m:1.42,L:1.085,peg:[.06,.2],cm:.3,col:[{f:['b',.012,.1,.012],y:.125},{f:['b',.1,.012,.015],y:.285,guarda:1},{f:['b',.022,.39,.004],y:.695,gume:1}],ponta:1.085,osso:.225,alc:1.5,Emax:160},
+ acha:{nome:'acha de armas',guarda:{m:[-.1,1.12,.42],d:[-.25,.55,.8]},m:2.5,L:1.75,peg:[.55,1.05],cm:1.15,col:[{f:['c',.7,.018],y:.85},{f:['b',.02,.1,.06],y:1.63,gume:1,cabeca:1},{f:['b',.012,.06,.02],y:1.72,ponta:1}],ponta:1.75,osso:.13,alc:1.7,Emax:260},
+ adaga:{nome:'adaga rondel',guarda:{m:[-.12,1.15,.36],d:[0,.25,.97]},m:.35,L:.44,peg:[0,.09],uma:1,cm:.16,col:[{f:['b',.012,.05,.012],y:.06},{f:['b',.035,.008,.035],y:.13,guarda:1},{f:['b',.011,.15,.004],y:.29,ponta:1}],ponta:.44,osso:.09,alc:.95,Emax:110},
+ malho:{nome:'malho',guarda:{m:[-.1,1.12,.38],d:[-.2,.7,.6]},m:2.2,L:1.06,peg:[.05,.35],cm:.85,col:[{f:['c',.45,.018],y:.47},{f:['b',.05,.08,.065],y:.98,cabeca:1}],ponta:1.06,osso:0,alc:1.4,Emax:240},
 };
 
-export async function criarMundo(RAPIER){
+export async function criarMundo(RAPIER,{tam=30}={}){
  const world=new RAPIER.World({x:0,y:-9.81,z:0});world.timestep=1/240;world.numSolverIterations=8;
  const chao=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
- const chaoC=world.createCollider(RAPIER.ColliderDesc.cuboid(30,.1,30).setTranslation(0,-.1,0).setFriction(.9),chao);
+ const chaoC=world.createCollider(RAPIER.ColliderDesc.cuboid(tam,.1,tam).setTranslation(0,-.1,0).setFriction(.9),chao);
  return{chaoC,RAPIER,world,homens:[],fila:new RAPIER.EventQueue(true),t:0,eventos:[],porColisor:new Map(),chaoH:chao.handle};
 }
 
+// grupos de colisão (membro << 16 | com quem colide): o corpo não colide com o grupo 4 (haste de quem é da caixa, que só
+// existe para aparar arma contra arma); a arma colide com tudo
+export const G_CORPO=(0x0001<<16)|0xFFFB,G_ARMA=(0x0009<<16)|0xFFFF,G_HASTE=(0x0004<<16)|0x0008;
 function colisorDe(R,f){return f[0]==='b'?R.ColliderDesc.cuboid(f[1],f[2],f[3]):f[0]==='c'?R.ColliderDesc.capsule(f[1],f[2]):R.ColliderDesc.ball(f[1])}
 
 // cria um homem em (x,z) olhando para o rumo yaw
@@ -90,7 +97,7 @@ export function criarHomem(M,{x=0,z=0,yaw=0,time=0,arma='espada',forca=1}={}){
  const grupo=time?0x0002:0x0001;
  for(const n of NOMES){const s=SEG[n],p=add([x,0,z],Q.rot(rq,s.p));
   const b=w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...p).setRotation(o4(rq)).setLinearDamping(.05).setAngularDamping(.8).setCanSleep(false));
-  const c=w.createCollider(colisorDe(R,s.f).setMass(s.m).setFriction(n.startsWith('pe')?1.2:.6).setRestitution(0).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS),b);
+  const c=w.createCollider(colisorDe(R,s.f).setMass(s.m).setCollisionGroups(G_CORPO).setFriction(n.startsWith('pe')?1.2:.6).setRestitution(0).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS),b);
   h.b[n]=b;h.col[n]=c;M.porColisor.set(c.handle,{h,seg:n});const pi=b.principalInertia();h.I[n]=[pi.x,pi.y,pi.z]}   // eixos principais = eixos locais (formas alinhadas)
  for(const n of NOMES){const s=SEG[n];if(!s.pai)continue;const pb=h.b[s.pai],cb=h.b[n],pa=SEG[s.pai].p;
   const a1=sub(s.j,pa),a2=sub(s.j,s.p);h.anc[n]=o3(a2);
@@ -111,13 +118,29 @@ export function darArma(M,h,tipo){const R=M.RAPIER,w=M.world,A=ARMAS[tipo];
   const r=ik2(ombro,sub(alvo,sc(nrm(sub(alvo,ombro)),.04)),.28,.28,polo),q1=osso(sub(r.m,ombro),polo),q2=osso(sub(r.fim,r.m),polo);
   const put=(n,p,q)=>{h.b[n].setTranslation(o3(p),true);h.b[n].setRotation(o4(q),true)};
   put('braco'+l,lerp(ombro,r.m,.5),q1);put('ante'+l,add(r.m,Q.rot(q2,[0,-.12,0])),q2);put('mao'+l,add(r.fim,Q.rot(q2,[0,-.04,0])),q2)}
+ corpoArma(M,h,A,tipo,base,qa)}
+// cria o corpo da arma em (base = pomo, qa) e prende as mãos nas pegadas
+function corpoArma(M,h,A,tipo,base,qa){const R=M.RAPIER,w=M.world;
  const b=w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...base).setRotation(o4(qa)).setCcdEnabled(true).setAngularDamping(.2).setLinearDamping(.02).setCanSleep(false));
  const massaCol=A.col.map(c=>c.gume||c.cabeca?3:1),tot=massaCol.reduce((a,b)=>a+b,0);
- const cols=A.col.map((c,i)=>{const d=colisorDe(R,c.f).setTranslation(0,c.y,0).setMass(A.m*massaCol[i]/tot).setFriction(.35).setRestitution(.05).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS);
+ const cols=A.col.map((c,i)=>{const d=colisorDe(R,c.f).setTranslation(0,c.y,0).setMass(A.m*massaCol[i]/tot).setCollisionGroups(G_ARMA).setFriction(.35).setRestitution(.05).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS);
   const cc=w.createCollider(d,b);M.porColisor.set(cc.handle,{h,arma:true,parte:c});return cc});
- h.arma={tipo,A,b,cols,juntas:[]};
+ h.arma={tipo,A,b,cols,juntas:[]};h._m=0;
  // pegada: mão direita na pegada da frente (fixa), mão esquerda na de trás (esférica: o punho gira)
- pegar(M,h,'D',A.peg[1]);pegar(M,h,'E',A.peg[0])}
+ pegar(M,h,'D',A.peg[1]);if(!A.uma)pegar(M,h,'E',A.peg[0])}
+// arma que já está numa pose (vinda do desenho): as mãos vão até as pegadas e prendem
+export function darArmaEm(M,h,tipo,base,qa){const A=ARMAS[tipo];if(h.arma){M.world.removeRigidBody(h.arma.b);h.arma=null}
+ for(const[l,y]of[['D',A.peg[1]],['E',A.peg[0]]]){if(l==='E'&&A.uma)continue;h.b['mao'+l].setTranslation(o3(add(base,Q.rot(qa,[0,y,0]))),true)}
+ corpoArma(M,h,A,tipo,base,qa)}
+// homem que nasce na pose em que já está (pose: segmento → [posição, quatérnio] no mundo), andando a v
+export function criarHomemPose(M,o,pose,v=[0,0,0]){const h=criarHomem(M,{...o,arma:null});
+ for(const n of NOMES){const s=pose[n];if(s){h.b[n].setTranslation(o3(s[0]),true);h.b[n].setRotation(o4(s[1]),true)}h.b[n].setLinvel(o3(v),true)}
+ for(const l of['D','E'])Object.assign(h.pes[l],{p:v3(h.b['pe'+l].translation()),planta:true,t:0,de:null,para:null});
+ h.yawC=o.yaw;
+ if(o.arma){if(pose.arma)darArmaEm(M,h,o.arma,pose.arma[0],pose.arma[1]);else darArma(M,h,o.arma)}
+ return h}
+export function remover(M,h){if(h.arma)M.world.removeRigidBody(h.arma.b);for(const n of NOMES)M.world.removeRigidBody(h.b[n]);
+ for(const[k,e]of M.porColisor)if(e.h===h)M.porColisor.delete(k);M.homens=M.homens.filter(x=>x!==h)}
 
 function pegar(M,h,lado,y){const R=M.RAPIER,w=M.world,a=h.arma;if(!a)return;const mao=h.b['mao'+lado];
  // leva a mão até o ponto da pegada antes de prender (a junta não pode nascer esticada)
@@ -136,7 +159,10 @@ export function temMao(h,lado){return!!(h.arma&&h.arma.juntas.some(j=>j.lado===l
 // Rigidez I·ω² e amortecimento I·2ζω (N·m), com I = tudo que a junta move, arma incluída; teto = torque máximo.
 const EIXOS=[3,4,5],BRACO=/^(braco|ante|mao)/;
 function musculo(h,n,qDes,dt,k=1){const s=SEG[n],j=h.j[n],p=h.b[s.pai],[tmax,w,z]=MUSC[n];
- const rel=Q.mul(Q.conj(q4(p.rotation())),qDes),e=Q.log(rel),f=forcaDe(h,n)*k,ww=w*Math.sqrt(f),I=BRACO.test(n)?inerciaJunta(h,n):1,kp=I*ww*ww,kd=I*2*z*ww,T=tmax*f;
+ const rel=Q.mul(Q.conj(q4(p.rotation())),qDes),e=Q.log(rel),f=forcaDe(h,n)*k,ww=w*Math.sqrt(f),I=BRACO.test(n)?inerciaJunta(h,n):1,kp=I*ww*ww,kd=I*2*z*ww;let T=tmax*f;
+ // punho: força × velocidade (Hill). Girando a mão para o alvo, o torque cai com a velocidade do giro (≈ 70 rad/s é o
+ // máximo de um punho); freando, vale o torque todo. Sem isso a adaga leve gira a mais de 100 rad/s.
+ if(n[0]==='m'){const wr=sub(v3(h.b[n].angvel()),v3(p.angvel())),ew=Q.rot(q4(p.rotation()),e);if(dot(wr,ew)>0)T*=Math.max(.3,1-len(wr)/70)}
  if(s.dob){motor(h,n,[dot(e,s.dob)],kp,kd,T);return}
  // esférica: o motor do Rapier mede o erro por eixo de um jeito que erra com ângulos grandes. Então o quadro da junta no
  // filho é girado para que "erro zero" seja a pose desejada, e o alvo dos três eixos é sempre 0 (exato em qualquer ângulo)
@@ -236,6 +262,8 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
   musculo(h,'braco'+l,osso(sub(r.m,ombro),polo),dt);musculo(h,'ante'+l,osso(sub(r.fim,r.m),polo),dt);
   if(l==='D'||!temMao(h,'E')){// puxão da mão: mola com força máxima do braço (≈ 260 N com duas mãos), reação no peito
    const fB=forcaDe(h,'braco'+l),Fm=(l==='D'?240:140)*fB;let F=sub(sc(sub(alvo,pm),5000*fB),sc(sub(v3(mao.linvel()),v3(b.peito.linvel())),190*Math.sqrt(fB)));
+   // força × velocidade (Hill): quanto mais rápido a mão já vai, menos o músculo consegue acelerar; a ≈ 14 m/s não acelera mais
+   const vMao=len(sub(v3(mao.linvel()),v3(b.peito.linvel())));if(dot(F,sub(v3(mao.linvel()),v3(b.peito.linvel())))>0)F=sc(F,Math.max(0,1-vMao/14));
    F=clampLen(F,Fm);mao.applyImpulse(o3(sc(F,dt)),true);b.peito.applyImpulseAtPoint(o3(sc(F,-dt)),o3(ombro),true);
    h.folego=Math.max(0,h.folego-len(F)*dt*.00004)}}
  // punho: músculo do punho (motor) leva a mão à orientação que deixa a arma apontada para h.mira, com o fio para h.fio
@@ -257,19 +285,22 @@ export function passo(M,dtQuadro,sub=6){const dt=dtQuadro/sub;M.world.timestep=d
  }}
 function velPonto(vs,p){return add(vs[0],cross(vs[1],sub(p,vs[2])))}
 // dano pelo contato: energia relativa no ponto, massa efetiva, gume (lâmina de lado) × ponta (ao longo) × contusão
-function contato(M,c1,c2){let A=M.porColisor.get(c1),B=M.porColisor.get(c2);if(!A||!B)return;if(B.arma&&!A.arma)[A,B,c1,c2]=[B,A,c2,c1];
+function contato(M,c1,c2){let A=M.porColisor.get(c1),B=M.porColisor.get(c2);if(!A||!B||A.ignora||B.ignora)return;if(B.arma&&!A.arma)[A,B,c1,c2]=[B,A,c2,c1];
  if(!A.arma||B.arma||A.h===B.h)return;   // só arma contra corpo de outro homem (arma contra arma = aparo, a física resolve)
  const ha=A.h,hb=B.h,col1=M.world.getCollider(c1),col2=M.world.getCollider(c2);let p=null,nrmL=null;
  M.world.contactPair(col1,col2,(man,flip)=>{if(man.numSolverContacts()>0){p=v3(man.solverContactPoint(0))}nrmL=v3(man.normal?man.normal():man.localNormal1())});
  if(!p)p=v3(col2.translation());
- const va=velPonto(ha.vAntes.get('arma'),p),vb=velPonto(hb.vAntes.get(B.seg),p),vr=sub(va,vb),v=len(vr);if(v<1.5)return;
+ const va=velPonto(ha.vAntes.get('arma'),p),vb=velPonto(hb.vAntes.get(B.seg),p),vr=sub(va,vb),v=len(vr);if(v<1.5||v>35)return;   // > 35 m/s não é golpe, é encaixe
  const a=ha.arma,qa=q4(a.b.rotation()),eixo=Q.rot(qa,[0,1,0]),fio=Q.rot(qa,[1,0,0]),dv=nrm(vr);
  const aoLongo=Math.abs(dot(dv,eixo)),deFio=Math.abs(dot(dv,fio));
  const rel=dot(sub(p,v3(a.b.translation())),eixo);   // onde na arma bateu (do pomo)
  let tipo='impacto';if(A.parte.ponta||(rel>a.A.ponta-.1&&aoLongo>.75))tipo='furo';else if(A.parte.gume&&deFio>.55)tipo='corte';
  // massa efetiva no ponto: m/(1+m·r²/I) (longe do centro de massa a arma gira em vez de empurrar) + um pouco dos braços
  const com=v3(a.b.worldCom()),r=len(sub(p,com)),pi=a.b.principalInertia(),Ia=Math.max(pi.x,pi.z),me=a.A.m/(1+a.A.m*r*r/Ia)+.6;
- const E=.5*me*v*v,parte=B.seg;ferir(M,hb,parte,tipo,E,p,ha)}
+ // energia do choque com a massa reduzida dos dois (arma × segmento atingido: um braço leve que vem contra a lâmina
+ // absorve menos que um tronco); arma de quem está caído se debatendo bate com pouca intenção e pouca força. Teto: o que um
+ // homem consegue pôr nessa arma (a arma presa entre dois corpos dá picos falsos no solver)
+ const mb=hb.sombra?30:(SEG[B.seg]?SEG[B.seg].m:5)+2,mu=me*mb/(me+mb),E=Math.min(a.A.Emax||1e9,.5*mu*v*v*(ha.caido>0?.3:1)),parte=B.seg;if(M.aoFerir)M.aoFerir(hb,parte,tipo,E,p,ha);else ferir(M,hb,parte,tipo,E,p,ha)}
 export const ARMADURA={nenhuma:{corte:1,furo:1,impacto:1},malha:{corte:.15,furo:.5,impacto:.7},placa:{corte:.02,furo:.12,impacto:.45}};
 function regiao(seg){return seg==='cabeca'?'cabeca':seg==='pelve'||seg==='ventre'||seg==='peito'?'tronco':seg.startsWith('coxa')||seg.startsWith('perna')||seg.startsWith('pe')?(seg.endsWith('D')?'pernaD':'pernaE'):(seg.endsWith('D')?'bracoD':'bracoE')}
 function ferir(M,h,seg,tipo,E,p,quem){const r=regiao(seg),arm=ARMADURA[h.armadura||'nenhuma'][tipo],Ee=E*arm;

@@ -2,7 +2,11 @@
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no repositório fica em js/; no artefato publicado, ao lado
-importScripts('fichas.js','corpo.js','caixa.js?v=jog4','medir.js','movimento.js');
+importScripts('fichas.js','corpo.js','caixa.js?v=fis1','medir.js','movimento.js');
+// corpo físico (duelo/ponte.js): quem está perto do soldado controlado ou do escolhido vira 15 segmentos com juntas e músculos
+let ponte=null;
+import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=1').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
+ simT:()=>simT,bake,poseDe,toW,ferir,evento,armDe,vontadeJog,jogRumo}))).then(p=>{ponte=p}).catch(e=>{console.error('corpo físico indisponível',e);postMessage({aviso:'corpo físico indisponível: '+(e&&e.message)})});
 let jogador=null,atualizar=true,cam=null,pausado=false,last=performance.now(),livre=true,msMed=0;
 const PAPEIS_=PAPEIS;
 let temporizador,oculta=false;
@@ -21,7 +25,7 @@ onmessage=e=>{const q=e.data;
  if(q.ack)livre=true;if(q.sel!==undefined)sel=q.sel>=0?men[q.sel]:null;if(q.medir)postMessage({medido:medir()})};
 function hudTexto(){const S=stats;let fo=0,me=0,n=0;const pe=[0,0];for(const m of men)if(!m.down){fo+=m.stam;me+=m.fear;n++;if(!m.flee)pe[m.team]++}
  const lista=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ');
- return `soldados ${men.length}   tempo ${simT.toFixed(1)} s   simulação ${msMed.toFixed(1)} ms/passo (em processo separado)
+ return `soldados ${men.length}   tempo ${simT.toFixed(1)} s   simulação ${msMed.toFixed(1)} ms/passo (em processo separado)${ponte?`   corpo físico: ${ponte.fis.size} homens, ${ponte.ms.toFixed(1)} ms`:''}
 de pé e lutando: vermelhos ${pe[0]}  azuis ${pe[1]}   caídos ${S.caidos}   fugindo agora ${men.filter(m=>m.flee&&!m.down).length} (total ${S.fuga})   encurralados ${men.filter(m=>m.encurr&&!m.down).length}
 golpes pelas costas ${S.costas}   aparos ${S.aparos}   ganchos ${S.ganchos||0}   golpes segurados p/ não pegar amigo ${S.segurou||0}   tropeços ${S.tropecos||0}
 fazendo agora: ${lista(men.filter(m=>!m.down).reduce((a,m)=>(a[m.obj||'?']=(a[m.obj||'?']||0)+1,a),{}))}
@@ -38,10 +42,13 @@ const posesDistantes=new WeakMap();
 let quadroVisual=0,ultimoTempo=-1;
 function escreverPose(m,bones,inicio){
   // O desenho pode ler a pose física deste passo, sem renovar as caixas por visibilidade.
+  if(m.fisM){const M=m.fisM;for(let b=0;b<NB;b++){const B=M[b];for(let k=0;k<3;k++){const o=inicio+(b*3+k)*4;bones[o]=B[k];bones[o+1]=B[4+k];bones[o+2]=B[8+k];bones[o+3]=B[12+k]}}return}   // corpo físico: ossos pelos segmentos
   const cache=m.poseFisica?.t===simT?m.poseFisica:null;
   const base=cache?cache.p:poseDe(m),p=poseRespirada(m,base);
   const r=cache&&p===base?cache.r:bake(p);
   const visual=poseVisual(m,p,{mdl:r.mdl.slice()},simT);
+  // saiu do corpo físico há pouco: passa da última pose física para a da caixa em 0,35 s (sem salto)
+  if(m.fisSai){const k=(simT-m.fisSai.t)/.35;if(k>=1||k<0)m.fisSai=null;else{const A=m.fisSai.M;for(let b=0;b<NB;b++){const B=visual[b],a=A[b];if(!a||!B)continue;const o=new Array(16);for(let i=0;i<16;i++)o[i]=a[i]+(B[i]-a[i])*k;visual[b]=o}}}
   for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=inicio+(b*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
 }
 function enviar(){
@@ -78,14 +85,14 @@ function enviar(){
  if(sel)selInfo=[sel.x,sel.z,sel.yaw,sel.down?1:0,sel.stam];if(sel&&!sel.down){if(P.arcos)arcos=sel.cands.map(c=>({pts:c.pts.map(pt=>cabecaW(sel,pt)),k:c.escolhido?3:c.hit&&c.V>4?2:c.hit?1:0,txt:c.hit&&c.V>4?`${c.nome} ${c.E|0} J`:''}));
   evs=eventos.filter(e=>Math.hypot(e.p[0]-sel.x,e.p[2]-sel.z)<4).map(e=>({p:e.p,txt:e.txt,cor:e.cor,t:e.t}))}
  const fim=stats.resultado;
- postMessage({resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1,jogIdx:jogador&&men.includes(jogador)?men.indexOf(jogador):-1},[bones.buffer,inst.buffer,pos.buffer])}
+ postMessage({resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1,jogIdx:jogador&&men.includes(jogador)?men.indexOf(jogador):-1,fisIdx:ponte?[...ponte.fis.keys()].map(m=>men.indexOf(m)):[]},[bones.buffer,inst.buffer,pos.buffer])}
 let saldo=0;
 function reiniciar(){
- resetCaixa();sel=null;prepararFichas();saldo=0;drenaSangue();
+ if(ponte)ponte.limpar();resetCaixa();sel=null;prepararFichas();saldo=0;drenaSangue();
 }
 function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
  if(!pausado&&men.length){const t0=performance.now();saldo+=dt;
-  while(saldo>=1/30){passoCaixa(1/30);for(const m of men)respirar(m,P.tempo/30);atualizarFeridas();saldo-=1/30}
+  while(saldo>=1/30){passoCaixa(1/30);if(ponte&&P.tempo>0)ponte.passo(P.tempo/30);for(const m of men)respirar(m,P.tempo/30);atualizarFeridas();saldo-=1/30}
   msMed+=(performance.now()-t0-msMed)*.1}
  if(livre&&men.length&&(atualizar||(!pausado&&simT!==ultimoTempo))){livre=false;atualizar=false;enviar()}
  temporizador=setTimeout(tick,Math.max(0,1000/30-(performance.now()-now)))}   // simulação a 30 Hz: o resto do tempo fica para o desenho

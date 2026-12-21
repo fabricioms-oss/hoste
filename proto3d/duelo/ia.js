@@ -35,9 +35,9 @@ export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;
  const po=v3(o.b.pelve.translation()),ph=v3(h.b.pelve.translation()),d=sub(po,ph);d[1]=0;const dist=len(d),dir=nrm(d);
  h.quer.yaw=Math.atan2(dir[0],dir[2]);h.alvo=o;
  // pés: fica na distância da arma, de lado de vez em quando; avança no golpe, recua depois
- const ideal=ia.st==='golpe'?1.15:1.55,lado=[dir[2],0,-dir[0]];
+ const al=(h.arma&&h.arma.A.alc)||1.55,ideal=ia.st==='golpe'?al*.74:al,lado=[dir[2],0,-dir[0]];
  let v=sc(dir,Math.max(-1,Math.min(1,(dist-ideal)*1.6)));
- if(ia.st==='guarda'&&dist<2.2)v=add(v,sc(lado,.35*ia.lado*Math.sin(ia.t*.7)));
+ if(ia.st==='guarda'&&dist<al+.65)v=add(v,sc(lado,.35*ia.lado*Math.sin(ia.t*.7)));
  if(ia.golpe&&ia.golpe.passo&&ia.st==='golpe')v=add(v,sc(dir,.8));
  h.quer.vx=v[0];h.quer.vz=v[2];
  // defesa primeiro (com o tempo de reação)
@@ -45,7 +45,7 @@ export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;
  if(am){ia.reac+=dt;if(ia.reac>.18-.08*ia.nivel){const p=aparo(h,o,am);h.alvoMao=p.m;h.mira=p.a;ia.st='apara';ia.t=0}return}else ia.reac=0;
  if(ia.st==='apara'&&ia.t>.35){ia.st='guarda';ia.t=0;ia.esp=.2+Math.random()*.5}
  if(ia.st==='guarda'){h.alvoMao=GUARDA.m;h.mira=GUARDA.a;
-  if(ia.t>ia.esp&&dist<1.9){const ks=Object.keys(GOLPES),k=ks[Math.random()*ks.length|0];ia.golpe=GOLPES[k];ia.st='prep';ia.t=0}}
+  if(ia.t>ia.esp&&dist<al+.35){const ks=Object.keys(GOLPES),k=ks[Math.random()*ks.length|0];ia.golpe=GOLPES[k];ia.st='prep';ia.t=0}}
  else if(ia.st==='prep'){h.alvoMao=ia.golpe.prep.m;h.mira=ia.golpe.prep.a;if(ia.t>.32){ia.st='golpe';ia.t=0}}
  else if(ia.st==='golpe'){// a mão passa pelo alvo (cabeça ou peito dele, no espaço do meu rumo) e segue além
   const g=ia.golpe,alvoW=v3(o.b[g.alvo].translation()),al=local(h,alvoW),m=g.golpe.m.slice();

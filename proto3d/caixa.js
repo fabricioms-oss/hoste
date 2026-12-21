@@ -134,7 +134,8 @@ function chocaArmas(m,o,ra){const rb=1.1,ma=inercia()/(ra*ra),mb=inercia()/(rb*r
 // caixas do corpo desenhado (espaço do corpo): tronco com ombreiras, cabeça, pelve. A colisão usa a mesma forma que se vê.
 // corpo como está desenhado: caixas da malha (pelve, tronco, ombreiras, cabeça, pernas e, para os outros, braços) na pose atual
 const CBOX=ESS.filter(b=>[1,2,3,13,8,9,10,11,4,5,6,7].includes(b[0])).concat(DET.slice(0,2),DET.filter(b=>b[0]===17||b[0]===18)).map(b=>({b:b[0],c:[b[2],b[3],b[4]],h:[b[5]/2,b[6]/2,b[7]/2],braco:b[0]>=4&&b[0]<=7}));
-function caixasDe(o){if(o._cb&&frameN-o._cf<2)return o._cb;return caixasDeM(o,bake(poseDe(o)).M)}
+function caixasDe(o){if(o.fisM){if(o._cbF!==o.fisM){o._cbF=o.fisM;caixasDeM(o,o.fisM)}return o._cb}   // corpo físico: caixas pelos segmentos
+ if(o._cb&&frameN-o._cf<2)return o._cb;return caixasDeM(o,bake(poseDe(o)).M)}
 // monta as caixas a partir das matrizes já assadas (o envio para a tela reaproveita o mesmo bake) e a caixa envolvente de todas,
 // com e sem os braços, no espaço do corpo: ponto fora dela não precisa testar caixa por caixa (mesmo resultado, bem mais rápido)
 function caixasDeM(o,M){const I=[],ab=[1e9,-1e9,1e9,-1e9,1e9,-1e9],abT=[1e9,-1e9,1e9,-1e9,1e9,-1e9];
@@ -342,8 +343,8 @@ function bate(m,c){if(c.tipo==='chao'&&m.mata&&m.mataModo==='pe'&&chaoNoCaido(m.
  m.waz*=-.2;m.wel*=-.2;m.vext*=-.2;if(m.st==='golpe'){m.st='volta';m.t=0}}
 
 function subpasso(dt0,kk){const I=inercia(),gt=gTorq();
- for(const m of men){if(m.sa&&!m.down)passoArma1(m,dt0);if(m.down||m.larga){if(!m.sa||m.down)m.seg=null;continue}if(m.calmo&&kk)continue;m.seg=shaft(m,m.az,m.el,m.ext)}
- for(const m of men){if(m.down||m.larga)continue;
+ for(const m of men){if(m.fis)continue;if(m.sa&&!m.down)passoArma1(m,dt0);if(m.down||m.larga){if(!m.sa||m.down)m.seg=null;continue}if(m.calmo&&kk)continue;m.seg=shaft(m,m.az,m.el,m.ext)}
+ for(const m of men){if(m.down||m.larga||m.fis)continue;   // corpo físico: a arma é dele (duelo/ponte.js)
   if(m.calmo){if(kk)continue;const dt=dt0*Math.max(1,Math.ceil(1/120/dt0))*4,k=Math.min(1,dt*6);   // calmo: acha vai para a guarda/marcha, sem colisão fina
    m.az+=wrap(m.tAz-m.az)*k;m.el+=(m.tEl-m.el)*k;m.ext+=(m.tExt-m.ext)*k;m.waz=m.wel=m.vext=0;m.mao+=((m.tMao||0)-(m.mao||0))*k;
    const gT=[-.15,1.15,.2];if(m.g)for(let i=0;i<3;i++){m.g[i]+=(gT[i]-m.g[i])*k;m.vg[i]=0}m.seg=shaft(m,m.az,m.el,m.ext);continue}
@@ -900,7 +901,7 @@ function passoCaixa(dtReal){const dt=dtReal*P.tempo;if(dt<=0)return;simT+=dt;
  passoCorpos(dt);
  if(!stats.resultado){const n=Math.max(1,Math.ceil(dt/(1/120)));frameN++;for(let k=0;k<n;k++)subpasso(dt/n,k)}
  for(const e of eventos)e.t+=dtReal;eventos=eventos.filter(e=>e.t<3);
- for(const m of men){passoPes(m,dt);if(m.down)continue;m.wph=(m.wph+hyp(m.vx,m.vz)*dt/1.62)%1}}
+ for(const m of men){if(!m.fis)passoPes(m,dt);if(m.down)continue;m.wph=(m.wph+hyp(m.vx,m.vz)*dt/1.62)%1}}
 
 // pose desenhada a partir do estado físico
 function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.chao!=='rendido'){
