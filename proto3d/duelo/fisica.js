@@ -86,7 +86,7 @@ export async function criarMundo(RAPIER,{tam=30}={}){
 
 // grupos de colisão (membro << 16 | com quem colide): o corpo não colide com o grupo 4 (haste de quem é da caixa, que só
 // existe para aparar arma contra arma); a arma colide com tudo
-export const G_CORPO=(0x0001<<16)|0xFFFB,G_ARMA=(0x0009<<16)|0xFFFF,G_HASTE=(0x0004<<16)|0x0008;
+export const G_CORPO=(0x0001<<16)|0xFFFB,G_ARMA=(0x0009<<16)|0xFFFF,G_HASTE=(0x0004<<16)|0x0008,G_CAIXA=(0x0010<<16)|0x0008,G_ARMA_LIVRE=(0x0008<<16)|0x0004;
 function colisorDe(R,f){return f[0]==='b'?R.ColliderDesc.cuboid(f[1],f[2],f[3]):f[0]==='c'?R.ColliderDesc.capsule(f[1],f[2]):R.ColliderDesc.ball(f[1])}
 
 // cria um homem em (x,z) olhando para o rumo yaw

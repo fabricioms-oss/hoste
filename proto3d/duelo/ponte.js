@@ -7,8 +7,8 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js';
-import * as IA from './ia.js';
+import * as F from './fisica.js?v=2';
+import * as IA from './ia.js?v=2';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
 const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=7,SUB=12;   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
@@ -20,6 +20,7 @@ const MAPA=[['pelve',1,[0,-.04,0],1],['ventre',2,[0,-.12,0],1],['peito',13,[0,-.
  ['coxaE',10,[0,.21,0],.42/.45],['pernaE',11,[0,.205,0],.41/.45],['peE',18,[0,.045,-.05],1]];
 const OSSO_ARMA={acha:12,espada:19,adaga:20,malho:21};
 const OSSO_SEG={maoD:5,maoE:7};for(const[n,b]of MAPA)OSSO_SEG[n]=b;
+const SEG_OSSO={};for(const[n,b]of MAPA)SEG_OSSO[b]=n;
 
 function quatDe(B){const x=nrm([B[0],B[1],B[2]]),y=nrm([B[4],B[5],B[6]]);let z=V.cross(x,y);z=nrm(z);return Q.base(V.cross(y,z),y,z)}
 function nlerp(a,b,t){const d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3],s=d<0?-1:1,q=[0,1,2,3].map(i=>a[i]*(1-t)+b[i]*s*t),l=Math.hypot(...q);return q.map(v=>v/l)}
@@ -35,7 +36,7 @@ export async function criarPonte(RAPIER,api){
  // ferimento por contato da arma física: vai para o ferir() da caixa, com a região pelo osso tocado
  M.aoFerir=(hb,seg,tipo,E,p,ha)=>{const o=hb.m,m=ha.m;if(!o||!m||o.chao==='morto')return;
   if(M.t-ha.t0<.4||!hb.sombra&&M.t-hb.t0<.4||E<8)return;   // acabou de virar corpo físico (o encaixe da pose não é golpe), ou só encostou
-  const st=api.stats(),c={p,b:hb.sombra?undefined:OSSO_SEG[seg]},costas=Math.cos(Math.atan2(m.x-o.x,m.z-o.z)-o.yaw)<-.3;
+  const st=api.stats(),c={p,b:OSSO_SEG[seg]},costas=Math.cos(Math.atan2(m.x-o.x,m.z-o.z)-o.yaw)<-.3;
   const res=api.ferir(o,m,c,tipo,E,costas);if(o.team===m.team)st.amigos++;else st.acertos++;st.golpes1=(st.golpes1||0)+1;st.fisAcertos=(st.fisAcertos||0)+1;
   if(E>=15)api.evento(p,`${ha.arma.A.nome} (${tipo==='furo'?'ponta':tipo==='corte'?'gume':'pancada'}): ${E|0} J → ${res}`,'#fd6')};
 
@@ -53,17 +54,26 @@ export async function criarPonte(RAPIER,api){
  function entrar(m){const pose=poseSegmentos(m),h=F.criarHomemPose(M,{x:m.x,z:m.z,yaw:m.yaw,time:m.team,arma:tipoArma(m)},pose,[m.vx||0,0,m.vz||0]);
   h.m=m;h.t0=M.t;h.armaTipo=tipoArma(m);h.ia=IA.novaIA(h,null,{nivel:.6});h.armadura=api.armDe(m);fis.set(m,h);m.fis=h}
  function sair(m){const h=fis.get(m);if(!h)return;F.remover(M,h);fis.delete(m);m.fis=null;if(m.fisM)m.fisSai={M:m.fisM,t:api.simT()};m.fisM=null;m._cbF=null;m.seg=null}
+ function poeCaixas(s,m){const B=api.bake(api.poseDe(m)).M;api.CBOX.forEach((k,i)=>{const b=B[k.b],c=k.c,p=[0,1,2].map(j=>b[j]*c[0]+b[4+j]*c[1]+b[8+j]*c[2]+b[12+j]),q=quatDe(b);
+  if(!p.every(Number.isFinite)||!q.every(Number.isFinite))return;s.cols[i].setTranslationWrtParent({x:p[0],y:p[1],z:p[2]});s.cols[i].setRotationWrtParent({x:q[0],y:q[1],z:q[2],w:q[3]})})}
+ // arma entalada entre corpos esticaria a pegada (a espada "voa" e volta para a mão): se a mão começa a se separar do punho,
+ // a arma deixa de tocar os homens da caixa até a pegada fechar
+ function soltaPresa(h,dt){const a=h.arma;if(!a)return;const q=q4(a.b.rotation()),p=v3(a.b.translation()),d=len(sub(v3(h.b.maoD.translation()),add(p,Q.rot(q,[0,a.A.peg[1],0]))));
+  if(d>.03)a.livre=.12;else if(a.livre>0)a.livre-=dt;const l=a.livre>0;if(l!==!!a.semCaixa){a.semCaixa=l;for(const c of a.cols)c.setCollisionGroups(l?F.G_ARMA_LIVRE:F.G_ARMA)}}
  // sombra: corpo dinâmico de 76 kg sem giro e sem gravidade, levado para onde a caixa põe o homem pela velocidade (não por
  // teletransporte: corpo cinemático empurra com massa infinita e arremessa braço e arma que estejam encostados nele)
  function sombra(m){let s=sombras.get(m);if(s)return s;const R=RAPIER,b=M.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(m.x,0,m.z).lockRotations().setGravityScale(0).enabledTranslations(true,false,true).setLinearDamping(0).setCanSleep(false));
   s={m,sombra:true,b,vAntes:new Map(),cols:[]};
-  const add_=(d,e,massa)=>{const c=M.world.createCollider(d.setFriction(.5).setMass(massa).setCollisionGroups(F.G_CORPO),b);M.porColisor.set(c.handle,{h:s,...e});s.cols.push(c);return c};
-  add_(R.ColliderDesc.capsule(.3,.17).setTranslation(0,1.12,0),{seg:'peito'},50);add_(R.ColliderDesc.ball(.11).setTranslation(0,1.65,0),{seg:'cabeca'},6);
-  add_(R.ColliderDesc.capsule(.3,.09).setTranslation(0,.5,0),{seg:'coxaD'},20);
+  const add_=(d,e,massa,g=F.G_CORPO)=>{const c=M.world.createCollider(d.setFriction(.5).setMass(massa).setCollisionGroups(g),b);M.porColisor.set(c.handle,{h:s,...e});return c};
+  // corpo contra corpo: três formas simples; arma contra corpo: as mesmas caixas que são desenhadas (para onde o corpo é visto)
+  s.massa=[add_(R.ColliderDesc.capsule(.3,.17).setTranslation(0,1.12,0),{seg:'peito'},50),add_(R.ColliderDesc.ball(.11).setTranslation(0,1.65,0),{seg:'cabeca'},6),
+   add_(R.ColliderDesc.capsule(.3,.09).setTranslation(0,.5,0),{seg:'coxaD'},20)];
+  for(const k of api.CBOX)s.cols.push(add_(R.ColliderDesc.cuboid(k.h[0],k.h[1],k.h[2]),{seg:SEG_OSSO[k.b]},.01,F.G_CAIXA));
+  poeCaixas(s,m);
   const hb=M.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());s.hb=hb;   // haste da arma da caixa (só apara arma contra arma)
   const hc=M.world.createCollider(R.ColliderDesc.capsule(.5,.02).setCollisionGroups(F.G_HASTE),hb);M.porColisor.set(hc.handle,{h:s,ignora:true});s.hc=hc;
   sombras.set(m,s);return s}
- function tiraSombra(m){const s=sombras.get(m);if(!s)return;for(const c of s.cols)M.porColisor.delete(c.handle);M.porColisor.delete(s.hc.handle);
+ function tiraSombra(m){const s=sombras.get(m);if(!s)return;for(const c of[...s.cols,...s.massa])M.porColisor.delete(c.handle);M.porColisor.delete(s.hc.handle);
   M.world.removeRigidBody(s.b);M.world.removeRigidBody(s.hb);sombras.delete(m)}
 
  // quem manda no corpo: o jogador (mouse e teclado, os mesmos campos J da caixa) ou a IA do duelo contra o inimigo mais perto
@@ -100,11 +110,13 @@ export async function criarPonte(RAPIER,api){
    if(c)for(const m of men)if(!m.fis&&!m.down&&Math.hypot(m.x-c.x,m.z-c.z)<R_SOMBRA){const s=sombra(m);
     {const p=s.b.translation(),ex=m.x-p.x,ez=m.z-p.z;if(ex*ex+ez*ez>.25)s.b.setTranslation({x:m.x,y:0,z:m.z},true);   // longe demais (a caixa empurrou forte): pula
      s.b.setRotation({x:0,y:Math.sin(m.yaw/2),z:0,w:Math.cos(m.yaw/2)},true);s.b.setLinvel({x:(m.vx||0)+ex/dt*.5,y:0,z:(m.vz||0)+ez/dt*.5},true)}
-    for(const k of['peito','cabeca','coxaD'])s.vAntes.set(k,[[m.vx||0,0,m.vz||0],[0,0,0],[m.x,1,m.z]]);
+    poeCaixas(s,m);
+    for(const[k]of MAPA)s.vAntes.set(k,[[m.vx||0,0,m.vz||0],[0,0,0],[m.x,1,m.z]]);
     if(m.seg){const a=m.seg[0],b=m.seg[1],d=sub(b,a),L=len(d);if(L>.05){const y=sc(d,1/L),q=F.osso(sc(y,-1),[0,0,1]);
      s.hb.setNextKinematicTranslation({x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:(a[2]+b[2])/2});s.hb.setNextKinematicRotation({x:q[0],y:q[1],z:q[2],w:q[3]});s.hc.setHalfHeight(Math.max(.01,L/2-.02))}}}
    for(const[m,h]of fis)controle(m,h,dt);
    if(fis.size)F.passo(M,dt,SUB);
+   for(const h of fis.values())soltaPresa(h,dt);
    // de volta para a caixa: lugar, velocidade e rumo pela pelve; ossos do desenho e caixas de colisão pelos segmentos
    for(const[m,h]of[...fis]){const p=v3(h.b.pelve.translation()),v=v3(h.b.pelve.linvel());
     if(!p.every(Number.isFinite)||!v.every(Number.isFinite)){m.fisM=null;sair(m);continue}   // física estourou: volta para a caixa onde estava

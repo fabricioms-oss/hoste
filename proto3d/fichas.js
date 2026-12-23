@@ -20,7 +20,7 @@ function fichaAtual(m){
 function atualizarFeridas(){
  for(const m of men)if(m.feridas.length||m.aperta){
   const p=poseDe(m),r=bake(p);
-  m.poseFisica={p,r,t:simT};
+  m.poseFisica={p,r,t:simT};if(!m.fis)m._desv=r.naMao;
   m._M=r.M;if(!m.down)caixasDeM(m,m._M);
   if(m.feridas.length)emiteSangue(m,m._M,m.idx);
  }

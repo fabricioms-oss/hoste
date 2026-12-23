@@ -157,7 +157,8 @@ function bake(P){
   // Contorna a quina do peito no referencial do tórax. Um alvo atrás
   // do corpo deve passar pelo lado do próprio ombro.
   const Tl=M4.p(invTor,T),x=side*Tl[0],z=Tl[2];
-  if(x<.31&&z<.24&&Tl[1]<.52){
+  if(P.naHaste){if(Math.abs(Tl[0])<.23&&Tl[1]<.36&&z<.165){Tl[2]=.165;T=M4.p(tor,Tl)}}
+  else if(x<.31&&z<.24&&Tl[1]<.52){
    const apoio=clampR(((P.fa||0)-1.1)/.3,0,1)*clampR((.25-T[1])/.09,0,1);
    const peso=(1-apoio)*clampR((.52-Tl[1])/.2,0,1);
    const canto=clampR((x-z+.23)/.5,0,1);
@@ -168,7 +169,7 @@ function bake(P){
    T=M4.p(tor,Tl);
   }
   const limite=Math.min(.105,-Tl[1]*.55-.025)-Math.max(0,Tl[2]-.26)*2;
-  if(side*Tl[0]<limite){Tl[0]=side*limite;T=M4.p(tor,Tl)}
+  if(!P.naHaste&&side*Tl[0]<limite){Tl[0]=side*limite;T=M4.p(tor,Tl)}
   // Na transição para o chão, as mãos passam pelos lados do abdômen.
   if(P.noChao){
    const local=M4.p(invTor,T);
@@ -222,9 +223,16 @@ function bake(P){
  // mãos livres (largou a acha, rendido, arrastando): alvo no referencial do tórax
  // armas de uma mão: na mão (sw/dg = g,d,e no corpo) ou na bainha
  const um=(A,b,bain)=>{if(A){const Dd=nrm(A.d),Zz=ortho(A.e||[0,1,0],Dd,[0,0,1]);M[b]=M4.B(crs(Dd,Zz),Dd,Zz,A.g)}else M[b]=M4.mul(pel,M4.mul(M4.T(bain[0],bain[1],bain[2]),M4.RX(Math.PI)))};
- um(P.sw,19,[.24,.1,-.04]);um(P.dg,20,[-.22,.07,.02]);um(P.ml,21,[.05,-.3,-.2]);um(P.arco,22,[0,0,-.18]);
+ // a arma vai com a mão direita: se o braço não chega ao ponto pedido, é a arma que fica na mão, nunca solta no ar
  const tq=P.troca||0;   // troca: 0 = mão direita atrás, 1 = esquerda atrás (deslizam uma pela outra)
- [M[4],M[5]]=arm(-1,P.hRb||(P.hR?M4.p(tor,P.hR):add(G,sc(D,g2*tq))),[-.35,-.85,-.25],15);[M[6],M[7]]=arm(1,P.hLb||(P.hL?M4.p(tor,P.hL):add(G,sc(D,g2*(1-tq)))),[.35,-.85,-.25],16);
+ const mD=al=>{[M[4],M[5]]=arm(-1,al,[-.35,-.85,-.25],15)},mE=al=>{[M[6],M[7]]=arm(1,al,[.35,-.85,-.25],16)};
+ mD(P.hRb||(P.hR?M4.p(tor,P.hR):add(G,sc(D,g2*tq))));
+ let naMao=null;if(P.hRb&&(P.sw||P.dg||P.ml))naMao=sub(M4.p(M[5],[0,-LB,0]),P.hRb);
+ mE(P.hLb?(naMao&&P.naHaste?add(P.hLb,naMao):P.hLb):(P.hL?M4.p(tor,P.hL):add(G,sc(D,g2*(1-tq)))));
+ // a esquerda não alcançou o cabo: a arma e a direita vêm até ela
+ if(naMao&&P.naHaste){let falta=sub(M4.p(M[7],[0,-LB,0]),add(P.hLb,naMao));const lf=len(falta);if(lf>.015){if(lf>.15)falta=sc(falta,.15/lf);mD(add(add(P.hRb,naMao),falta));naMao=sub(M4.p(M[5],[0,-LB,0]),P.hRb);mE(add(P.hLb,naMao))}}
+ const vai=A=>A&&naMao?{g:add(A.g,naMao),d:A.d,e:A.e}:A;
+ um(vai(P.sw),19,[.24,.1,-.04]);um(vai(P.dg),20,[-.22,.07,.02]);um(vai(P.ml),21,[.05,-.3,-.2]);um(P.arco,22,[0,0,-.18]);
  // arma que o homem não carrega: some do desenho (escala zero); a física continua sem ela
  const Z0=BAKE_Z0,esc=[];if(P.semAcha)esc[12]=1;if(!P.ml&&!P.temMalho)esc[21]=1;if(P.semEspada)esc[19]=1;if(P.semAdaga)esc[20]=1;if(!P.arco)esc[22]=1;
  const mdl=M.map((m,b)=>esc[b]?Z0:m);   // matrizes no espaço do homem, prontas para a GPU (sem multiplicar pela pelve lá)
@@ -232,7 +240,7 @@ function bake(P){
  if(!P.dg&&!esc[20])mdl[20]=M4.mul(pel,bainhaVisual[1]);
  // relativas à pelve: só calculadas se alguém pedir (o desenho usa mdl)
  let rel=null;
- return{get rel(){if(!rel){const pi=M4.inv(pel);rel=M.map((m,b)=>esc[b]?Z0:b===1?pel:M4.mul(pi,m))}return rel},mdl,M,g2,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
+ return{naMao,get rel(){if(!rel){const pi=M4.inv(pel);rel=M.map((m,b)=>esc[b]?Z0:b===1?pel:M4.mul(pi,m))}return rel},mdl,M,g2,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
 }
 // linhas da textura de ossos
 const ROW={idle:0,walk:1,over:17,side:37,rise:57,fall:77},NF=20,NROWS=97;
