@@ -132,14 +132,18 @@ idUI('busca').onsubmit=e=>{
  e.preventDefault();const n=idUI('numero');n.blur();
  if(S&&n.valueAsNumber<=S.n){selecionar(n.valueAsNumber-1);seguir=true;cam.zoom=2.65}
 };
+// botão direito segurado: para os lados gira em volta do centro da tela, para cima e para baixo inclina (de quase rente ao chão a quase a pino)
+function girar(dx,dy){cam.yaw-=dx*.005;cam.pitch=Math.max(.25,Math.min(1.5,cam.pitch+dy*.004))}
+cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.onpointerdown=e=>{
  cv.setPointerCapture(e.pointerId);
- toques.set(e.pointerId,[e.clientX,e.clientY]);toque=toques.size===1?[e.clientX,e.clientY]:null;
+ toques.set(e.pointerId,[e.clientX,e.clientY]);toque=toques.size===1&&e.button===0?[e.clientX,e.clientY]:null;
 };
 cv.onpointermove=e=>{
  const p=toques.get(e.pointerId);if(!p)return;
  const x=e.clientX,y=e.clientY;
- if(toques.size===2){
+ if(e.buttons&2){girar(x-p[0],y-p[1]);toque=null}
+ else if(toques.size===2){
   const q=[...toques.values()].find(o=>o!==p);
   zoom(Math.hypot(q[0]-p[0],q[1]-p[1])/Math.max(1,Math.hypot(q[0]-x,q[1]-y)));
  }else if(!toque||Math.hypot(x-toque[0],y-toque[1])>5){

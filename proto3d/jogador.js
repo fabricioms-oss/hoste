@@ -1,9 +1,9 @@
 'use strict';
 // Controlar um soldado (esquema pedido pelo Fabricio, à moda de Half Sword):
-// W A S D anda em relação à câmera · botão do meio segurado (ou Q/E) gira a câmera, e o corpo vira para onde ela olha
+// W A S D anda em relação à câmera · botão direito segurado (ou Q/E) gira e inclina a câmera, e o corpo vira para onde ela olha
 // botão esquerdo segurado + mouse: as mãos e a arma seguem o mouse; a direção e a velocidade do movimento fazem o golpe
 //   (de cima, de lado, de baixo), com a força, o torque, o fôlego e as feridas do homem (física em caixa.js)
-// Alt segurado + esquerdo: estocada (mouse para frente empurra a ponta, para trás puxa) · botão direito segurado: defesa
+// Alt segurado + esquerdo: estocada (mouse para frente empurra a ponta, para trás puxa) · botão do meio segurado: defesa
 // 1 2 3 4: acha, espada, adaga, malho · Shift corre · Z trava no inimigo · F lâmina/martelo · Esc ou T devolve o soldado
 // do Half Sword: duplo clique esquerdo = estocada rápida · R pegada curta (meia-espada, meia-haste, malho curto, adaga no pomo)
 // X troca a mão da frente na acha · G agarra com a mão esquerda a gola ou a arma de quem estiver ao alcance (G de novo solta)
@@ -46,13 +46,12 @@ addEventListener('pointermove',e=>{if(jog.i<0)return;
  if(document.pointerLockElement!==cv&&e.target!==cv)return;e.stopPropagation();
  if(e.buttons!=null){jog.esq=!!(e.buttons&1);jog.dir=!!(e.buttons&2);jog.meio=!!(e.buttons&4)}
  const dx=e.movementX||0,dy=e.movementY||0,J=jog.J;
- if(jog.meio){jogOlha(-dx*.0035);cam.pitch=lim(cam.pitch+dy*.0025,.25,1.3)}
+ if(jog.dir){jogOlha(-dx*.0035);cam.pitch=lim(cam.pitch+dy*.0025,.25,1.5)}
  else if(jogEstoc()){J.cx=lim(J.cx+dx/300,-1,1);J.ext=lim(J.ext-dy/350,-.12,.45)}
- else if(jog.esq||jog.dir){J.cx=lim(J.cx+dx/220,-1,1);J.cy=lim(J.cy-dy/220,-1,1)}},true);
+ else if(jog.esq||jog.meio){J.cx=lim(J.cx+dx/220,-1,1);J.cy=lim(J.cy-dy/220,-1,1)}},true);
 addEventListener('auxclick',e=>{if(jog.i>=0&&e.button===1)e.preventDefault()},true);
 // olhar gira o corpo: o rumo pedido não passa de ~70° à frente do corpo real (o corpo gira com a força das pernas)
 function jogOlha(d){const J=jog.J;if(J.trava)return;const real=S&&S.selInfo?S.selInfo[2]:J.yaw;J.yaw=real+lim(wrapA(J.yaw+d-real),-1.2,1.2)}
-cv.addEventListener('contextmenu',e=>{if(jog.i>=0)e.preventDefault()});
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;const k=e.key.toLowerCase();
  if(k==='t'){if(jog.i>=0)jogSoltar();else if(S&&S.selIdx>=0)jogAssumir(S.selIdx);return}
  if(jog.i<0)return;
@@ -75,12 +74,12 @@ function jogQuadro(){
  if(S.jogIdx>=0)jog.ultimo=performance.now();
  const now=performance.now(),dt=Math.min(.1,(now-(jog.t||now))/1000);jog.t=now;const J=jog.J,t=jog.teclas;
  J.mx=(t.has('d')?1:0)-(t.has('a')?1:0);J.mz=(t.has('w')?1:0)-(t.has('s')?1:0);
- J.est=jogEstoc();J.def=jog.dir&&!jog.esq;
+ J.est=jogEstoc();J.def=jog.meio&&!jog.esq;
  // duplo clique: estocada curta sem o Alt (recolhe a ponta e empurra em 0,18 s, segura até 0,35 s)
  const tr=now-jog.rapida;if(jog.rapida&&tr<350){J.est=true;J.ext=-.12+.57*Math.min(1,tr/180)}else if(jog.rapida){jog.rapida=0;J.ext=.45}
  if(t.has('q'))jogOlha(1.8*dt);if(t.has('e'))jogOlha(-1.8*dt);
  // solto o botão, os braços voltam à guarda (a arma não fica pendurada no ar)
- if(!jog.esq&&!jog.dir&&!J.est){const k=Math.min(1,dt*2.5);J.cx-=J.cx*k;J.cy-=J.cy*k}
+ if(!jog.esq&&!jog.meio&&!J.est){const k=Math.min(1,dt*2.5);J.cx-=J.cx*k;J.cy-=J.cy*k}
  if(!J.est)J.ext=.45;
  const si=S.selInfo;
  if(si&&S.selIdx===jog.i){

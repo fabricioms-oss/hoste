@@ -43,7 +43,7 @@ body:not(.oculto) #busca{display:none}
 <label><input id="espacoPessoal" type="checkbox" style="width:auto"> Distância e esquiva</label>
 <label><input id="apoios" type="checkbox" style="width:auto"> Peso por pé (experimental, reinicia)</label><div id="sl"></div><label>armadura vermelhos <select id="a0"></select></label><label>armadura azuis <select id="a1"></select></label><label><input type="checkbox" id="cArc" style="width:auto"> mostrar arcos testados</label>
 <a href="tecnicas.html" style="display:block;margin:4px 0">ver cada técnica de perto →</a><button id="bRe">reiniciar</button><button id="bPa">pausa</button>
-<div style="margin-top:8px;opacity:.8">clique num soldado para ver os arcos que ele testa (verde = livre até o alvo, laranja = chega sem espaço para acelerar, vermelho = travado, amarelo = escolhido); as pancadas perto dele aparecem com a energia<br>arrastar: mover · roda: zoom · Q/E: girar<br><a href="exercitos.html">Exércitos · zoom e fichas</a><br><a href="massa.html">teste de massa (20 mil)</a></div></div>
+<div style="margin-top:8px;opacity:.8">clique num soldado para ver os arcos que ele testa (verde = livre até o alvo, laranja = chega sem espaço para acelerar, vermelho = travado, amarelo = escolhido); as pancadas perto dele aparecem com a energia<br>arrastar: mover · botão direito segurado: girar e inclinar a visão · roda: zoom · Q/E: girar<br><a href="exercitos.html">Exércitos · zoom e fichas</a><br><a href="massa.html">teste de massa (20 mil)</a></div></div>
 <form id="busca"><span id="resumo">Hoste · Preparando batalha</span>
 <input id="numero" type="number" min="1" required aria-label="Número do soldado" placeholder="Nº"><button>Localizar</button></form>
 <article id="ficha" hidden aria-labelledby="pessoa">
@@ -86,13 +86,13 @@ document.getElementById('c').addEventListener('webglcontextlost',e=>{
  e.preventDefault();avisarFalha('O navegador interrompeu os gráficos 3D.');
 });
 </script>
-<script src="corpo.js?v=sg13"></script>
-<script src="malha.js?v=sg13"></script>
-<script src="render.js?v=sg13"></script>
+<script src="corpo.js?v=gv1"></script>
+<script src="malha.js?v=gv1"></script>
+<script src="render.js?v=gv1"></script>
 <script>
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
-const W=new Worker('caixa-worker.js?v=sg13');
+const W=new Worker('caixa-worker.js?v=gv1');
 W.addEventListener('error',()=>avisarFalha('A simulação foi interrompida.'));
 // padrão escolhido pelo Fabricio (18/12): vermelhos só adaga, azuis só espada, sem armadura
 const P={porFileira:22,fileiras:5,col0:22,col1:22,fil0:5,fil1:5,espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disciplina:.65,empurra:1,lama:.25,flechas:0,arqueiros:0};
@@ -128,7 +128,7 @@ let S=null,novo=false;
 const fila=[];let deveAck=false;
 function pedeOutro(){if(deveAck&&fila.length<2){deveAck=false;W.postMessage({ack:1})}}
 function recomeca(){sangueLimpa();fila.length=0;pedeOutro()}
-</script><script src="painel.js?v=sg13"></script><script>
+</script><script src="painel.js?v=cam1"></script><script>
 'use strict';
 let inicial=true,ultimaVista='';
 W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}fila.push(m);deveAck=true;pedeOutro()};
@@ -183,6 +183,6 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  fr++;if(ft>.5){fps=fr/ft;fr=ft=0;hud.textContent=`FPS ${fps.toFixed(0)}   ${medeTexto()}   `+(S?S.hud:'')}
  requestAnimationFrame(loop)}
 resize();cam.zoom=7;cam.x=0;cam.z=0;requestAnimationFrame(loop);
-</script><script src="jogador.js?v=4"></script><button id="ui" title="mostrar/esconder painéis">☰</button>
+</script><script src="jogador.js?v=5"></script><button id="ui" title="mostrar/esconder painéis">☰</button>
 <script>{const b=document.getElementById('ui'),t=()=>document.body.classList.toggle('oculto');b.onclick=t;document.body.classList.add('oculto')}</script>
 <script src="visual.js?v=neutro1"></script></body></html>
