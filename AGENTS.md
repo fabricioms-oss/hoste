@@ -11,7 +11,7 @@ Responder em português do Brasil, direto. O `CLAUDE.md` descreve o jogo 2D (`js
 - Nada sincronizado ou repetido (quedas, golpes, andar). Sangue parece sangue na terra.
 
 ## Branches
-`claude/project-thread-09bhwe` reúne todos os branches da caixa de areia 3D até 24/12/2026; os outros `claude/project-thread-*` com `proto3d/` já estão contidos nele. `main` ainda não tem a caixa de areia. Ficaram de fora os branches antigos só do jogo 2D (`7cvknt`, `05zpx5`, `uvogee`, `zs7hvq`, `ntwtvk`). Antes de mexer: `git fetch` e merge; nunca force push.
+`main` reúne todos os branches da caixa de areia 3D até 24/12/2026; os `claude/project-thread-*` com `proto3d/` dessa data já estão contidos nele. Partir de `main`. Ficaram de fora os branches antigos só do jogo 2D (`7cvknt`, `05zpx5`, `uvogee`, `zs7hvq`, `ntwtvk`). Antes de mexer: `git fetch` e merge; nunca force push.
 
 ## Rodar
 Na raiz, `python3 -m http.server 8765` e abrir `http://localhost:8765/proto3d/`. Sem compilação nem dependências.
