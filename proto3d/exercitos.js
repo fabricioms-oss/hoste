@@ -29,7 +29,7 @@ for(let i=0;i<16;i++){
 }
 for(let i=0;i<20;i++){
  const p=sample(CLIPS.side,(i+.5)/20),M=bake(p).mdl;
- encaixeVisual(M,p);gravar(37+i,M);
+ ajustarHaste(M,p);gravar(37+i,M);
  gravar(77+i,bake(sample(CLIPS.fall,i/19)).mdl);
 }
 function nome(i){

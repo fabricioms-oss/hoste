@@ -94,6 +94,20 @@ function colunaPose(P){
  const tor=M4.mul(abd,M4.mul(M4.T(0,.2,0),M4.mul(M4.RY(tw*.7),M4.mul(M4.RX(fx*.45),M4.RZ(sd*.5)))));
  return {pel,abd,tor};
 }
+function ajustarHaste(M,p){
+ if(p.semAcha||p.hR||p.hL||p.hRb||p.hLb)return;
+ const A=M[12],d=A.slice(4,7),o=A.slice(12,15);
+ const a=M4.p(M[5],[0,-LB,0]),b=M4.p(M[7],[0,-LB,0]);
+ const v=sub(b,a),dist=len(v);
+ if(dist<.001)return;
+ // Ao trocar as mãos, a direção entre elas deixa de determinar o eixo.
+ const separacao=dot(v,d),peso=clampR((Math.abs(1-2*(p.troca||0))*.3-.03)/.12,0,1);
+ const eixo=sc(v,(separacao<0?-1:1)/dist);
+ const y=nrm(add(sc(d,1-peso),sc(eixo,peso)));
+ const z=ortho(A.slice(8,11),y,A.slice(0,3));
+ const centro=sc(add(a,b),.5),offset=clampR(dot(sub(centro,o),d),-.1+dist/2,1.52-dist/2);
+ M[12]=M4.B(crs(y,z),y,z,sub(centro,sc(y,offset)));
+}
 function bake(P){
  const {pel,abd,tor}=colunaPose(P);
  const neck=M4.mul(tor,M4.mul(M4.T(0,.28,0),M4.mul(M4.RY(clampR(P.nk||0,-ROM.nYaw,ROM.nYaw)),M4.RX(clampR((P.np||0),ROM.nExt,ROM.nFlex)*.5))));
@@ -225,6 +239,8 @@ function bake(P){
  um(P.sw,19,[.24,.1,-.04]);um(P.dg,20,[-.22,.07,.02]);um(P.ml,21,[.05,-.3,-.2]);um(P.arco,22,[0,0,-.18]);
  const tq=P.troca||0;   // troca: 0 = mão direita atrás, 1 = esquerda atrás (deslizam uma pela outra)
  [M[4],M[5]]=arm(-1,P.hRb||(P.hR?M4.p(tor,P.hR):add(G,sc(D,g2*tq))),[-.35,-.85,-.25],15);[M[6],M[7]]=arm(1,P.hLb||(P.hL?M4.p(tor,P.hL):add(G,sc(D,g2*(1-tq)))),[.35,-.85,-.25],16);
+ // A haste rígida acompanha os punhos alcançáveis após os limites de ombro e cotovelo.
+ if(haste&&!P.semAcha)ajustarHaste(M,P);
  // arma que o homem não carrega: some do desenho (escala zero); a física continua sem ela
  const Z0=BAKE_Z0,esc=[];if(P.semAcha)esc[12]=1;if(!P.ml&&!P.temMalho)esc[21]=1;if(P.semEspada)esc[19]=1;if(P.semAdaga)esc[20]=1;if(!P.arco)esc[22]=1;
  const mdl=M.map((m,b)=>esc[b]?Z0:m);   // matrizes no espaço do homem, prontas para a GPU (sem multiplicar pela pelve lá)

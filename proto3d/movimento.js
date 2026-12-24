@@ -168,19 +168,6 @@ function recuoCervical(M,ant,dt){
  return w;
 }
 
-// Depois da IK e da autocolisão, reconstrói apenas o acessório visual.
-// A origem acompanha a mão de referência, inclusive na troca de lado.
-function encaixeVisual(M,p){
- if(p.semAcha||p.hR||p.hL||p.hRb||p.hLb)return;
- const A=M[12],d=A.slice(4,7),o=A.slice(12,15);
- const a=M4.p(M[5],[0,-LB,0]),b=M4.p(M[7],[0,-LB,0]);
- const v=sub(b,a),dist=len(v);
- if(dist<.001)return;
- const y=sc(v,(dot(v,d)<0?-1:1)/dist);
- const z=ortho(A.slice(8,11),y,A.slice(0,3));
- const centro=sc(add(a,b),.5),offset=dot(sub(centro,o),d);
- M[12]=M4.B(crs(y,z),y,z,sub(centro,sc(y,offset)));
-}
 function poseVisual(m,p,r,t){
  const q=respostaLocal(m,p,t),M=q===p?r.mdl:bake(q).mdl;
  const ant=m.visual,dt=ant?t-ant.t:0;
@@ -189,7 +176,7 @@ function poseVisual(m,p,r,t){
  const volumes=[[M4.p(M[3],[0,.13,0]),.196],[M4.p(M[13],[0,.13,0]),.19],
   [M4.p(M[2],[0,.11,0]),.16],[M[1].slice(12,15),.16]];
  m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes,!m.down),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes,!m.down)};
- encaixeVisual(M,q);
+ ajustarHaste(M,q);
  m.visual.cervical=recuoCervical(M,ant&&ant.cervical,dt);
  return M;
 }
