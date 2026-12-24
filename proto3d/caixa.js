@@ -40,7 +40,7 @@ function novo(team,x,z,yaw,rank){return{team,x,z,vx:0,vz:0,yaw,rank,az:0,el:OMBR
  autorQueda:_,senta:_,firme:_,ajoelha:_,recupera:_,velQueda:_,giroSolo:_,roll0:_,queda:_,ladoQ:_,qv:_,qT:_,giro:_,tq:_,vPe:_,npoca:_,pocaAc:_,rDist:_,
  hBase:_,desvioPiso:_,pasT:_,pasL:_,terra:_,obito:_,_ap:_,puxadoPor:_,resgata:_,f0:_,resT:_,res0:_,resIni:_,arrTipo:_,cph:_,peSujo:_,resCd:_,levDur:_,
  lx:_,lz:_,lyaw:_,posBatalha:_,destino:_,toque:_,ultimo:_,apC:_,_nu:_,semEsp:_,tAp:_,tLivre:_,chuva:_,hz:_,arq:_,arm:_,arqFase:_,tArco:_,semMalho:_,
- massa:_,mata:_,mataG:_,mataModo:_,matador:_,soltouAcha:_,fis:_,fisM:_,fisSai:_,_cbF:_,jog:_,J:_,jogAgN:_,jogRearma:_,pega:_,qvx:_,qvz:_,qyaw:_,
+ massa:_,mata:_,mataG:_,mataModo:_,matador:_,soltouAcha:_,fis:_,fisM:_,fisU:_,fisSai:_,_cbF:_,jog:_,J:_,jogAgN:_,jogRearma:_,pega:_,qvx:_,qvz:_,qyaw:_,
  apoio:_}}
 // Cotas inteiras pelo método dos maiores restos, sem viés de fileira.
 function distribuirEquipamentos(grupo,percentuais){

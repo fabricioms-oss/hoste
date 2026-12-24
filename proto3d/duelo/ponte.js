@@ -7,8 +7,8 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=teto1';
-import * as IA from './ia.js?v=teto1';
+import * as F from './fisica.js?v=nucleos1';
+import * as IA from './ia.js?v=nucleos1';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
 const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombra: só quem um corpo físico alcança (braço + arma mais longa ≈ 2,4 m)   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
@@ -130,13 +130,14 @@ export async function criarPonte(RAPIER,api){
  const ocupado=m=>!m.jog&&!!(m.resgata||m.mata||m.ajoelha);
  let ms=0;
  return{M,fis,get ms(){return ms},
-  passo(dt){const t0=performance.now(),men=api.men(),G=api.grupo?api.grupo():0,c=centro(),ve=api.visao?api.visao():null,T=G||ve;
+  passo(dt){const t0=performance.now(),men=api.men(),G=api.grupo?api.grupo():0,c=centro(),ve=api.visao?api.visao():null,MD=api.mandados?api.mandados():null,T=G||ve||MD;   // MD: a escolha vem pronta de fora (corpo-worker.js)
    // ve: com a câmera perto, todo homem de pé que aparece na tela é corpo físico, sem clique (com folga na borda para sair), até o
    // teto de quantos cabem em tempo real (api.teto): primeiro quem luta, do centro da tela para fora. G: teste com um grupo fixo de G homens. Sem nenhum dos dois, só quem está em volta do escolhido.
    for(const m of fis.keys()){m.qvx=m.vx;m.qvz=m.vz;m.qyaw=m.yaw}   // o que a caixa quer deste homem (formação, avanço, fuga)
    // quem entra e quem sai (com folga para ninguém ficar entrando e saindo)
-   for(const m of[...fis.keys()])if(!men.includes(m)||!G&&ocupado(m)||!G&&!(ve&&ve(m,1.5))&&(!c||Math.hypot(m.x-c.x,m.z-c.z)>R_SAI||!m.jog&&!m.down&&(m.flee||!inimigoPerto(m,4.5))))sair(m);   // sem inimigo por perto não há luta: volta para a caixa
-   if(G){if(fis.size<G){const L=men.filter(m=>!m.fis&&!m.down&&!m.flee).map(m=>{let d=1e9;for(const o of men)if(o.team!==m.team&&!o.down)d=Math.min(d,Math.hypot(o.x-m.x,o.z-m.z));return[d,m]}).sort((a,b)=>a[0]-b[0]);
+   for(const m of[...fis.keys()])if(MD?!MD.has(m):!men.includes(m)||!G&&ocupado(m)||!G&&!(ve&&ve(m,1.5))&&(!c||Math.hypot(m.x-c.x,m.z-c.z)>R_SAI||!m.jog&&!m.down&&(m.flee||!inimigoPerto(m,4.5))))sair(m);   // sem inimigo por perto não há luta: volta para a caixa
+   if(MD){for(const m of MD)if(!m.fis)entrar(m)}
+   else if(G){if(fis.size<G){const L=men.filter(m=>!m.fis&&!m.down&&!m.flee).map(m=>{let d=1e9;for(const o of men)if(o.team!==m.team&&!o.down)d=Math.min(d,Math.hypot(o.x-m.x,o.z-m.z));return[d,m]}).sort((a,b)=>a[0]-b[0]);
      for(const[,m]of L){if(fis.size>=G)break;entrar(m)}}}
    else if(ve){const teto=api.teto(),pr=m=>m.jog?-1e3:m.down?1e3:ve.dist(m)+(m.flee||!inimigoPerto(m,3)?100:0);
     let cand=men.filter(m=>!m.fis&&!m.down&&!ocupado(m)&&ve(m,.4));if(cand.length){cand=cand.map(m=>[pr(m),m]).sort((a,b)=>a[0]-b[0]);
