@@ -4,7 +4,7 @@
 // botão esquerdo segurado + mouse: as mãos e a arma seguem o mouse; a direção e a velocidade do movimento fazem o golpe
 //   (de cima, de lado, de baixo), com a força, o torque, o fôlego e as feridas do homem (física em caixa.js)
 // Alt segurado + esquerdo: estocada (mouse para frente empurra a ponta, para trás puxa) · botão do meio segurado: defesa
-// 1 2 3 4: acha, espada, adaga, malho · Shift corre · Z trava no inimigo · F lâmina/martelo · Esc ou T devolve o soldado
+// 1 2 3 4 5: acha, espada, adaga, malho, lança e escudo · Shift corre · Z trava no inimigo · F lâmina/martelo · Esc ou T devolve o soldado
 // do Half Sword: duplo clique esquerdo = estocada rápida · R pegada curta (meia-espada, meia-haste, malho curto, adaga no pomo)
 // X troca a mão da frente na acha · G agarra com a mão esquerda a gola ou a arma de quem estiver ao alcance (G de novo solta)
 const jog={i:-1,J:{cx:0,cy:0,est:false,ext:.45,mart:false,mx:0,mz:0,corre:false,yaw:0,trava:false,curta:false,troca:false,agarraN:0},teclas:new Set(),
@@ -62,7 +62,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
  else if(k==='x'&&!e.repeat)jog.J.troca=!jog.J.troca;
  else if(k==='g'&&!e.repeat)jog.J.agarraN=(jog.J.agarraN+1)%1000;
  else if(e.key==='Alt'){jog.alt=true;e.preventDefault()}
- else if('1234'.includes(k)&&k.length===1)jog.J.arma=['acha','espada','adaga','malho'][+k-1];
+ else if('12345'.includes(k)&&k.length===1)jog.J.arma=['acha','espada','adaga','malho','lanca'][+k-1];
  else if(e.key==='Shift')jog.J.corre=true;
  if('wasdqe1234rxg'.includes(k)&&k.length===1){jog.teclas.add(k);e.stopImmediatePropagation();e.preventDefault()}},true);
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();jog.teclas.delete(k);if(e.key==='Shift')jog.J.corre=false;if(e.key==='Alt'){jog.alt=false;e.preventDefault()}});

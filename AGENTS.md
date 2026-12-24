@@ -43,6 +43,6 @@ Na raiz, `python3 -m http.server 8765` e abrir `http://localhost:8765/proto3d/`.
 ## Pendente
 - No chão, cotovelo, joelho ou pé do corpo físico às vezes salta 20 a 40 cm num passo.
 - Fabricio ainda não avaliou: golpe de corpo inteiro com espada e adaga, troca do corpo leve para o físico, quedas e levantar, olhar de quem foge, comandos de grupo.
-- Não há escudos nem lanças: Parede é ombro a ombro e Falange não supera Defender.
+- Lança e escudo (hoplita): só a ordem Falange e a composição "Lança e escudo" armam alguém com eles. A cabeça fica sem proteção e o flanco da linha é o ponto fraco. Parede continua ombro a ombro, com a arma que cada um tem.
 - Desempenho: com 500 homens a simulação é o gargalo, não a GPU. O corpo físico só cabe em parte dos homens na tela.
 - Disciplina: na bateria histórica a profundidade da formação ainda vira só reserva.
