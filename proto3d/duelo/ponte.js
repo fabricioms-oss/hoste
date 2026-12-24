@@ -7,8 +7,8 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=gv1';
-import * as IA from './ia.js?v=gv1';
+import * as F from './fisica.js?v=cam1';
+import * as IA from './ia.js?v=cam1';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
 const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombra: só quem um corpo físico alcança (braço + arma mais longa ≈ 2,4 m)   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
@@ -128,20 +128,23 @@ export async function criarPonte(RAPIER,api){
  function centro(){const j=api.jogador(),s=api.sel();const c=j&&!j.down?j:s&&!s.down?s:null;return c}
  let ms=0;
  return{M,fis,get ms(){return ms},
-  passo(dt){const t0=performance.now(),men=api.men(),G=api.grupo?api.grupo():0,c=centro();   // G: teste com um grupo de G homens sempre em corpo físico, sem escolher ninguém
+  passo(dt){const t0=performance.now(),men=api.men(),G=api.grupo?api.grupo():0,c=centro(),ve=api.visao?api.visao():null,T=G||ve;
+   // ve: com a câmera perto, todo homem de pé que aparece na tela é corpo físico, sem clique e sem limite de quantos (com folga
+   // na borda para sair). G: teste com um grupo fixo de G homens. Sem nenhum dos dois, só quem está em volta do escolhido.
    for(const m of fis.keys()){m.qvx=m.vx;m.qvz=m.vz;m.qyaw=m.yaw}   // o que a caixa quer deste homem (formação, avanço, fuga)
    // quem entra e quem sai (com folga para ninguém ficar entrando e saindo)
-   for(const m of[...fis.keys()])if(!men.includes(m)||!G&&(!c||Math.hypot(m.x-c.x,m.z-c.z)>R_SAI||!m.jog&&!m.down&&(m.flee||!inimigoPerto(m,4.5))))sair(m);   // sem inimigo por perto não há luta: volta para a caixa
+   for(const m of[...fis.keys()])if(!men.includes(m)||!G&&!(ve&&ve(m,1.5))&&(!c||Math.hypot(m.x-c.x,m.z-c.z)>R_SAI||!m.jog&&!m.down&&(m.flee||!inimigoPerto(m,4.5))))sair(m);   // sem inimigo por perto não há luta: volta para a caixa
    if(G){if(fis.size<G){const L=men.filter(m=>!m.fis&&!m.down&&!m.flee).map(m=>{let d=1e9;for(const o of men)if(o.team!==m.team&&!o.down)d=Math.min(d,Math.hypot(o.x-m.x,o.z-m.z));return[d,m]}).sort((a,b)=>a[0]-b[0]);
      for(const[,m]of L){if(fis.size>=G)break;entrar(m)}}}
+   else if(ve){for(const m of men)if(!m.fis&&!m.down&&ve(m,.4))entrar(m)}
    else if(c){const cand=men.filter(m=>!m.fis&&!m.down&&Math.hypot(m.x-c.x,m.z-c.z)<R_ENTRA&&(m.jog||!m.flee&&inimigoPerto(m,3))).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z));
     if(c===api.jogador()&&!c.fis&&cand.includes(c)){cand.splice(cand.indexOf(c),1);cand.unshift(c)}
     for(const m of cand){if(fis.size>=MAX)break;entrar(m)}}
    // sombras dos homens da caixa por perto (corpo cinemático que anda com eles)
    // distância até o corpo físico mais perto: longe disso nenhuma arma física chega, e a sombra só custaria passo de física
    const fl=[...fis.keys()],perto=m=>{let d=1e9;for(const f of fl){const e=Math.hypot(m.x-f.x,m.z-f.z);if(e<d)d=e}return d};
-   for(const m of[...sombras.keys()])if(m.fis||!men.includes(m)||m.down||!c&&!G||perto(m)>R_SOMBRA_SAI)tiraSombra(m);
-   if((c||G)&&fl.length)for(const m of men)if(!m.fis&&!m.down&&(G||Math.abs(m.x-c.x)<R_SAI+R_SOMBRA&&Math.abs(m.z-c.z)<R_SAI+R_SOMBRA)&&(sombras.has(m)||perto(m)<R_SOMBRA)){const s=sombra(m);
+   for(const m of[...sombras.keys()])if(m.fis||!men.includes(m)||m.down||!c&&!T||perto(m)>R_SOMBRA_SAI)tiraSombra(m);
+   if((c||T)&&fl.length)for(const m of men)if(!m.fis&&!m.down&&(T||Math.abs(m.x-c.x)<R_SAI+R_SOMBRA&&Math.abs(m.z-c.z)<R_SAI+R_SOMBRA)&&(sombras.has(m)||perto(m)<R_SOMBRA)){const s=sombra(m);
     {const p=s.b.translation(),ex=m.x-p.x,ez=m.z-p.z;if(ex*ex+ez*ez>.25)s.b.setTranslation({x:m.x,y:0,z:m.z},true);   // longe demais (a caixa empurrou forte): pula
      s.b.setRotation({x:0,y:Math.sin(m.yaw/2),z:0,w:Math.cos(m.yaw/2)},true);s.b.setLinvel({x:(m.vx||0)+ex/dt*.5,y:0,z:(m.vz||0)+ez/dt*.5},true)}
     if(!s.cols.length&&perto(m)<1.9)s.criaCaixas();else if(s.cols.length)poeCaixas(s,m);
@@ -149,6 +152,7 @@ export async function criarPonte(RAPIER,api){
     if(m.seg){const a=m.seg[0],b=m.seg[1],d=sub(b,a),L=len(d);if(L>.05){const y=sc(d,1/L),q=F.osso(sc(y,-1),[0,0,1]);
      s.hb.setNextKinematicTranslation({x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:(a[2]+b[2])/2});s.hb.setNextKinematicRotation({x:q[0],y:q[1],z:q[2],w:q[3]});s.hc.setHalfHeight(Math.max(.01,L/2-.02))}}}
    for(const[m,h]of fis)controle(m,h,dt);
+   M.world.numSolverIterations=T?4:8;   // com dezenas de homens, metade das voltas do solver (pegada e juntas seguram igual) tira ~1/4 do custo
    if(fis.size)F.passo(M,dt,SUB);
    for(const h of fis.values())soltaPresa(h,dt);
    // de volta para a caixa: lugar, velocidade e rumo pela pelve; ossos do desenho e caixas de colisão pelos segmentos
