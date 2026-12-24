@@ -125,7 +125,7 @@ function colisorDe(R,f){return f[0]==='b'?R.ColliderDesc.cuboid(f[1],f[2],f[3]):
 export function criarHomem(M,{x=0,z=0,yaw=0,time=0,arma='espada',forca=1}={}){
  const R=M.RAPIER,w=M.world,rq=Q.yaw(yaw),h={time,yaw,forca,b:{},j:{},col:{},M,
   vida:{cabeca:0,tronco:0,bracoD:0,bracoE:0,pernaD:0,pernaE:0},consc:1,folego:1,equil:1,caido:0,
-  I:{},anc:{},alvoMao:[-.1,1.25,.45],quer:{vx:0,vz:0,yaw},pes:null,arma:null,mostra:{}};
+  transferencia:0,olharV:0,I:{},anc:{},alvoMao:[-.1,1.25,.45],quer:{vx:0,vz:0,yaw},pes:null,arma:null,mostra:{}};
  const grupo=time?0x0002:0x0001;
  for(const n of NOMES){const s=SEG[n],p=add([x,0,z],Q.rot(rq,s.p));
   const b=w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...p).setRotation(o4(rq)).setLinearDamping(.05).setAngularDamping(.8).setCanSleep(false));
@@ -283,7 +283,10 @@ export function controlar(M,h,dt){
  for(let i=0;i<3;i++){h.vAlvo[i]+=((mao[i]-h._m0[i])/dt-h.vAlvo[i])*k}h._m0=mao.slice();
  const va=h.vAlvo,G=mao[0]*1.1+(h.giroExtra||0)+.2*(h.viraCab||0),Gd=va[0]*1.1,cl=x=>Math.max(-1,Math.min(1,x));
  const pressa=Math.min(1,Math.max(0,(len(va)-1.2)/3));h.pressa=pressa;   // 0 parado … 1 golpe com tudo
- const inc=Math.max(-.25,Math.min(.4,(mao[2]-.4)*.5+(1.25-mao[1])*.25+.12*pressa))+(h.curva||0)*(1-.6*pressa);   // curva: dor e medo dobram o tronco   // no golpe o peso vai à frente
+ // Transferência rápida no ataque, retorno mais lento à base de guarda.
+ const alvoCarga=Math.max(-.45,Math.min(.9,.22*va[2]+.35*pressa*(va[2]>-.5?1:0)));
+ h.transferencia+=(alvoCarga-h.transferencia)*(1-Math.exp(-dt*(Math.abs(alvoCarga)>Math.abs(h.transferencia)?24:11)));
+ const inc=Math.max(-.25,Math.min(.4,(mao[2]-.4)*.5+(1.25-mao[1])*.25+.09*pressa+.05*h.transferencia))+(h.curva||0)*(1-.6*pressa);   // curva: dor e medo dobram o tronco   // no golpe o peso vai à frente
  const qPel=Q.mul(qy,Q.axis([0,1,0],cl(G+Gd*.10)*.55));
  const qVen=Q.mul(qy,Q.mul(Q.axis([0,1,0],cl(G+Gd*.05)*.78),Q.axis([1,0,0],inc*.5)));
  // contrapeso: nos cortes fortes o tronco se inclina contra o lado para onde a mão vai (o peso do corpo equilibra o da
@@ -302,7 +305,8 @@ export function controlar(M,h,dt){
  // onde corre, com olhadas rápidas por cima do ombro (h.viraCab)
  const yT=Math.atan2(fw[0],fw[2]),aC=Math.atan2(alvoV[0],alvoV[2])-yT,rC=Math.atan2(Math.sin(aC),Math.cos(aC)),alC=h.foge?(h.viraCab||0):Math.abs(rC)>2?0:Math.max(-1.15,Math.min(1.15,rC));
  h.cabY=(h.cabY||0)+Math.max(-7*dt,Math.min(7*dt,(alC-(h.cabY||0))*Math.min(1,dt*14)));const yc=yT+h.cabY,arf=h.foge||Math.abs(rC)>2?.05:-Math.atan2(alvoV[1],Math.hypot(alvoV[0],alvoV[2]));
- if(!X.cabeca)musculo(h,'cabeca',Q.mul(Q.yaw(yc),Q.axis([1,0,0],Math.max(-.4,Math.min(.5,arf)))),dt,h.olhar?1.6:1);
+ h.olharV+=(Math.max(-.4,Math.min(.5,arf))-h.olharV)*(1-Math.exp(-dt*(h.olhar?23:12)));
+ if(!X.cabeca)musculo(h,'cabeca',Q.mul(Q.yaw(yc),Q.axis([1,0,0],h.olharV)),dt,h.olhar?1.6:1);
  // 2) a pelve é segurada pelas pernas no chão: força vertical (altura), horizontal (andar) e torque (ficar em pé),
  //    com a reação aplicada nos pés de apoio. Sem pé no chão, nada disso existe e o corpo cai.
  const mT=massaTotal(h),fPer=sustenta(h)*lev;
@@ -311,12 +315,22 @@ export function controlar(M,h,dt){
   let Fy=mT*9.81*.92+ePos*mT*90-pv[1]*mT*14;Fy=Math.max(0,Math.min(mT*9.81*1.6*fPer,Fy));
   // troca de peso e passo: no golpe o quadril vai junto com a mão (à frente quando ela vai à frente, um pouco atrás quando
   // arma para trás); os pés acompanham pelo planejador de passos, e o corpo desce um pouco (joelhos cedem para dar a base)
-  const ida=Math.max(-.45,Math.min(.9,.22*h.vAlvo[2]+.35*h.pressa*(h.vAlvo[2]>-.5?1:0)));
+  const ida=h.transferencia;
   const corre=h.quer.corre?1:0,vmax=(corre?3.2:1.4+ida)*fPer,vq=clampLen([h.quer.vx+fw[0]*ida,0,h.quer.vz+fw[2]*ida],vmax);
   // centro de massa acima do meio dos pés: o corpo inclina para frear ou acelerar, como de verdade
   let F=[(vq[0]-pv[0])*mT*5,0,(vq[2]-pv[2])*mT*5];F=clampLen(F,mT*9.81*.5*fPer);
   const Ft=[F[0],Fy,F[2]];pel.applyImpulse(o3(sc(Ft,dt)),true);
-  for(const l of apoio)b['pe'+l].applyImpulse(o3(sc(Ft,-dt/apoio.length)),true);
+  // Projeta o peso entre os contatos. As duas reações somam a força da pelve.
+  let direita=1;
+  if(apoio.length===2){
+   const d=h.pes.D.p,e=h.pes.E.p,dx=d[0]-e[0],dz=d[2]-e[2];
+   const x=pp[0]+fw[0]*ida*.09,z=pp[2]+fw[2]*ida*.09;
+   direita=Math.max(.15,Math.min(.85,((x-e[0])*dx+(z-e[2])*dz)/(dx*dx+dz*dz||1)));
+  }
+  for(const l of apoio){
+   const carga=apoio.length===1?1:l==='D'?direita:1-direita;
+   b['pe'+l].applyImpulse(o3(sc(Ft,-dt*carga)),true);
+  }
   // equilíbrio: torque que põe a pelve em pé e no rumo. Não vai para os pés (a sola de 26 cm não segura esse torque e o pé
   // viraria); no corpo de verdade é tornozelo + quadril + passo. Aqui é a "capacidade de equilíbrio", que golpe e tropeço
   // tiram. Sem pé no chão, zero.
