@@ -26,7 +26,7 @@ Clique na tela para prender o mouse. Nada é animação: os músculos têm forç
 import * as THREE from 'three';
 import RAPIER from './vendor/rapier.mjs';
 import * as F from './fisica.js?v=5';
-import * as IA from './ia.js?v=5';
+import * as IA from './ia.js?v=6';
 const qs=new URLSearchParams(location.search);
 try{await RAPIER.init()}catch(e){document.getElementById('carrega').textContent='A física (WebAssembly) não abriu neste navegador: '+e.message;throw e}
 document.getElementById('carrega').remove();
