@@ -7,8 +7,8 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=ml4';
-import * as IA from './ia.js?v=ml4';
+import * as F from './fisica.js?v=dor5';
+import * as IA from './ia.js?v=dor5';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
 const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombra: só quem um corpo físico alcança (braço + arma mais longa ≈ 2,4 m)   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
@@ -51,16 +51,25 @@ export async function criarPonte(RAPIER,api){
   for(const k of Object.keys(pose))if(!pose[k].every(v=>v.every(Number.isFinite))){if(!poseSegmentos.aviso){poseSegmentos.aviso=1;console.warn('pose inválida em',k,m.chao,m.st)}delete pose[k]}
   return pose}
 
+ // a arma dos outros bate no corpo como ele é desenhado (as caixas da malha, presas aos segmentos e sem massa), não só nas
+ // formas da física, mais estreitas: sem isso a lâmina entrava na carne antes de tocar em algo. Cada homem físico tem um
+ // bit próprio para a arma dele não travar nas próprias caixas.
+ const BITS=[5,6,7,8,9,10,11,12,13,14].map(b=>1<<b),TODOS=BITS.reduce((a,b)=>a|b,0);
+ function caixasNoCorpo(h){const uso=new Set([...fis.values()].map(o=>o.bit)),bit=h.bit=BITS.find(b=>!uso.has(b));h.gArma=((0x0009|bit)<<16)|0xFFFF;
+  if(h.arma)for(const c of h.arma.cols)c.setCollisionGroups(h.gArma);
+  for(const k of api.CBOX){const e=MAPA.find(e=>e[1]===k.b);if(!e)continue;const[n,,o,ky]=e;
+   const c=M.world.createCollider(RAPIER.ColliderDesc.cuboid(k.h[0],k.h[1]*ky,k.h[2]).setTranslation(o[0]+k.c[0],o[1]+k.c[1]*ky,o[2]+k.c[2]).setDensity(0).setFriction(.5).setCollisionGroups((0x0010<<16)|(TODOS&~bit)),h.b[n]);
+   M.porColisor.set(c.handle,{h,seg:n});(h.caixas=h.caixas||[]).push(c.handle)}}
  function entrar(m){const pose=poseSegmentos(m),h=F.criarHomemPose(M,{x:m.x,z:m.z,yaw:m.yaw,time:m.team,arma:tipoArma(m)},pose,[m.vx||0,0,m.vz||0]);
   m.qvx=m.vx||0;m.qvz=m.vz||0;m.qyaw=m.yaw;   // quem entra já fugindo precisa do rumo neste mesmo passo (sem isto: NaN)
-  h.m=m;h.t0=M.t;h.armaTipo=tipoArma(m);h.ia=IA.novaIA(h,null,{nivel:.6});h.armadura=api.armDe(m);fis.set(m,h);m.fis=h}
- function sair(m){const h=fis.get(m);if(!h)return;F.remover(M,h);fis.delete(m);m.fis=null;if(m.fisM)m.fisSai={M:m.fisM,t:api.simT()};m.fisM=null;m._cbF=null;m.seg=null}
+  h.m=m;h.t0=M.t;h.armaTipo=tipoArma(m);caixasNoCorpo(h);h.ia=IA.novaIA(h,null,{nivel:.6});h.armadura=api.armDe(m);fis.set(m,h);m.fis=h}
+ function sair(m){const h=fis.get(m);if(!h)return;for(const c of h.caixas||[])M.porColisor.delete(c);F.remover(M,h);fis.delete(m);m.fis=null;if(m.fisM)m.fisSai={M:m.fisM,t:api.simT()};m.fisM=null;m._cbF=null;m.seg=null}
  function poeCaixas(s,m){const B=api.bake(api.poseDe(m)).M;api.CBOX.forEach((k,i)=>{const b=B[k.b],c=k.c,p=[0,1,2].map(j=>b[j]*c[0]+b[4+j]*c[1]+b[8+j]*c[2]+b[12+j]),q=quatDe(b);
   if(!p.every(Number.isFinite)||!q.every(Number.isFinite))return;s.cols[i].setTranslationWrtParent({x:p[0],y:p[1],z:p[2]});s.cols[i].setRotationWrtParent({x:q[0],y:q[1],z:q[2],w:q[3]})})}
  // arma entalada entre corpos esticaria a pegada (a espada "voa" e volta para a mão): se a mão começa a se separar do punho,
  // a arma deixa de tocar os homens da caixa até a pegada fechar
  function soltaPresa(h,dt){const a=h.arma;if(!a)return;const q=q4(a.b.rotation()),p=v3(a.b.translation()),d=len(sub(v3(h.b.maoD.translation()),add(p,Q.rot(q,[0,a.A.peg[1],0]))));
-  if(d>.03)a.livre=.12;else if(a.livre>0)a.livre-=dt;const l=a.livre>0;if(l!==!!a.semCaixa){a.semCaixa=l;for(const c of a.cols)c.setCollisionGroups(l?F.G_ARMA_LIVRE:F.G_ARMA)}}
+  if(d>.03)a.livre=.12;else if(a.livre>0)a.livre-=dt;const l=a.livre>0;if(l!==!!a.semCaixa){a.semCaixa=l;for(const c of a.cols)c.setCollisionGroups(l?F.G_ARMA_LIVRE:h.gArma)}}
  // sombra: corpo dinâmico de 76 kg sem giro e sem gravidade, levado para onde a caixa põe o homem pela velocidade (não por
  // teletransporte: corpo cinemático empurra com massa infinita e arremessa braço e arma que estejam encostados nele)
  function sombra(m){let s=sombras.get(m);if(s)return s;const R=RAPIER,b=M.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(m.x,0,m.z).lockRotations().setGravityScale(0).enabledTranslations(true,false,true).setLinearDamping(0).setCanSleep(false));
