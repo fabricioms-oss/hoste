@@ -72,7 +72,7 @@ export const ARMAS={
  // medidas iguais às armas desenhadas no Hoste (corpo.js): osso = ponto da arma (do pomo/conto) onde fica a origem do osso
  // do desenho; alc = distância de luta; uma = só a mão direita segura
  espada:{nome:'espada longa',guarda:{m:[-.04,1.12,.36],d:[0,.75,.66]},m:1.42,L:1.085,peg:[.06,.2],cm:.3,col:[{f:['b',.012,.1,.012],y:.125},{f:['b',.1,.012,.015],y:.285,guarda:1},{f:['b',.022,.39,.004],y:.695,gume:1}],ponta:1.085,osso:.225,alc:1.5,Emax:160},
- acha:{nome:'acha de armas',guarda:{m:[-.1,1.12,.42],d:[-.25,.55,.8]},m:2.5,L:1.75,peg:[.55,1.05],cm:1.15,col:[{f:['c',.7,.018],y:.85},{f:['b',.02,.1,.06],y:1.63,gume:1,cabeca:1},{f:['b',.012,.06,.02],y:1.72,ponta:1}],ponta:1.75,osso:.13,alc:1.7,Emax:260},
+ acha:{nome:'acha de armas',guarda:{m:[-.04,1.12,.42],d:[-.26,.5,.83]},m:2.5,L:1.75,peg:[.55,1.05],cm:1.15,col:[{f:['c',.7,.018],y:.85},{f:['b',.02,.1,.06],y:1.63,gume:1,cabeca:1},{f:['b',.012,.06,.02],y:1.72,ponta:1}],ponta:1.75,osso:.13,alc:1.7,Emax:260},
  adaga:{nome:'adaga rondel',guarda:{m:[-.12,1.15,.36],d:[0,.25,.97]},m:.35,L:.44,peg:[0,.09],uma:1,cm:.16,col:[{f:['b',.012,.05,.012],y:.06},{f:['b',.035,.008,.035],y:.13,guarda:1},{f:['b',.011,.15,.004],y:.29,ponta:1}],ponta:.44,osso:.09,alc:.95,Emax:110},
  malho:{nome:'malho',guarda:{m:[-.1,1.12,.38],d:[-.2,.7,.6]},m:2.2,L:1.06,peg:[.05,.35],cm:.85,col:[{f:['c',.45,.018],y:.47},{f:['b',.05,.08,.065],y:.98,cabeca:1}],ponta:1.06,osso:0,alc:1.4,Emax:240},
 };
@@ -304,9 +304,14 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
   const emb=Math.min(1,Math.max(0,(len(vPp)-3)/5));if(emb>0)y=nrm(add(sc(ya,emb*.8),sc(y,1-emb*.8)));
   // parada (sem pressa e sem giro), o fio fica onde está: virar o fio "para o arco" com a lâmina quieta faz o punho caçar
   // um alvo que muda a cada passo e a ponta tremer (era o balanço de 60 cm parado)
-  const quieta=(h.pressa||0)<.1&&len(w)<2.5;
-  let e=len(vPp)>3?vPp:h.fio?Q.rot(qy,h.fio):quieta?atual:dot(ya,y)<.95?sub(sc(y,dot(ya,y)),ya):len(w)>4?cross(w,ya):Q.rot(qy,[0,-.5,1]);
-  e=sub(e,sc(y,dot(e,y)));if(len(e)<.05)e=sub(atual,sc(y,dot(atual,y)));e=nrm(e);if(a.tipo!=='acha'&&dot(e,atual)<0)e=sc(e,-1);
+  // acha e malho (massa da cabeça fora do eixo): só viram o fio quando embaladas ou armando; fora disso ele fica onde está,
+  // senão cada empurrão da multidão mudava o alvo e a haste rolava sem parar na mão
+  const quieta=z0?!(len(vPp)>3)&&!h.fio:(h.pressa||0)<.1&&len(w)<2.5;
+  // (onde está = onde estava quando parou, guardado no rumo do corpo: seguir o "atual" deixava o giro em torno da haste
+  // solto, sem músculo, e a acha rolava 300 °/s parada na mão)
+  if(quieta&&z0){if(!h.fioQ)h.fioQ=Q.rot(Q.conj(qy),atual)}else h.fioQ=null;
+  let e=len(vPp)>3?vPp:h.fio?Q.rot(qy,h.fio):quieta?(h.fioQ?Q.rot(qy,h.fioQ):atual):dot(ya,y)<.95?sub(sc(y,dot(ya,y)),ya):len(w)>4?cross(w,ya):Q.rot(qy,[0,-.5,1]);
+  e=sub(e,sc(y,dot(e,y)));if(len(e)<.05)e=sub(atual,sc(y,dot(atual,y)));e=nrm(e);if((a.tipo!=='acha'||(h.pressa||0)<.5)&&dot(e,atual)<0)e=sc(e,-1);   // a acha só vira a lâmina (180°) para golpear; fora do golpe lidera o lado que já está na frente (o martelo/esporão de trás também bate)
   const x=z0?cross(y,e):e;
   const qW=Q.base(x,y,cross(x,y));musculo(h,'maoD',Q.mul(qW,Q.conj(a.relD)),dt);
   if(!temMao(h,'E'))return}
