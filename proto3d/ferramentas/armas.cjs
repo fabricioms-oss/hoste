@@ -10,7 +10,7 @@ await Function('cfg',src+'\nreturn ('+teste.toString()+')(cfg)')({R,Pn,Q:Pn?(awa
 async function teste(cfg){
  const T={q:0,fura:0,furaIni:0,furaAmi:0,parado:0,ep:0,epFant:0,epDur:0,mao:[],maoE:[],salto:0,ms:0,passos:0,golpes:0,acertos:0,amigos:0,aparos:0,caidos:[],fim:[],E:[],dur:{},estados:{}};
  for(const s0 of cfg.sem){let seed=s0*7919;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  Object.assign(P,{porFileira:cfg.col,fileiras:5,colT:[cfg.col,cfg.col],filT:[5,5],espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disc:[.65,.65],empurra:1,lama:.25,flechas:0,arqueiros:0,espacoPessoal:true,composicao:[[0,0,100,0],[0,100,0,0]]});
+  Object.assign(P,{porFileira:cfg.col,fileiras:5,colT:[cfg.col,cfg.col],filT:[5,5],espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disc:[.65,.65],empurra:1,lama:.25,flechas:0,arqueiros:0,espacoPessoal:true,composicao:process.env.COMP?JSON.parse(process.env.COMP):[[0,0,100,0],[0,100,0,0]]});
   resetCaixa();prepararFichas();sel=null;const ponte=cfg.R?await cfg.Pn.criarPonte(cfg.R,{men:()=>men,stats:()=>stats,jogador:()=>null,sel:()=>sel,simT:()=>simT,CBOX,bake,poseDe,toW,ferir:(...a)=>ferir(...a),evento,armDe,vontadeJog,jogRumo}):null;let fisN=0;
   const fer0=ferir;ferir=function(o,m,c,tipo,E,...r){if(m&&m.sa){m._hitT=simT;if(m.fis&&m.sa.tipo==='espada'){T.ft=T.ft||{};T.ft[tipo]=(T.ft[tipo]||0)+1}if(m.sa.tipo==='espada'&&tipo==='corte'&&m.sa.vb&&!m.fis&&len(m.sa.vb)>1){const x=bake(poseDe(m)).mdl[19].slice(0,3);(T.fio||(T.fio=[])).push(Math.acos(Math.min(1,Math.abs(dot(nrm(m.sa.vb),x))))*57.3)}T.E.push(E);((T.Ea||(T.Ea={}))[m.sa.tipo+' '+tipo]||(T.Ea[m.sa.tipo+' '+tipo]=[])).push(E)}return fer0(o,m,c,tipo,E,...r)};
   const ant=new Map(),ep=new Map();
@@ -21,9 +21,9 @@ async function teste(cfg){
     const cb={};cb.x=m.x;cb.z=m.z;cb.yaw=m.yaw;const g=m._cb,ab=m._ab,abT=m._abT,cf=m._cf;caixasDeM(m,M);Object.assign(cb,{cb:m._cb,ab:m._ab,abT:m._abT});m._cb=g;m._ab=ab;m._abT=abT;m._cf=cf;V.set(m,{M,cb})}
    const testa=(o,A,B)=>{const c=V.get(o).cb,g=[o._cb,o._ab,o._abT,o._cf];o._cb=c.cb;o._ab=c.ab;o._abT=c.abT;o._cf=frameN;const t=segCorpo(o,A,B,-.025,true);[o._cb,o._ab,o._abT,o._cf]=g;return t>=0};
    for(const m of men){const sa=m.sa;if(ponte&&!m.fisM||m.down||!sa||!sa.sacada||m.ajoelha||m.mata){ant.delete(m);ep.delete(m);continue}
-    const M=V.get(m).M,b=sa.tipo==='espada'?19:20,L=b===19?[.09,.85]:[.06,.34];
+    const M=V.get(m).M,b=sa.tipo==='espada'?19:sa.tipo==='malho'?21:20,L=b===19?[.09,.85]:b===21?[.05,1.0]:[.06,.34];
     const A=toW(m,M4.p(M[b],[0,L[0],0])),B=toW(m,M4.p(M[b],[0,L[1],0])),mD=M4.p(M[5],[0,-LB,0]),mE=M4.p(M[7],[0,-LB,0]);
-    const pg=b===19?PEG_E[sa.peg]:{R:0,L:null},cabo=y=>M4.p(M[b],[0,y,0]);if(m.fisM){const a=m.fis.arma;T.q++;if(a){const w=y=>{const q=a.b.rotation(),p=a.b.translation();return add([p.x,p.y,p.z],cfg.Q([q.x,q.y,q.z,q.w],[0,y,0]))},mm=l=>{const p=m.fis.b['mao'+l].translation();return[p.x,p.y,p.z]};T.mao.push(len(sub(mm('D'),w(a.A.peg[1]))));if(!a.A.uma)T.maoE.push(len(sub(mm('E'),w(a.A.peg[0]))));const vp=m.seg&&ant.get(m)?len(sub(m.seg[1],ant.get(m).B))*30:0;if(vp>40)T.rapida=(T.rapida||0)+1}}
+    const pg=b===19?PEG_E[sa.peg]:b===21?PEG_M[sa.peg]:{R:0,L:null},cabo=y=>M4.p(M[b],[0,y,0]);if(m.fisM){const a=m.fis.arma;T.q++;if(a){const w=y=>{const q=a.b.rotation(),p=a.b.translation();return add([p.x,p.y,p.z],cfg.Q([q.x,q.y,q.z,q.w],[0,y,0]))},mm=l=>{const p=m.fis.b['mao'+l].translation();return[p.x,p.y,p.z]};T.mao.push(len(sub(mm('D'),w(a.A.peg[1]))));if(!a.A.uma)T.maoE.push(len(sub(mm('E'),w(a.A.peg[0]))));const vp=m.seg&&ant.get(m)?len(sub(m.seg[1],ant.get(m).B))*30:0;if(vp>40)T.rapida=(T.rapida||0)+1}}
     else{T.q++;T.mao.push(len(sub(mD,cabo(pg.R))));if(pg.L!=null&&sa.st!=='troca')T.maoE.push(len(sub(mE,cabo(pg.L))))}
     const pv=ant.get(m);if(pv&&len(sub(B,pv.B))>1.2)T.salto++;
     T.estados[sa.st]=(T.estados[sa.st]||0)+1;
