@@ -7,8 +7,8 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=corpo2';
-import * as IA from './ia.js?v=corpo2';
+import * as F from './fisica.js?v=corpo3';
+import * as IA from './ia.js?v=corpo3';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
 const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombra: só quem um corpo físico alcança (braço + arma mais longa ≈ 2,4 m)   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
@@ -84,6 +84,11 @@ export async function criarPonte(RAPIER,api){
   const g=api.golpeAtual?api.golpeAtual(m):m.gol;if(g&&h.gd&&h.ia){const ia=h.ia;ia.golpe=h.canhoto?IA.espelha(golpeDe(g)):golpeDe(g);ia.J={carga:.6,peso:.6,chicote:false,puxa:0,trava:false};ia.st=g.st;ia.t=g.st==='golpe'?Math.min(.12,g.t):Math.min(.15,g.t);
    ia.pr={g:ia.golpe,m:h.gd.m.slice(),a:h.gd.a.slice()};const L=ia.golpe.prep;for(let i=0;i<3;i++)ia.pr.m[i]+=(L.m[i]-ia.pr.m[i])*.5;h.gd.m=h.gdL.m.slice();h.gd.a=h.gdL.a.slice()}}
  // inimigo perto: a guarda herdada passa, em cerca de meio segundo, para a guarda de luta deste homem
+ // sem inimigo em pé a 4,5 m há 1 s: descansa a arma. Espada de ponta baixa, mãos junto ao corpo; com companheiro à frente, em pé junto ao ombro
+ const DESCE={espada:{m:[-.08,1,.33],a:nrm([.05,-.5,.86])},adaga:{m:[-.22,1,.2],a:nrm([0,-.1,.99])}},EMPE={m:[-.16,1.12,.24],a:nrm([-.05,.98,.15])};
+ function descansa(m,h,dt){const g=h.gd;if(!g||!h.arma||!DESCE[h.arma.tipo]||g.tipo!==h.arma.tipo)return;h.calmo=inimigoPerto(m,4.5)?0:(h.calmo||0)+dt;if(h.calmo<1)return;
+  const s=Math.sin(m.yaw),c=Math.cos(m.yaw),cheio=h.arma.tipo==='espada'&&api.men().some(o=>{if(o===m||o.down)return false;const x=o.x-m.x,z=o.z-m.z,f=x*s+z*c;return f>0&&f<1.7&&Math.abs(x*c-z*s)<.6}),
+   A=cheio?EMPE:DESCE[h.arma.tipo],e=h.canhoto?-1:1,k=Math.min(1,dt*2);for(let i=0;i<3;i++){const u=i?1:e;g.m[i]+=(A.m[i]*u-g.m[i])*k;g.a[i]+=(A.a[i]*u-g.a[i])*k}g.a=nrm(g.a)}
  function mudaGuarda(h,perto,dt){const g=h.gd;if(!g||!h.gdL||h.arma&&h.arma.tipo!=='espada')return;const k=perto?Math.min(1,dt*3.5):0;if(!k)return;for(let i=0;i<3;i++){g.m[i]+=(h.gdL.m[i]-g.m[i])*k;g.a[i]+=(h.gdL.a[i]-g.a[i])*k}g.a=nrm(g.a)}
  function entrar(m){const pose=poseSegmentos(m),h=F.criarHomemPose(M,{x:m.x,z:m.z,yaw:m.yaw,time:m.team,arma:tipoArma(m)},pose,[m.vx||0,0,m.vz||0]);
   m.qvx=m.vx||0;m.qvz=m.vz||0;m.qyaw=m.yaw;   // quem entra já fugindo precisa do rumo neste mesmo passo (sem isto: NaN)
@@ -154,12 +159,12 @@ export async function criarPonte(RAPIER,api){
    else{h.alvoMao=[-cx*.52,1.24+cy*.46,.42-.1*Math.abs(cx)];h.mira=nrm([-cx*1.1,.55+cy*1.0,.5-.2*Math.abs(cy)])}
    return}
   // IA: perto de um inimigo, luta (o duelo); senão segue o que a caixa quer (formação, avanço, fuga) com a arma em guarda
-  mudaGuarda(h,!!o,dt);h.ia.o=h.alvo;if(h.ia.st==='guarda')h.ia.t-=dt*.5*(m.sofre||0);   // com dor, demora mais a atacar
+  mudaGuarda(h,!!o,dt);descansa(m,h,dt);h.ia.o=h.alvo;if(h.ia.st==='guarda')h.ia.t-=dt*.5*(m.sofre||0);   // com dor, demora mais a atacar
   IA.passoIA(h.ia,dt);
   if(!m.flee){if(h.ia.st==='guarda'&&(api.emRiste?api.emRiste(m):m.riste)){if(!(h.arma&&h.arma.A.guarda&&h.armaTipo==='acha'))h.alvoMao=[-.04,1.24,.5];h.mira=[0,.09,.996]}   // falange: ponta para a frente
    // segura o posto: a mais de meio passo do lugar, volta em vez de seguir o adversário
    const p=o&&(api.posto?api.posto(m):m.posto);if(p){const dx=p[0]-m.x,dz=p[1]-m.z,d=Math.hypot(dx,dz);if(d>.45){const fora=h.quer.vx*dx+h.quer.vz*dz<0?0:1,k=Math.min(1,(d-.45)*2);h.quer.vx=h.quer.vx*fora+dx/d*k;h.quer.vz=h.quer.vz*fora+dz/d*k}}}
-  if(!o||m.flee){h.quer.vx=m.qvx??m.vx;h.quer.vz=m.qvz??m.vz;h.quer.yaw=m.qyaw??m.yaw}}
+  if(!o||m.flee){h.quer.vx=m.qdx??m.qvx??m.vx;h.quer.vz=m.qdz??m.qvz??m.vz;h.quer.yaw=m.qyaw??m.yaw}}
 
  function centro(){const j=api.jogador(),s=api.sel();const c=j&&!j.down?j:s&&!s.down?s:null;return c}
  // arrastar um ferido e acabar com um caído são movimentos que só a caixa sabe fazer: nesse tempo o homem volta para ela

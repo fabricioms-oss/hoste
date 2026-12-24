@@ -215,6 +215,8 @@ export function controlar(M,h,dt){
  if(h.caido<=0&&((incl>.95&&!(h.levanta>0))||h.consc<.25||h.equil<0)){h.caido=2.5+Math.random()*2;h.levanta=0;h.tMole=0;h.ladoQ=null;evento(M,h,'caiu')}
  if(h.caido>0){h.caido-=dt;if(!(M.desliga||{}).mole)mole(h,dt);
   if(h.caido<=0){if(h.consc<.25)h.caido=1;else{h.equil=.7;h.levanta=1.6;for(const l of['D','E']){const p=v3(b['pe'+l].translation());Object.assign(h.pes[l],{planta:true,p:[p[0],0,p[2]]})}}}return}
+ // as pernas não aguentam (quadril baixo por 0,4 s sem estar se levantando): caiu, não fica agachado flutuando
+ h.baixo=pp[1]<.62&&!(h.levanta>0)?(h.baixo||0)+dt:0;if(h.baixo>.4)h.equil=-.01;
  h.equil=Math.min(1,h.equil+dt*.5);h.folego=Math.min(1,h.folego+dt*.04);
  // o rumo muda no ritmo dos pés (≈ 3 rad/s andando, mais devagar com pressa de golpe); girar de uma vez torce as pernas
  if(h.yawC==null)h.yawC=h.yaw;{const d=Math.atan2(Math.sin(h.quer.yaw-h.yawC),Math.cos(h.quer.yaw-h.yawC)),vm=3.2*dt;h.yawC+=Math.max(-vm,Math.min(vm,d))}
@@ -249,7 +251,7 @@ export function controlar(M,h,dt){
  if(!X.cabeca)musculo(h,'cabeca',Q.mul(Q.yaw(yc),Q.axis([1,0,0],Math.max(-.4,Math.min(.5,arf)))),dt,h.olhar?1.6:1);
  // 2) a pelve é segurada pelas pernas no chão: força vertical (altura), horizontal (andar) e torque (ficar em pé),
  //    com a reação aplicada nos pés de apoio. Sem pé no chão, nada disso existe e o corpo cai.
- const mT=massaTotal(h),fPer=Math.min(forcaDe(h,'coxaD'),forcaDe(h,'coxaE'))*lev;
+ const mT=massaTotal(h),fPer=sustenta(h)*lev;
  if(apoio.length&&!X.apoio){
   const hAlvo=(h.base?.94:.95)-(h.agacha||0)-(h.carrega||0)-.05*(h.pressa||0)-(1-lev)*.4,ePos=hAlvo-pp[1];
   let Fy=mT*9.81*.92+ePos*mT*90-pv[1]*mT*14;Fy=Math.max(0,Math.min(mT*9.81*1.6*fPer,Fy));
@@ -277,6 +279,9 @@ export function controlar(M,h,dt){
  // 4) braços e arma
  if(!X.bracos)bracos(M,h,dt,qpe);
 }
+// quanto as pernas seguram o corpo. A perna boa leva a maior parte do peso da ferida, e cansaço dobra um pouco os joelhos mas não
+// impede de ficar em pé: a pior perna mandava nas duas, e um homem ferido na coxa ou sem fôlego ficava agachado, balançando
+function sustenta(h){const f=(.45+.55*Math.max(.75,h.folego))/(.45+.55*h.folego),a=forcaDe(h,'coxaD')*f,b=forcaDe(h,'coxaE')*f;return Math.min(1,.78*Math.max(a,b)+.22*Math.min(a,b))}
 function noChao(M,c){let toca=false;M.world.contactPair(c,M.chaoC,(man)=>{if(man.numContacts()>0)toca=true});return toca}
 function massaTotal(h){if(h._m)return h._m;let m=0;for(const n of NOMES)m+=SEG[n].m;return h._m=m+(h.arma?h.arma.A.m:0)}
 // limites das juntas esféricas (rad), em torno de x (+ = dobra para a frente na coluna e no pé; na coxa, − = joelho sobe), y (giro) e
@@ -342,7 +347,8 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
    if(!u||Math.abs(u[0]-o[0])+Math.abs(u[1]-o[1])+Math.abs(u[2]-o[2])>.0015){h.j['braco'+l].setAnchor1(o3(o));h.ombU[l]=o.slice()}ombro=add(pc,Q.rot(qpe,h.ombU[l]))}   // âncora só muda quando andou 4 mm (mexer nela a cada passo desfaz o aquecimento do solver)
   const polo=Q.rot(qpe,seg?[s*.8,-.7,.35]:[s*.6,-1,-.3]),r=ik2(ombro,alvo,.29,.29,polo);
   musculo(h,'braco'+l,osso(sub(r.m,ombro),polo),dt);// levando a mão ao próprio corpo o cotovelo dobra muito: o ângulo vem direto da IK, sem depender de o braço já ter girado
-  const dbr=seg?Math.acos(Math.max(-1,Math.min(1,dot(nrm(sub(r.m,ombro)),nrm(sub(r.fim,r.m)))))):null;
+  // (vale para os dois braços: medido pela rotação atual, um braço torcido no próprio eixo travava o cotovelo esticado)
+  const dbr=Math.acos(Math.max(-1,Math.min(1,dot(nrm(sub(r.m,ombro)),nrm(sub(r.fim,r.m))))));
   musculo(h,'ante'+l,osso(sub(r.fim,r.m),polo),dt,1,dbr);
   // duas mãos com papéis diferentes: a da frente (direita, junto à guarda) leva a arma para onde a mira manda e é o pivô; a
   // de trás (esquerda, no pomo/conto) é puxada para o ponto atrás da da frente ao longo da direção desejada da arma: as duas
@@ -368,15 +374,16 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
   const rP=sc(ya,a.A.ponta*.7-a.A.cm),vP=add(v3(a.b.linvel()),cross(w,rP)),vPp=sub(vP,sc(ya,dot(vP,ya)));
   // embalada, o punho não briga com o arco (quem aponta a lâmina são os braços e a alavanca das mãos): o alvo do punho fica
   // quase na direção em que a lâmina já está, e o que ele faz é girar a lâmina em torno dela mesma para o fio
-  const emb=Math.min(1,Math.max(0,(len(vPp)-3)/5));if(emb>0)y=nrm(add(sc(ya,emb*.8),sc(y,1-emb*.8)));
+  // (só no golpe: em guarda o punho freia a lâmina. Sem isso, com uma mão só, um tranco deixava a espada girando sem volta)
+  const emb=Math.min(1,Math.max(0,(len(vPp)-3)/5))*Math.min(1,(h.pressa||0)*3);if(emb>0)y=nrm(add(sc(ya,emb*.8),sc(y,1-emb*.8)));
   // parada (sem pressa e sem giro), o fio fica onde está: virar o fio "para o arco" com a lâmina quieta faz o punho caçar
   // um alvo que muda a cada passo e a ponta tremer (era o balanço de 60 cm parado)
   // acha e malho (massa da cabeça fora do eixo): só viram o fio quando embaladas ou armando; fora disso ele fica onde está,
   // senão cada empurrão da multidão mudava o alvo e a haste rolava sem parar na mão
-  const quieta=z0?!(len(vPp)>3)&&!h.fio:(h.pressa||0)<.1&&len(w)<2.5;
+  const quieta=z0?!(len(vPp)>3)&&!h.fio:!h.fio&&(h.pressa||0)<.1&&len(sub(w,sc(ya,dot(w,ya))))<2.5;
   // (onde está = onde estava quando parou, guardado no rumo do corpo: seguir o "atual" deixava o giro em torno da haste
   // solto, sem músculo, e a acha rolava 300 °/s parada na mão)
-  if(quieta&&z0){if(!h.fioQ)h.fioQ=Q.rot(Q.conj(qy),atual)}else h.fioQ=null;
+  if(quieta){if(!h.fioQ)h.fioQ=Q.rot(Q.conj(qy),atual)}else h.fioQ=null;
   let e=len(vPp)>3?vPp:h.fio?Q.rot(qy,h.fio):quieta?(h.fioQ?Q.rot(qy,h.fioQ):atual):dot(ya,y)<.95?sub(sc(y,dot(ya,y)),ya):len(w)>4?cross(w,ya):Q.rot(qy,[0,-.5,1]);
   e=sub(e,sc(y,dot(e,y)));if(len(e)<.05)e=sub(atual,sc(y,dot(atual,y)));e=nrm(e);if((a.tipo!=='acha'||(h.pressa||0)<.5)&&dot(e,atual)<0)e=sc(e,-1);   // a acha só vira a lâmina (180°) para golpear; fora do golpe lidera o lado que já está na frente (o martelo/esporão de trás também bate)
   const x=z0?cross(y,e):e;
