@@ -2,15 +2,21 @@
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no repositório fica em js/; no artefato publicado, ao lado
-importScripts('fichas.js?v=visao2','corpo.js?v=visao2','caixa.js?v=visao2','medir.js','movimento.js?v=visao2');
+importScripts('fichas.js?v=teto1','corpo.js?v=teto1','caixa.js?v=teto1','medir.js','movimento.js?v=teto1');
 // corpo físico (duelo/ponte.js): quem está perto do soldado controlado ou do escolhido vira 15 segmentos com juntas e músculos
 let ponte=null;
-import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=visao2').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
- simT:()=>simT,CBOX,bake,poseDe,toW,ferir,evento,armDe,vontadeJog,jogRumo,toque:toqueDe,braco:bracoAte,grupo:()=>P.fisGrupo|0,visao:visaoFisica}))).then(p=>{ponte=p}).catch(e=>{console.error('corpo físico indisponível',e);postMessage({aviso:'corpo físico indisponível: '+(e&&e.message)})});
+import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=teto1').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
+ simT:()=>simT,CBOX,bake,poseDe,toW,ferir,evento,armDe,vontadeJog,jogRumo,toque:toqueDe,braco:bracoAte,grupo:()=>P.fisGrupo|0,visao:visaoFisica,teto:()=>teto}))).then(p=>{ponte=p}).catch(e=>{console.error('corpo físico indisponível',e);postMessage({aviso:'corpo físico indisponível: '+(e&&e.message)})});
 // corpo físico pela câmera: até ZOOM_FIS metros de meia altura de tela, quem aparece nela (homem de 1,8 m, com folga em metros)
 const ZOOM_FIS=5;
 function naTela(m,folga){const qx=m.x-cam.e[0],qy=.9-cam.e[1],qz=m.z-cam.e[2];
  return Math.abs(qx*cam.r[0]+qy*cam.r[1]+qz*cam.r[2])<cam.hw+folga&&Math.abs(qx*cam.u[0]+qy*cam.u[1]+qz*cam.u[2])<cam.hh+folga}
+naTela.dist=m=>{const qx=m.x-cam.e[0],qy=.9-cam.e[1],qz=m.z-cam.e[2];return Math.hypot(qx*cam.r[0]+qy*cam.r[1]+qz*cam.r[2],qx*cam.u[0]+qy*cam.u[1]+qz*cam.u[2])};   // até o centro da tela
+// quantos corpos físicos cabem sem a batalha andar mais devagar que o tempo real: sobe de um em um enquanto sobra tempo no
+// passo de 33 ms (simulação + poses) e desce assim que falta
+let teto=4,carga=0,desde=0;
+function ajustaTeto(ms){carga+=(ms-carga)*.15;if(++desde<12)return;const n=ponte?ponte.fis.size:0;
+ if(carga>30&&n){teto=Math.max(0,Math.min(teto,n)-Math.ceil((carga-28)/4));desde=0}else if(carga<25&&n>=teto){teto++;desde=0}}
 function visaoFisica(){return P.fisVisao&&cam&&cam.hh<=ZOOM_FIS?naTela:null}
 let jogador=null,atualizar=true,cam=null,pausado=false,last=performance.now(),livre=true,msMed=0;
 const PAPEIS_=PAPEIS;
@@ -104,13 +110,14 @@ let saldo=0;
 function reiniciar(){
  if(ponte)ponte.limpar();resetCaixa();sel=null;prepararFichas();saldo=0;drenaSangue();GOTAS=[];
 }
-function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
+function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;let passos=0;
  if(!pausado&&men.length){const t0=performance.now();saldo+=dt;
   // conta mais cara que o tempo real: um passo por retrato (a batalha anda mais devagar, sem saltos), sem acumular atraso
   const lento=msMed>30;if(lento)saldo=Math.min(saldo,1/30+1e-9);let feitos=0;
   while(saldo>=1/30){feitos++;passoCaixa(1/30);if(ponte&&P.tempo>0)ponte.passo(P.tempo/30);for(const m of men)respirar(m,P.tempo/30);atualizarFeridas();passoGotas(P.tempo/30);saldo-=1/30}
-  if(feitos)msMed+=((performance.now()-t0)/feitos-msMed)*.1}else envio=0
+  if(feitos){msMed+=((performance.now()-t0)/feitos-msMed)*.1;passos=feitos}}else envio=0
  if(livre&&men.length&&(atualizar||(!pausado&&simT!==ultimoTempo))){livre=false;atualizar=false;enviar()}
+ if(passos)ajustaTeto((performance.now()-now)/passos);
  temporizador=setTimeout(tick,Math.max(0,1000/30-(performance.now()-now)))}   // simulação a 30 Hz: o resto do tempo fica para o desenho
 Object.assign(P,{porFileira:10,fileiras:5,arcos:false});
 reiniciar();tick();
