@@ -232,7 +232,8 @@ function bake(P){
  // a esquerda não alcançou o cabo: a arma e a direita vêm até ela
  if(naMao&&P.naHaste){let falta=sub(M4.p(M[7],[0,-LB,0]),add(P.hLb,naMao));const lf=len(falta);if(lf>.015){if(lf>.15)falta=sc(falta,.15/lf);mD(add(add(P.hRb,naMao),falta));naMao=sub(M4.p(M[5],[0,-LB,0]),P.hRb);mE(add(P.hLb,naMao))}}
  const vai=A=>A&&naMao?{g:add(A.g,naMao),d:A.d,e:A.e}:A;
- um(vai(P.sw),19,[.24,.1,-.04]);um(vai(P.dg),20,[-.22,.07,.02]);um(vai(P.ml),21,[.05,-.3,-.2]);um(P.arco,22,[0,0,-.18]);
+ // a lâmina da espada é larga em X: o fio (e) vai no X do osso, não no Z
+ const sw=vai(P.sw);um(sw&&{g:sw.g,d:sw.d,e:crs(sw.e||[0,1,0],sw.d)},19,[.24,.1,-.04]);um(vai(P.dg),20,[-.22,.07,.02]);um(vai(P.ml),21,[.05,-.3,-.2]);um(P.arco,22,[0,0,-.18]);
  // arma que o homem não carrega: some do desenho (escala zero); a física continua sem ela
  const Z0=BAKE_Z0,esc=[];if(P.semAcha)esc[12]=1;if(!P.ml&&!P.temMalho)esc[21]=1;if(P.semEspada)esc[19]=1;if(P.semAdaga)esc[20]=1;if(!P.arco)esc[22]=1;
  const mdl=M.map((m,b)=>esc[b]?Z0:m);   // matrizes no espaço do homem, prontas para a GPU (sem multiplicar pela pelve lá)

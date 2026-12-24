@@ -1,7 +1,7 @@
 // Adversário: não tem golpe pronto nem animação. Decide só para onde a mão vai e para onde a arma aponta, e para onde
 // os pés andam (o mesmo que o mouse e o teclado fazem para o jogador). O corpo, a força, a inércia e o choque são os
 // mesmos de qualquer homem (fisica.js). Golpes do Liechtenauer/Fiore: de cima dos dois lados, de lado, de baixo, ponta.
-import {V,Q,v3,q4} from './fisica.js?v=2';
+import {V,Q,v3,q4} from './fisica.js?v=3';
 const {add,sub,sc,dot,len,nrm}=V;
 
 // preparo (onde a mão e a lâmina ficam antes) e golpe (por onde a mão passa e para onde a lâmina vai), no espaço do rumo
@@ -29,7 +29,7 @@ export function aparo(h,o,am){const pl=local(h,am.pt),x=Math.max(-.35,Math.min(.
  // lâmina atravessada entre a ponta dele e a minha cabeça, inclinada para cima do lado de onde vem
  return{m:[x*.6,y-.05,.38],a:nrm([x>0?-.7:.7,.65,.35])}}
 
-export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;
+export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;h.fio=ia.st==='prep'&&ia.golpe&&!ia.golpe.passo?sub(ia.golpe.golpe.a,ia.golpe.prep.a):null;   // já arma com o fio virado para o lado do golpe
  if(h.caido>0){h.quer.vx=h.quer.vz=0;return}
  if(!o||o.caido>0&&o.consc<.25){h.alvoMao=GUARDA.m;h.mira=GUARDA.a;h.quer.vx=h.quer.vz=0;return}
  const po=v3(o.b.pelve.translation()),ph=v3(h.b.pelve.translation()),d=sub(po,ph);d[1]=0;const dist=len(d),dir=nrm(d);

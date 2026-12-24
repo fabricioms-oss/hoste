@@ -269,7 +269,12 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
  // punho: músculo do punho (motor) leva a mão à orientação que deixa a arma apontada para h.mira, com o fio para h.fio
  // (ou mantém o fio onde está). Força do punho limitada: quem embala a arma é o braço e o corpo.
  if(h.arma&&temMao(h,'D')&&h.arma.relD){const a=h.arma,qa=q4(a.b.rotation()),y=nrm(Q.rot(qy,h.mira||[0,.7,.7]));
-  let x=h.fio?Q.rot(qy,h.fio):Q.rot(qa,[1,0,0]);x=sub(x,sc(y,dot(x,y)));if(len(x)<1e-3)x=Q.rot(qy,[1,0,0]);x=nrm(x);
+  // fio: aponta para onde a lâmina vai (o arco até a mira, ou o próprio giro); parada, para a frente. Espada: gumes em ±X;
+  // acha e malho: a lâmina/face fica em Z (na acha só o lado +Z corta)
+  const ya=Q.rot(qa,[0,1,0]),z0=a.tipo==='acha'||a.tipo==='malho',atual=Q.rot(qa,z0?[0,0,1]:[1,0,0]),w=v3(a.b.angvel());
+  let e=h.fio?Q.rot(qy,h.fio):dot(ya,y)<.95?sub(sc(y,dot(ya,y)),ya):len(w)>4?cross(w,ya):Q.rot(qy,[0,-.5,1]);
+  e=sub(e,sc(y,dot(e,y)));if(len(e)<.05)e=sub(atual,sc(y,dot(atual,y)));e=nrm(e);if(a.tipo!=='acha'&&dot(e,atual)<0)e=sc(e,-1);
+  const x=z0?cross(y,e):e;
   const qW=Q.base(x,y,cross(x,y));musculo(h,'maoD',Q.mul(qW,Q.conj(a.relD)),dt);
   if(!temMao(h,'E'))return}
  musculo(h,'maoE',q4(b.anteE.rotation()),dt,.5)}
@@ -291,7 +296,7 @@ function contato(M,c1,c2){let A=M.porColisor.get(c1),B=M.porColisor.get(c2);if(!
  M.world.contactPair(col1,col2,(man,flip)=>{if(man.numSolverContacts()>0){p=v3(man.solverContactPoint(0))}nrmL=v3(man.normal?man.normal():man.localNormal1())});
  if(!p)p=v3(col2.translation());
  const va=velPonto(ha.vAntes.get('arma'),p),vb=velPonto(hb.vAntes.get(B.seg),p),vr=sub(va,vb),v=len(vr);if(v<1.5||v>35)return;   // > 35 m/s não é golpe, é encaixe
- const a=ha.arma,qa=q4(a.b.rotation()),eixo=Q.rot(qa,[0,1,0]),fio=Q.rot(qa,[1,0,0]),dv=nrm(vr);
+ const a=ha.arma,qa=q4(a.b.rotation()),eixo=Q.rot(qa,[0,1,0]),fio=Q.rot(qa,a.tipo==='acha'?[0,0,1]:[1,0,0]),dv=nrm(vr);
  const aoLongo=Math.abs(dot(dv,eixo)),deFio=Math.abs(dot(dv,fio));
  const rel=dot(sub(p,v3(a.b.translation())),eixo);   // onde na arma bateu (do pomo)
  let tipo='impacto';if(A.parte.ponta||(rel>a.A.ponta-.1&&aoLongo>.75))tipo='furo';else if(A.parte.gume&&deFio>.55)tipo='corte';

@@ -2188,6 +2188,17 @@ function escolheGuarda(m,sa){const W=WEAP[sa.tipo];let perto=false;for(const o o
 function vivo(m,h,v){const s=(m.idx||0)*1.7+m.temp*9,t=simT*(.8+.4*m.temp),a=.014+.012*(1-m.stam),tr=.007*m.fear;
  const dx=a*(Math.sin(t*1.3+s)+.6*Math.sin(t*2.7+s*2)),dy=a*(Math.sin(t*1.7+s*3)+.5*Math.sin(t*3.1+s))+tr*Math.sin(simT*52+s),dz=a*Math.sin(t*1.1+s*5);
  return[add(h,[dx,dy-.05*(1-m.stam),dz]),nrm(add(v,[dx*5+tr*3*Math.sin(simT*47+s),dy*4-.18*(1-m.stam),dz*3]))]}
+// ---------- fio ----------
+// sa.e = para onde o fio aponta (perpendicular à lâmina). No golpe acompanha a velocidade da lâmina; armando, já vira para o
+// lado do golpe que vem; parada, olha para a frente. Espada e malho são simétricos (dois gumes, duas faces): vale o lado mais perto.
+function velLamina(sa){const r=sa.tipo==='malho'?.7:.55,u=add(sc(crs(sa.om,sa.v),r),sa.vg);return sub(u,sc(sa.v,dot(u,sa.v)))}
+function viraFio(m,sa,dt){let e=null;
+ if(sa.st==='arma'&&sa.o){const P_=pontoMira(m);if(P_)e=sub(toB(m,P_),[0,1.42,0])}
+ else{const u=velLamina(sa);if(len(u)>(sa.st==='golpe'?.6:2.5))e=u}
+ if(!e)e=[0,-.5,1];
+ e=sub(e,sc(sa.v,dot(e,sa.v)));let l=len(e);if(l<.05)return;e=sc(e,1/l);
+ let a=sub(sa.e,sc(sa.v,dot(sa.e,sa.v)));l=len(a);a=l>1e-3?sc(a,1/l):e;if(dot(a,e)<0)e=sc(e,-1);
+ sa.e=rodaPara(a,e,(sa.st==='golpe'?32:sa.st==='arma'?18:9)*dt)}   // giro do punho (rad/s)
 // ---------- passo ----------
 function avancaCorpo(m,sa,T,P_,dt){// o passo do golpe é um empurrão das pernas em ~0,14 s, não um salto de velocidade
  if(sa.passoR==null)sa.passoR=T.passo*(.55+.55*sa.k);const q=Math.min(sa.passoR,T.passo*dt/.14);sa.passoR-=q;if(q<=0)return;const fw=nrm([P_[0]-m.x,0,P_[2]-m.z]);m.vx+=fw[0]*q;m.vz+=fw[2]*q}
@@ -2201,7 +2212,7 @@ function passoMao(m,sa,ht,vT,o,dt){// o: F força da mão, mMao massa que ela le
  if(!sa.sacada){sa.g=g2;sa.v=sa.d=v2;return null}
  if(subK===0||sa.preso!=null)desencosta(m,sa);
  let c=varre(m,sa,g2,v2);sa.d=sa.v;if(!c)return null;
- c.w=len(sa.om);c.vg=len(sa.vg);const h=choque(m,sa,c,o.I,o.mMao);c.J=h.J;c.vn=h.vn;c.vt=h.v;
+ c.w=len(sa.om);c.vg=len(sa.vg);sa.vb=velLamina(sa);const h=choque(m,sa,c,o.I,o.mMao);c.J=h.J;c.vn=h.vn;c.vt=h.v;
  // o que sobrou do movimento escorrega pela superfície
  const r=dt*c.resto;if(r>1e-4&&!c.proprio){const n=paraB(m,c.n);varre(m,sa,limitaMao(m,sa,add(add(sa.g,sc(sa.vg,r)),sc(n,.0015)),sa.v),nrm(add(sa.v,sc(crs(sa.om,sa.v),r))));sa.d=sa.v}
  return c}
@@ -2240,8 +2251,8 @@ function passoEspada(m,dt){const sa=m.sa,W=WEAP[sa.tipo],D=W.D,TT=W.T;sa.t+=dt;i
    else if(fim||sa.t>.45)fimGolpe(m)}}}
  giraTronco(sa,twT,tpT,cheio,dt);
  const pg=W.PEG[sa.peg]||W.PEG.uma,I=(pg.I!=null?pg.I:sa.peg==='mord'?D.Im:D.I)+D.Ibr,fm=forcaMao(m),mMao=D.m+2.5;
+ viraFio(m,sa,dt);   // antes do contato: depois dele a lâmina já ricocheteou
  const c=passoMao(m,sa,ht,vT,{F:(cheio?320:220)*fm*forca*(sa.peg==='uma'?.7:1),mMao,kp,aMax:pg.tq*fm*forca/I,kg:D.kg?Math.max(D.kg*.6,kg):kg,cheio,bal:sa.st==='golpe',I},dt);
- if(sa.w>1.5){const e=crs(sa.om,sa.v),l=len(e);if(l>1e-3){const f=sub(add(sc(sa.e,.75),sc(e,.25/l)),[0,0,0]);if(len(f)>1e-3)sa.e=nrm(f)}}   // o fio acompanha o movimento
  if(!c)return;const gol=sa.st==='golpe'||sa.st==='jog'&&(c.w>3||c.vg>2.5);if(!gol)return;
  if(c.o&&!sa.acertou){const r=Math.max(.2,len(sub(c.p,toW(m,sa.g)))),vp=c.w*r+c.vg,rasp=Math.max(.45,Math.min(1,1.5*c.vn/(c.vt||1)));   // de raspão entra pouco
   const E=(sa.tg==='furo'?.5*(sa.peg==='uma'?3:6)*Math.pow(c.vg+c.w*.1,2):.5*I*c.w*c.w+.5*(D.m+1)*c.vg*c.vg)*rasp*embalo(m,c.o,c.p,dirGolpe(m,sa,c.p),vp);
