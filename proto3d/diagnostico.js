@@ -17,6 +17,7 @@ function iniciarDiagnostico(semente,config){
  let omitidas=0;
  return {tempos,
   registrar(passo,q){
+   if(q.ordem||q.jog&&q.jog.i>=0){omitidas++;return}   // ordem de grupo e controle do soldado: a reprodução ainda não repete, o relatório fica incompleto
    if(!q.P&&q.pausa===undefined&&q.oculta===undefined)return;
    if(entradas.length>=1000){omitidas++;return}
    entradas.push({passo,P:q.P,pausa:q.pausa,oculta:q.oculta});

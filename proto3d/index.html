@@ -87,7 +87,7 @@ document.getElementById('c').addEventListener('webglcontextlost',e=>{
  e.preventDefault();avisarFalha('O navegador interrompeu os gráficos 3D.');
 });
 </script>
-<script src="diagnostico.js"></script>
+<script src="diagnostico.js?v=mov10a"></script>
 <script src="corpo.js?v=mov10a"></script>
 <script src="malha.js?v=mov10a"></script>
 <script src="render.js?v=mov10a"></script>
@@ -109,7 +109,9 @@ const espacoPessoal=document.getElementById('espacoPessoal');
 espacoPessoal.checked=new URLSearchParams(location.search).get('distancia')!=='0';
 espacoPessoal.onchange=()=>W.postMessage({P:{espacoPessoal:espacoPessoal.checked}});
 if(espacoPessoal.checked)espacoPessoal.onchange();
-const fisVisao=document.getElementById('fisVisao');fisVisao.onchange=()=>W.postMessage({P:{fisVisao:fisVisao.checked}});fisVisao.onchange();
+const fisVisao=document.getElementById('fisVisao');
+if(diagnosticar){fisVisao.checked=false;fisVisao.disabled=true}   // o corpo físico depende da câmera e dos núcleos: fora da reprodução por semente
+fisVisao.onchange=()=>W.postMessage({P:{fisVisao:fisVisao.checked}});fisVisao.onchange();
 const apoios=document.getElementById('apoios');
 apoios.checked=new URLSearchParams(location.search).get('apoios')==='1';
 apoios.onchange=()=>{recomeca();W.postMessage({P:{apoios:apoios.checked},reset:true})};
@@ -157,10 +159,10 @@ W.onmessage=e=>{const m=e.data;
   a.download='hoste-'+r.semente+'-'+r.passo+'.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);return;
  }
- if(diagnosticar&&m.rodada!==S?.rodada){desenhoMs=janelaMs();intervalosMs=janelaMs();ultimoDesenho=0}
-if(m.medido){console.log('medir()',m.medido);return}fila.push(m);deveAck=true;pedeOutro()};
+ if(m.medido){console.log('medir()',m.medido);return}fila.push(m);deveAck=true;pedeOutro()};
 function consome(agora){if(!fila.length||S&&!paused&&trail.ate>agora)return;
- const m=fila.shift();m.atras=fila.length>0;SG.ritmo=m.ritmo;if(m.sg)sangueRecebe(m.sg,m.tempo,m.gotas,paused);S=m;if(inicial){inicial=false;campo()}novo=true;idUI("numero").max=m.n;exibirFicha();pedeOutro()}
+ const m=fila.shift();if(diagnosticar&&m.rodada!==S?.rodada){desenhoMs=janelaMs();intervalosMs=janelaMs();ultimoDesenho=0}
+ m.atras=fila.length>0;SG.ritmo=m.ritmo;if(m.sg)sangueRecebe(m.sg,m.tempo,m.gotas,paused);S=m;if(inicial){inicial=false;campo()}novo=true;idUI("numero").max=m.n;exibirFicha();pedeOutro()}
 // sobreposição 2D: arcos testados pelo soldado escolhido e energia das pancadas
 const ov=document.getElementById('ov'),ox2=ov.getContext('2d'),COR=['rgba(240,80,70,.7)','rgba(240,170,60,.7)','rgba(90,230,120,.8)','#ffd84a'];
 function proj(p){const v=VP,x=v[0]*p[0]+v[4]*p[1]+v[8]*p[2]+v[12],y=v[1]*p[0]+v[5]*p[1]+v[9]*p[2]+v[13];return[(x*.5+.5)*cv.width,(.5-y*.5)*cv.height]}

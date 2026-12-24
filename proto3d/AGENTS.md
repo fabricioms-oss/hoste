@@ -1,6 +1,6 @@
 # Continuidade do Hoste 3D
 
-Antes de editar, ler PLANO.md nesta pasta e conferir o branch claude/project-thread-971q6u e o trabalho recente de outros colaboradores. Preservar mudanças concorrentes. Não forçar o push.
+Antes de editar, ler PLANO.md nesta pasta e juntar o `main` (que contém todos os branches, ver o AGENTS.md da raiz), conferir o branch claude/project-thread-971q6u e o trabalho recente de outros colaboradores. Preservar mudanças concorrentes. Não forçar o push.
 
 Usar a primeira etapa aberta do plano como ponto de retomada, salvo orientação nova do autor. A etapa 16 continua reservada. Tratar pesquisa histórica e desempenho como verificações contínuas. Não pular uma etapa por ter feito um ajuste isolado.
 
