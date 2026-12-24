@@ -2,7 +2,7 @@
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no repositório fica em js/; no artefato publicado, ao lado
-importScripts('fichas.js?v=sg1','corpo.js?v=sg1','caixa.js?v=sg1','medir.js','movimento.js');
+importScripts('fichas.js?v=sg4','corpo.js?v=sg4','caixa.js?v=sg4','medir.js','movimento.js');
 // corpo físico (duelo/ponte.js): quem está perto do soldado controlado ou do escolhido vira 15 segmentos com juntas e músculos
 let ponte=null;
 import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=4').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
@@ -87,14 +87,15 @@ function enviar(){
   evs=eventos.filter(e=>Math.hypot(e.p[0]-sel.x,e.p[2]-sel.z)<4).map(e=>({p:e.p,txt:e.txt,cor:e.cor,t:e.t}))}
  const fim=stats.resultado;
  const feridas=FER.d.slice(0,FER.n*SGL*4);
- postMessage({feridas,resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1,jogIdx:jogador&&men.includes(jogador)?men.indexOf(jogador):-1,fisIdx:ponte?[...ponte.fis.keys()].map(m=>men.indexOf(m)):[]},[bones.buffer,inst.buffer,pos.buffer,feridas.buffer])}
+ const gotas=retratoGotas();
+ postMessage({feridas,gotas,resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1,jogIdx:jogador&&men.includes(jogador)?men.indexOf(jogador):-1,fisIdx:ponte?[...ponte.fis.keys()].map(m=>men.indexOf(m)):[]},[bones.buffer,inst.buffer,pos.buffer,feridas.buffer,gotas.buffer])}
 let saldo=0;
 function reiniciar(){
- if(ponte)ponte.limpar();resetCaixa();sel=null;prepararFichas();saldo=0;drenaSangue();
+ if(ponte)ponte.limpar();resetCaixa();sel=null;prepararFichas();saldo=0;drenaSangue();GOTAS=[];
 }
 function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
  if(!pausado&&men.length){const t0=performance.now();saldo+=dt;
-  while(saldo>=1/30){passoCaixa(1/30);if(ponte&&P.tempo>0)ponte.passo(P.tempo/30);for(const m of men)respirar(m,P.tempo/30);atualizarFeridas();saldo-=1/30}
+  while(saldo>=1/30){passoCaixa(1/30);if(ponte&&P.tempo>0)ponte.passo(P.tempo/30);for(const m of men)respirar(m,P.tempo/30);atualizarFeridas();passoGotas(P.tempo/30);saldo-=1/30}
   msMed+=(performance.now()-t0-msMed)*.1}
  if(livre&&men.length&&(atualizar||(!pausado&&simT!==ultimoTempo))){livre=false;atualizar=false;enviar()}
  temporizador=setTimeout(tick,Math.max(0,1000/30-(performance.now()-now)))}   // simulação a 30 Hz: o resto do tempo fica para o desenho
