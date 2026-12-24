@@ -137,10 +137,11 @@ function estabilizaBraco(M,b,ant,dt,volumes,natural=false){
 
 // O pescoço cede um pouco quando a mão não pode sair do caminho.
 // A cabeça gira junto com a base cervical, preservando o encaixe.
-function recuoCervical(M,ant,dt){
+function recuoCervical(M,ant,dt,toca){
  const C=M4.p(M[3],[0,.13,0]),N=M[14].slice(12,15);
  let fuga=[0,0,0];
  for(const b of [4,5,6,7]){
+  if(toca&&toca.some(t=>(t.b===3||t.b===14)&&(t.lado<0?b<6:b>5)))continue;   // a mão na cabeça encosta: a cabeça não foge dela
   const A=M[b],d=sub(C,A.slice(12,15)),e=A.slice(4,7);
   const v=sub(d,sc(e,clampR(dot(d,e),b%2?-LB:-LA,0))),l=len(v);
   if(l<.18)fuga=add(fuga,sc(v,(.18-l)/Math.max(.001,l)));
@@ -168,6 +169,18 @@ function recuoCervical(M,ant,dt){
  return w;
 }
 
+// O braço ferido pode ter mudado de lugar na autocolisão: a mão que o segura vai junto.
+function seguraBraco(M,t){
+ const b=t.lado<0?4:6,A=M[b],B=M[b+1],S=A.slice(12,15),E=B.slice(12,15);
+ const H=sub(E,sc(B.slice(4,7),LB));
+ const alvo=add(M4.p(M[t.b],t.p),sc(M4.v(M[t.b],t.n),.035));
+ const T=add(H,sc(sub(alvo,H),2*t.u-1));
+ if(len(sub(T,H))<.002)return;
+ const [E2,H2]=ik2(S,T,sub(E,S),LA,LB,ROM.elbowMin);
+ const y=nrm(sub(S,E2)),w=nrm(sub(E2,H2));
+ const z=ortho(A.slice(8,11),y,A.slice(0,3)),v=ortho(B.slice(8,11),w,B.slice(0,3));
+ M[b]=M4.B(crs(y,z),y,z,S);M[b+1]=M4.B(crs(w,v),w,v,E2);
+}
 function poseVisual(m,p,r,t){
  const q=respostaLocal(m,p,t),M=q===p?r.mdl:bake(q).mdl;
  const ant=m.visual,dt=ant?t-ant.t:0;
@@ -176,8 +189,9 @@ function poseVisual(m,p,r,t){
  const volumes=[[M4.p(M[3],[0,.13,0]),.196],[M4.p(M[13],[0,.13,0]),.19],
   [M4.p(M[2],[0,.11,0]),.16],[M[1].slice(12,15),.16]];
  m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes,!m.down),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes,!m.down)};
+ if(q.toca)for(const t of q.toca)if(t.u>.5&&t.b>3&&t.b<8)seguraBraco(M,t);
  ajustarHaste(M,q);
- m.visual.cervical=recuoCervical(M,ant&&ant.cervical,dt);
+ m.visual.cervical=recuoCervical(M,ant&&ant.cervical,dt,q.toca);
  return M;
 }
 
@@ -223,11 +237,11 @@ function expressaoCorporal(m,q,r){
  const inclina=.084*impulso+.036*medo;
  q.tp+=inclina;
  q.np+=.088*medo-.63*inclina;
- q.nk+=.42*s.olhar;
+ q.nk+=.42*s.olhar*(m.flee?0:1)+.8*(m.viraCab||0);   // na fuga: olhada rápida por cima do ombro (olhaTras em caixa.js)
  q.ombrosResp+=.023*tensao+.009*impulso;
  q.clavicula+=.04*impulso*passo;
  q.tr+=.036*(1-s.controle)*passo*(.45+tensao);
- q.ty+=.065*s.olhar;
+ q.ty+=.065*s.olhar+.25*(m.viraCab||0);
 }
 
 // A fase acompanha o relógio da batalha inclusive fora da câmera.

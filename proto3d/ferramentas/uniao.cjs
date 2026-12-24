@@ -14,7 +14,7 @@ function simular(perto){
   ms+=1000/30;
   sim.onmessage({data:{ack:true,sel:perto?k%100:-1,cam:perto?{e:[0,0,0],r:[1,0,0],u:[0,0,1],hw:1,hh:1}:null}});
   sim.tick();
-  assert.equal(quadro.bones.length,Math.max(1,quadro.visN)*23*12);
+  assert.equal(quadro.bones.length,Math.max(1,quadro.visN)*25*12);
   for(let j=0;j<quadro.visN;j++){
    assert.equal(quadro.inst[j*8+4],j);
    assert(quadro.inst[j*8+5]<quadro.n);

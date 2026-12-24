@@ -50,7 +50,7 @@ uniform highp sampler2D uB;uniform mat4 uVP;uniform vec3 uL;uniform vec3 uMat[11
 uniform vec3 uPele[4];uniform vec3 uCab[6];uniform vec3 uCam[4];uniform vec3 uCal[6];flat out vec3 vC;out vec3 vN;flat out float vM;out vec3 vWp;out vec3 vLocal;flat out int vDesign;
 uniform highp sampler2D uOld;
 uniform vec2 uShutter;uniform float uPrev;
-out vec2 vMotion;
+out vec2 vMotion;out vec3 vR;out vec3 vB;flat out ivec4 vG;flat out vec3 vSj;uniform mat4 uRest[25];
 mat4 bone(highp sampler2D uB,int f,int b){int x=b*3;return transpose(mat4(texelFetch(uB,ivec2(x,f),0),texelFetch(uB,ivec2(x+1,f),0),texelFetch(uB,ivec2(x+2,f),0),vec4(0,0,0,1)));}
 float hs(uint s,uint k){uint h=s*747796405u+k*2891336453u+12345u;h^=h>>16;h*=2246822519u;h^=h>>13;h*=3266489917u;h^=h>>16;return float(h&65535u)/65535.;}
 // forma do corpo por soldado: largura do tronco, barriga, músculo dos membros (só o desenho; a física segue as caixas)
@@ -75,7 +75,7 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  }else if(ly==10&&m==0)vDesign=5;
  else if(cordao)vDesign=3;
  else if(ly==12||(ly==2&&b==1&&m==1))vDesign=4;
- if(!vis){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0);vN=vec3(0,1,0);vM=0.;vWp=vec3(0);return;}
+ if(!vis){gl_Position=vec4(2.,2.,2.,1.);vC=vec3(0);vN=vec3(0,1,0);vM=0.;vWp=vec3(0);vR=vB=vSj=vec3(0);vG=ivec4(0);return;}
  float alt=.94+.12*hs(sd,5u),gx=.92+.2*hs(sd,6u),gb=.25*hs(sd,7u)*hs(sd,7u),gm=.9+.25*hs(sd,8u);
  mat4 M=bone(uB,fl,b);    // ossos já vêm no espaço do homem
  vec4 localPos=vec4((b==1&&m==10&&ly==0)?aP:forma(aP,b,gx,gb,gm),1.);
@@ -104,7 +104,7 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  }
  gl_Position=uVP*vec4(w,1.);vWp=w+n*.035;
 #ifdef SOMBRA
- vC=vec3(0);vN=n;vM=0.;return;
+ vC=vec3(0);vN=n;vM=0.;vR=vB=vSj=vec3(0);vG=ivec4(0);return;
 #endif
  vec3 col=m==2?uTeam[t*2]:m==5?uTeam[t*2+1]:m==6?uPele[int(hs(sd,9u)*3.99)]:m==7?(hs(sd,11u)<.15?uCab[5]:uCab[int(hs(sd,10u)*4.99)])
   :m==8?uCam[int(hs(sd,12u)*3.99)]:m==9?uCal[int(hs(sd,13u)*5.99)]:uMat[m];if(ly==2&&m<2&&ak>0)col=ak==1?mix(uMat[1],uMat[0],.35):uCam[2]*.85;
@@ -112,37 +112,80 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  if(vDesign>0&&vDesign<5)col=vec3(1.);
  int rg=(b==3||b==14)?0:(b==13||b==2||b==1)?1:(b==4||b==5||b==15)?2:(b==6||b==7||b==16)?3:(b==8||b==9||b==17)?4:(b==10||b==11||b==18)?5:-1;
  float sv=rg>=0?float((ib>>(4+3*rg))&7)/7.:0.;int pal=(ib>>22)&3;
- // placa: o sangue de dentro só aparece onde escorre pelas juntas (perto da articulação), não na placa lisa
- if(ly==2&&m<2&&ak==0&&abs(aP.y)>.11)sv=0.;
- bool pano=m==2||m==5||m==8||m==9||m==10||m==6||(ly==12)||(ly==2&&ak>=1);   // sobreveste, roupa, pele, capuz de malha, gambeson: encharcam
- float sgA=mod(floor(iB.z*.5+.01),8.)/7.,sgM=floor(iB.z/16.+.01)/3.;
- if((b==12&&aP.y>1.15)||(b==19&&aP.y>.1)||(b==20&&aP.y>.06)||(b==21&&aP.y>.85))sv=sgA;
- if((b==5||b==7)&&aP.y<-.2)sv=max(sv,sgM);    // mãos de quem apertou a ferida ou acabou com o caído na adaga
- if(sv>0.){float hv=hs(sd^uint(gl_VertexID*7919+b*131),17u);if(hv<sv*(pano?.95:.7))col=mix(col,hv<sv*.35?vec3(.24,.02,.02):vec3(.44,.03,.03),.92);}   // sangue: mais escuro onde encharcou    // sangue escorrido (por triângulo, como mancha)
+ // sangue: a mancha é pintada por pixel, no corpo em repouso (não estica com a pose); aqui só vão o lugar e o material
+ vR=(uRest[b]*vec4(aP,1.)).xyz;vB=aP;
+ bool lam=(b==12&&aP.y>1.15)||b==19||b==20||(b==21&&aP.y>.85)||(b==23&&aP.y>2.03);
+ int gr=(b==4||b==5)?1:(b==6||b==7)?2:(b==8||b==9||b==17)?3:(b==10||b==11||b==18)?4:0;
+ int ma=lam?4:(b==12||b>=19)?5:(m==6||m==7)?1:(m<2&&!(ly==2&&ak>=1))?2:0;   // 0 pano 1 pele 2 aço 4 lâmina 5 cabo
+ int bz=int(iB.z+.5);
+ vG=ivec4(bz>>6,gr,ma,b);vSj=vec3(sv,float((bz>>1)&7)/7.,(b==5||b==7)?float((bz>>4)&3)/3.:0.);
  if(m==6&&pal>0)col=mix(col,vec3(.78,.77,.76),.16*float(pal));                                  // palidez de quem perdeu sangue
- if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=((m==0||disco)&&ly!=1)?1.:0.;}`;
+ bool aco=m==0&&(b==19||b==20||b==23);   // lâmina de espada e adaga: aço polido
+ if(aco)vDesign=b==19?6:b==20?7:8;
+ if((ib&1)!=0&&!aco)col*=.72;vC=col;vN=n;vM=((m==0||disco)&&ly!=1)?1.:0.;}`;
 const pMan=prog(VS_MAN,
 // luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
-`in vec2 vMotion;in vec3 vLocal;flat in int vDesign;uniform sampler2D uCloth;uniform vec3 uView;uniform float uMetal;uniform float uDetalhe;
-flat in vec3 vC;in vec3 vN;flat in float vM;in vec3 vWp;uniform vec3 uL;out vec4 o;uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;uniform float uShadow;
-float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
+`in vec2 vMotion;in vec3 vLocal;flat in int vDesign;uniform sampler2D uCloth;uniform vec3 uView;uniform float uMetal;
+flat in vec3 vC;in vec3 vN;flat in float vM;in vec3 vWp;uniform vec3 uL;out vec4 o;uniform highp sampler2DShadow uSM;uniform mat4 uLVP;uniform float uSB;uniform float uShadow;
+float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;
+ // sol com borda suave: cinco leituras comparadas e filtradas (0 = luz, 1 = sombra)
+ vec2 e=1.3/vec2(textureSize(uSM,0));float z=q.z-uSB;
+ return 1.-.2*(texture(uSM,vec3(q.xy,z))+texture(uSM,vec3(q.xy+e*vec2(.9,.4),z))+texture(uSM,vec3(q.xy+e*vec2(-.4,.9),z))+texture(uSM,vec3(q.xy+e*vec2(-.9,-.4),z))+texture(uSM,vec3(q.xy+e*vec2(.4,-.9),z)));}
+in vec3 vR;in vec3 vB;flat in ivec4 vG;flat in vec3 vSj;uniform highp sampler2D uSg;
+float h3(vec3 p){uvec3 q=uvec3(ivec3(p)+4096);uint h=q.x*374761393u+q.y*668265263u+q.z*2147483647u;h=(h^(h>>13))*1274126177u;h^=h>>16;return float(h&65535u)/65535.;}
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+// gotículas que caíram no corpo: esferas pequenas em células; a superfície corta cada uma num círculo
+float pingos(vec3 p,float cel,float quanto){vec3 q=p/cel,i=floor(q),c=vec3(h3(i),h3(i+31.),h3(i+67.));if(h3(i+97.)>quanto)return 0.;
+ float r=.1+.22*c.x*c.y;return smoothstep(r,r*.7,length(fract(q)-(.33+.34*c)));}
+// sangue das feridas (4 texels cada): lugar no corpo em repouso e tipo · escorrido 1 e raio encharcado · escorrido 2 e umidade · rumo do corte e lado
+// devolve: x espessura, y umidade, z carne aberta
+vec3 feridas(vec3 P,int mat,out float terra){vec3 res=vec3(0.);terra=0.;
+ for(int i=0;i<6;i++){vec4 t0=texelFetch(uSg,ivec2(i*4,vG.x),0);if(t0.w<.5)break;
+  int cod=int(t0.w+.5),gr=(cod>>2)&7;if(gr!=vG.y&&!(gr==0&&vG.y>2))continue;
+  vec4 t1=texelFetch(uSg,ivec2(i*4+1,vG.x),0),t2=texelFetch(uSg,ivec2(i*4+2,vG.x),0),t3=texelFetch(uSg,ivec2(i*4+3,vG.x),0);
+  vec3 d=P-t0.xyz;float al=max(t1.w*1.6+.03+float(cod>>5)*.005,max(length(t1.xyz),length(t2.xyz))+.1);if(dot(d,d)>al*al)continue;   // longe demais desta ferida
+  terra=floor(t2.w);t2.w=fract(t2.w);
+  vec3 nf=vec3(sin(t3.w),0.,cos(t3.w));float R=t1.w,sem=t0.x*91.+t0.y*37.+float(i)*7.3;
+  float dl=dot(d,nf),frente=smoothstep(-.17,-.07,dl),a=0.;
+  // corte: fenda no rumo da lâmina, larga no meio e fina nas pontas; estocada: furo
+  float h=float(cod>>5)*.005,u=clamp(dot(d,t3.xyz),-h,h),dist=length(d-t3.xyz*u),n2=n3(P*24.+sem),n1=n3(P*80.+sem);
+  if(gr==vG.y&&mat!=2){float w=((cod&3)==1?.0085*(1.-.75*abs(u)/max(h,.001)):.0075)+.004*(n1-.5);res.z=max(res.z,smoothstep(w+.002,w-.002,dist)*frente);}
+  // encharcado: o pano puxa o sangue pelas fibras; a pele segura pouco; o aço não segura
+  float Re=(mat==0?R:mat==1?R*.3+.006:0.)*(.55+.9*n2)+(n1-.5)*.018;
+  // trama: o sangue corre mais longe por alguns fios, na vertical e na horizontal
+  if(mat==0&&Re>.01&&dist<Re+.04)Re+=.034*(max(n3(P*vec3(300.,22.,300.)+sem),n3(P*vec3(26.,300.,26.)+sem))-.55);
+  if(Re>.002)a=frente*(.2*smoothstep(Re+.008,Re,dist)*float(mat==0)+.34*smoothstep(Re,Re-.008,dist)+.44*smoothstep(Re*.85,Re*.25,dist));   // borda clara de soro, meio encharcado
+  // escorrido: fios que descem pela gravidade, cada um com seu comprimento
+  for(int k=0;k<2;k++){vec3 r=k==0?t1.xyz:t2.xyz;float L=length(r);if(L<.012)continue;vec3 g=r/L;float t=dot(d,g);if(t<-.02||t>L)continue;
+   float nn=abs(dot(nf,g));vec3 e=nn<.8?normalize(cross(nf,g)):normalize(vec3(0,1,0)-g*g.y+vec3(1e-4,0,0));
+   float s=dot(d,e)+(n3(vec3(t*11.,sem,1.))-.5)*.035*smoothstep(0.,.12,t),W=(mat==0?.016:.009)+R*(mat==0?.42:.3);
+   bool furo=(cod&3)==2;if(furo)W=(mat==0?.011:.006)+R*.07;
+   if(abs(s)>W)continue;
+   float fio=furo?.95:n3(vec3(s*(mat==0?62.:95.),sem*3.,t*2.5)),Lf=furo?L*(1.-.25*abs(s)/W):L*(.25+.75*n3(vec3(s*38.,sem,9.)));
+   float lim=.34+.26*t/L,f=smoothstep(lim,lim+(mat==0?.16:.07),fio)*smoothstep(W,W*.55,abs(s))*smoothstep(Lf,Lf-.02,t);
+   a=max(a,f*(mat==0?.72:.9)*(nn<.8?frente:1.));}
+  if(a>res.x)res.y=t2.w;res.x=max(res.x,a);}
+ // respingos que vieram de fora: gotículas em volta de onde cada gota bateu, densas no meio
+ for(int i=24;i<32;i++){vec4 t=texelFetch(uSg,ivec2(i,vG.x),0);if(t.w<.5)break;int gr=int(t.w)-1;if(gr!=vG.y)continue;
+  float r=fract(t.w),q=length(P-t.xyz);if(q>r)continue;float k=1.-q/r,a=max(pingos(P,.02,k*1.3),pingos(P+.37,.011,k));
+  a=max(a,smoothstep(.0,.25,k*1.5-.75-.5*n3(P*90.)));if(a>res.x){res.x=a*.9;res.y=.55;}}
+ return res;}
 void main(){vec3 normal=normalize(vN);float l=dot(normal,uL);
- float lv=l>.45?1.:l>0.?.74:.52;
- if(vM>.5){
-   float brilho=max(0.,dot(normal,normalize(uL+uView)));
-   lv=.46+.67*max(0.,l)+.54*uMetal*pow(brilho,24.)+.22*pow(max(0.,1.-abs(dot(normal,uView))),3.);
- }
- if(uDetalhe>0.){
-   float luz=.48+.64*max(0.,l);
+ float lv;
+ {
+   // luz contínua em qualquer distância: sol, céu e um pouco de volta do chão
+   float luz=.48+.06*normal.y+.62*max(0.,l);
    if(vM>.5){
     vec3 reflexo=reflect(-uView,normal);
     float ceu=smoothstep(-.16,.42,reflexo.y);
     float faixa=pow(max(0.,dot(reflexo,normalize(vec3(-.45,.65,.6)))),12.);
     luz=.38+.28*ceu+.5*max(0.,l)+.35*uMetal*faixa+.13*pow(1.-abs(dot(normal,uView)),3.);
    }
-   lv=mix(lv,luz,uDetalhe);
+   lv=luz;
  }
- if(l>0.&&sombra(vWp)>.5)lv=mix(lv,min(lv,.6),uShadow);
+ float sol=l>0.?1.-sombra(vWp)*uShadow:0.;
+ lv=mix(min(lv,.52+.08*normal.y),lv,sol*smoothstep(0.,.12,l)+(1.-smoothstep(0.,.12,l)));
  vec3 color=vC;
  if(vDesign==1||vDesign==2){
    vec2 uv=vec2(.25+.5*float(vDesign-1)+vLocal.x,(1.5-vLocal.y)*1.25);
@@ -161,20 +204,79 @@ void main(){vec3 normal=normalize(vN);float l=dot(normal,uL);
    st.x+=.5*mod(floor(st.y),2.);
    color*=vec3(.24,.235,.22)+fade*.24*smoothstep(.19,.39,length(fract(st)-.5));
  }
+ if(vDesign>=6){
+   // aço polido: reflete o céu, o chão e o sol; a lâmina não é um espelho perfeito, então o reflexo ondula ao longo dela
+   float y=vLocal.y,meia=vDesign==6?mix(.0235,.0135,smoothstep(.08,.7,y))*(1.-smoothstep(.7,.86,y)):vDesign==8?.024*(1.-smoothstep(2.12,2.3,y)):.0115*(1.-smoothstep(.05,.35,y));
+   vec3 r=normalize(reflect(-uView,normal)+.13*vec3(sin(y*11.+.7),sin(y*17.),cos(y*13.)));
+   float claro=l>0.?sol:1.;
+   vec3 aco=mix(vec3(.2,.18,.16),vec3(.66,.72,.79),smoothstep(-.25,.45,r.y))+vec3(.3,.31,.32)*exp(-r.y*r.y*22.);
+   aco=aco*mix(.62,1.,claro)+vec3(1.,.95,.84)*uMetal*sol*(1.1*pow(max(0.,dot(r,uL)),40.)+.22*max(0.,l));
+   aco+=.2*smoothstep(.62,.8,abs(vLocal.x)/max(meia,.001))*mix(.5,1.,claro);   // fio amolado, mais claro
+   color=min(aco,vec3(1.))/lv;   // o sangue entra por cima, com a luz de sempre
+ }
+ // ---- sangue ----
+ vec3 sg=vec3(0.);float terra=0.;int mat=vG.z;
+ if(mat==4){ // lâmina: junta perto da ponta, escorre para o cabo em filetes e falha onde raspou
+  if(vSj.y>0.){float b0=vG.w==12?1.15:vG.w==21?.85:vG.w==19?.1:vG.w==23?1.95:.06,b1=vG.w==12?1.6:vG.w==21?1.2:vG.w==19?.95:vG.w==23?2.3:.36,y=clamp((vB.y-b0)/(b1-b0),0.,1.);
+   if(vB.y>b0){float n=.6*n3(vec3(vB.x*70.,vB.y*9.,vB.z*70.)+float(vG.x))+.4*n3(vB*vec3(160.,38.,160.));
+    float q=vSj.y*(.3+.34*smoothstep(0.,.55,y))-n;sg=vec3(smoothstep(0.,.2,q+.1)*(.45+.45*n3(vB*vec3(90.,14.,90.)+5.)),.75,0.);}}
+ }else if(mat!=5){
+  if(vG.x>0)sg=feridas(vR,mat,terra);
+  float sj=vSj.x*(mat==2?.6:1.);
+  if(sj>0.){ // sangue dos outros: gotículas; de quem está deitado na poça, pano encharcado
+   float a=max(pingos(vR,.034,sj*.55),pingos(vR+.5,.05,sj*.3));
+   a=max(a,smoothstep(.0,.3,sj*1.1-.3-.4*n3(vR*17.)-.35*n3(vR*61.))*.6);if(a>sg.x){sg.x=a;sg.y=.5;}}
+  if(vSj.z>0.){float a=smoothstep(-.2,-.25,vB.y)*smoothstep(0.,.2,vSj.z*1.1-n3(vB*70.)*.8)*.85;if(a>sg.x){sg.x=a;sg.y=.7;}}
+ }
+ if(sg.x>.01||sg.z>0.){float e=sg.x;
+  float pega=clamp(terra/8.,0.,1.)*(1.-.55*sg.y);   // terra gruda, mais no que já secou
+  vec3 seco=mix(vec3(.135,.047,.03),vec3(.095,.05,.032),n3(vR*45.)),vivo=vec3(.33,.018,.016),fundo=mix(seco*.8,vivo*.62,sg.y);
+  // fino tinge o material e deixa ver o que há embaixo; grosso cobre e fica quase preto
+  vec3 tinta=color*mix(vec3(.62,.3,.24),vec3(.8,.13,.11),sg.y),cheio=mix(mix(seco,vivo,sg.y),fundo,smoothstep(.55,.95,e));
+  color=mix(color,mix(tinta,cheio,smoothstep(.2,.62,e)),smoothstep(0.,.22,e));
+  color=mix(color,mix(vec3(.2,.145,.09),vec3(.13,.09,.055),n3(vR*30.)),smoothstep(.62-.6*pega,.9-.5*pega,.6*n3(vR*38.)+.4*n3(vR*130.))*pega*.85*smoothstep(0.,.2,e));
+  color=mix(color,vec3(.16,.008,.01)*mix(vec3(.75,1.6,1.6),vec3(1.),sg.y),sg.z);e=max(e,sg.z);
+  // molhado reflete o sol num ponto pequeno; o pano espalha e quase não brilha
+  vec3 ns=normalize(normal+.22*(vec3(n3(vR*120.),n3(vR*120.+9.),n3(vR*120.+23.))-.5));
+  float esp=pow(max(0.,dot(ns,normalize(uL+uView))),70.)*sg.y*smoothstep(.35,.7,e)*(mat==0?.12:.5)*sol;
+  color+=vec3(1.,.9,.86)*esp/max(lv,.3);lv=mix(lv,min(lv,1.),smoothstep(0.,.4,e));
+ }
  // Alfa livre da cena opaca. 255 identifica cenário, 112 indica repouso.
  vec2 mv=round(vMotion*min(2.,7./max(.001,length(vMotion))))+7.;
  o=vec4(color*lv,(mv.x+15.*mv.y)/255.);}`);
 const pGround=prog(`layout(location=0)in vec2 aG;uniform mat4 uVP;out vec2 vW;
 void main(){vW=aG;gl_Position=uVP*vec4(aG.x,0.,aG.y,1.);}`,
 `in vec2 vW;out vec4 o;
-uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;uniform float uShadow;
-float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
+uniform highp sampler2DShadow uSM;uniform mat4 uLVP;uniform float uSB;uniform float uShadow;
+float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;
+ // sol com borda suave: cinco leituras comparadas e filtradas (0 = luz, 1 = sombra)
+ vec2 e=1.3/vec2(textureSize(uSM,0));float z=q.z-uSB;
+ return 1.-.2*(texture(uSM,vec3(q.xy,z))+texture(uSM,vec3(q.xy+e*vec2(.9,.4),z))+texture(uSM,vec3(q.xy+e*vec2(-.4,.9),z))+texture(uSM,vec3(q.xy+e*vec2(-.9,-.4),z))+texture(uSM,vec3(q.xy+e*vec2(.4,-.9),z)));}
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+// sangue no chão: a textura guarda espessura (÷12 mm), quanto a terra bebeu e quão fresco está. O pixel compara a espessura
+// com o relevo miúdo dos torrões: fino fica nas frestas, grosso cobre tudo e reflete o sol.
+uniform sampler2D uMapa;uniform float uMapaS;uniform vec3 uL;uniform vec3 uView;
+vec3 sangueChaoCor(vec3 c,vec2 p,out float esp){esp=0.;vec3 terraCor=c;vec2 u=p/(2.*uMapaS)+.5;if(uMapaS<=0.||u.x<0.||u.y<0.||u.x>1.||u.y>1.)return c;
+ vec4 b0=texture(uMapa,u);if(b0.r+b0.g<.0008)return c;   // terra limpa: sem mais contas
+ vec4 b=texture(uMapa,u+(vec2(vn(p*31.),vn(p*31.+40.))-.5)*.018/uMapaS);if(b.r+b.g<.002)return c;
+ float gr=.5*vn(p*13.)+.32*vn(p*41.+7.)+.18*vn(p*110.),h=b.r*12.,f=clamp(b.b,0.,1.);
+ float bebeu=smoothstep(.12,.62,b.g*1.25+(.5-gr)*.42*smoothstep(0.,.12,b.g));
+ vec3 seco=vec3(.105,.05,.033),vivo=vec3(.27,.018,.015),preto=vec3(.105,.008,.009);
+ c=mix(c,mix(c*vec3(.5,.26,.2),mix(seco,vivo*.72,f),.55),bebeu*.9);
+ float e=h-gr*1.5+.35,cob=smoothstep(0.,.35,e)*smoothstep(.02,.15,h);
+ vec3 liq=mix(vivo,preto,smoothstep(.2,2.4,e));liq=mix(seco*mix(1.,.65,smoothstep(.5,2.,e)),liq,f);
+ c=mix(c,liq,cob);
+ // secando: racha, perde a cor e a terra solta volta a cobrir
+ float po=(1.-f)*smoothstep(.45,.8,.55*vn(p*23.+3.)+.45*vn(p*75.));c=mix(c,terraCor*.82,po*.55*max(cob,bebeu));
+ float raso=1.-smoothstep(.4,1.8,e);vec3 nn=normalize(vec3((vn(p*38.)-.5)*(.1+.7*raso),1.,(vn(p*38.+17.)-.5)*(.1+.7*raso)));
+ esp=cob*f*(.4*pow(max(0.,dot(nn,normalize(uL+uView))),90.)+.03*smoothstep(.3,1.5,e)*(.4+vn(p*5.)));
+ return c;}
 void main(){vec2 q=vW;float n=vn(q*.07)*.5+vn(q*.5)*.25+vn(q*2.3)*.15+vn(q*9.)*.1;   // terreno contínuo: manchas grandes, torrões e grão fino, sem blocos
  float mud=max(smoothstep(.5,.65,vn(q*.04+7.)),(1.-smoothstep(4.,22.,abs(vW.y)))*.85);
- vec3 g=mix(vec3(.27,.37,.16),vec3(.36,.45,.2),n),md=mix(vec3(.27,.21,.13),vec3(.39,.3,.19),n);o=vec4(mix(g,md,smoothstep(.42,.58,mud+n*.3-.15))*(sombra(vec3(vW.x,.02,vW.y))>.5?1.-.5*uShadow:1.),1.);}`);
-const pShadow=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;uniform mat4 uVP;out vec2 vQ;void main(){vQ=aQ;gl_Position=uVP*vec4(iA.x+aQ.x*.3,.01,iA.y+aQ.y*.3,1.);}`,
+ vec3 g=mix(vec3(.27,.37,.16),vec3(.36,.45,.2),n),md=mix(vec3(.27,.21,.13),vec3(.39,.3,.19),n);vec3 cor=mix(g,md,smoothstep(.42,.58,mud+n*.3-.15));float sol=1.-uShadow*sombra(vec3(vW.x,.02,vW.y)),esp=0.;cor=sangueChaoCor(cor,vW,esp);
+ o=vec4(cor*(.5+.5*sol)+vec3(1.,.93,.88)*esp*sol,1.);}`);
+const pShadow=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;layout(location=4)in vec4 iB;uniform mat4 uVP;uniform highp sampler2D uOld;uniform float uPrev;out vec2 vQ;void main(){vQ=aQ;vec2 c=iA.xy;if(uPrev>0.){vec4 v=texelFetch(uOld,ivec2(textureSize(uOld,0).x-1,int(iB.x)),0);if(v.w>0.)c=mix(c,v.xy,uPrev);}gl_Position=uVP*vec4(c.x+aQ.x*.3,.01,c.y+aQ.y*.3,1.);}`,
 `in vec2 vQ;out vec4 o;void main(){if(dot(vQ,vQ)>1.)discard;o=vec4(vec3(.82),1.);}`);
 const pPost=prog(`const vec2 V[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(V[gl_VertexID],0,1);}`,
 `uniform sampler2D uC;uniform highp sampler2D uD;uniform int uS;uniform int uF;uniform float uT;uniform float uZ;uniform highp sampler3D uLut;uniform int uKs;uniform float uDetalhe;out vec4 o;
@@ -299,12 +401,15 @@ const IMG=(()=>{const st=14,out=Array.from(IMU),fx=[[IM_LOD,IM_LOD+IM_N],[IM_LOD
   for(let i=fx[lv][0];i<fx[lv][1];i+=3){const ly=Math.round(VMF[IMU[i]*st+st-1]);if(grupoVis(g,ly))out.push(IMU[i],IMU[i+1],IMU[i+2])}GR_N[lv].push(out.length-GR_OFF[lv][g])}
  return new Uint16Array(out)})();
 // ordena as instâncias por grupo (contagem estável) e guarda onde cada grupo começa
-const instS=new Float32Array(MAXI*8),GR_I=new Int32Array(NGR+1),grTmp=new Uint8Array(MAXI);
+const instS=new Float32Array(MAXI*8),GR_I=new Int32Array(NGR+1),grTmp=new Uint8Array(MAXI),orTmp=new Int32Array(MAXI),prTmp=new Float32Array(MAXI);
 function grupoDe(o){const ib=Math.round(inst[o+7]),ak=(ib>>2)&3,A=armadura!==0&&ak!==3;if(!A)return 0;if(ib&2)return 1;
  const sd=(Math.round(inst[o+3])>>1)>>>0;return 2+(ak>=2?3:Math.floor(hsJ(sd,21)*2.99))}
 function ordenaGrupos(){const c=new Int32Array(NGR+1);for(let i=0;i<visN;i++){const g=grupoDe(i*8);grTmp[i]=g;c[g+1]++}
  for(let g=0;g<NGR;g++)c[g+1]+=c[g];GR_I.set(c);const p=c.slice(0,NGR);
- for(let i=0;i<visN;i++){const g=grTmp[i];instS.set(inst.subarray(i*8,i*8+8),(p[g]++)*8)}}
+ // de pé antes dos caídos e, em cada parte, do mais perto da câmera para o mais longe: o que fica escondido não chega a ser pintado
+ for(let i=0;i<visN;i++){orTmp[i]=i;prTmp[i]=inst[i*8]*camF[0]+inst[i*8+1]*camF[2]}
+ const perto=(a,b)=>prTmp[a]-prTmp[b];orTmp.subarray(0,aliveVis).sort(perto);orTmp.subarray(aliveVis,visN).sort(perto);
+ for(let j=0;j<visN;j++){const i=orTmp[j],g=grTmp[i];instS.set(inst.subarray(i*8,i*8+8),(p[g]++)*8)}}
 function desenhaGrupos(lv){lv=lv|0;for(let g=0;g<NGR;g++){const n=GR_I[g+1]-GR_I[g];if(!n)continue;const o=GR_I[g]*32;
   gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,o);gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,o+16);
   gl.drawElementsInstanced(gl.TRIANGLES,GR_N[lv][g],gl.UNSIGNED_SHORT,GR_OFF[lv][g]*2,n)}
@@ -321,13 +426,16 @@ const trail={tex:gl.createTexture(),rows:0,ids:new Map(),last:null,scale:0,weigh
 function motionFrame(frame,paused,now){
  const t=trail,amount=globalThis.hosteVisual?.blur||0;
  t.scale=t.weight=t.end=0;
- if(paused||graficoLeve||halfH>32){t.last=null;return}
+ if(paused||graficoLeve){t.last=null;return}
  const prev=t.last,dt=prev?frame.tempo-prev.tempo:0;
- const elapsed=now-t.stamp;
- t.stamp=now;t.last=frame;
+ const fimAntes=t.ate||0;t.ate=0;
+ t.last=frame;
  if(dt<=0||dt>.25||!frame.visN)return;
- if(elapsed>0&&elapsed<85&&trail.fast&&frame.visN<=256&&halfH<16){
-  t.span=1000/30;t.end=now+t.span;
+ // o trecho dura o que a simulação leva de verdade para andar isso (frame.ritmo: ms de relógio por segundo de batalha):
+ // com milhares de contas por homem ela pode andar devagar, mas o desenho segue liso entre um retrato e o outro
+ const span=Math.min(300,Math.max(1000/30,dt*(frame.ritmo||1000)*(frame.atras?.85:1)));
+ if(span>(t.cadence||0)*1300){
+  t.span=span;t.end=t.ate=(now-fimAntes<34&&now>=fimAntes?fimAntes:now)+span;   // emenda no fim do trecho anterior
  }
  if(!amount&&!t.end)return;
  const width=NB*3+1,stride=width*4;
@@ -348,7 +456,7 @@ function motionFrame(frame,paused,now){
  }
  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,width,frame.visN,gl.RGBA,gl.FLOAT,t.data,0);
  gl.activeTexture(gl.TEXTURE0);
- t.scale=.5*Math.min(1,amount*.055/dt);
+ t.scale=halfH>32?0:.5*Math.min(1,amount*.055/dt);
 }
 const boneTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,boneTex);
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,NB*3,NROWS,0,gl.RGBA,gl.FLOAT,boneData);
@@ -358,15 +466,25 @@ let boneRows=NROWS;function ossosSobe(data,n){n=Math.max(1,n);gl.bindTexture(gl.
  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,NB*3,n,gl.RGBA,gl.FLOAT,data,0)}
 for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
 
+// feridas visíveis: uma linha por homem sangrando (SGL texels; a linha 0 é de quem não tem ferida). Vem do worker.
+const REST_GL=new Float32Array(NB*16);for(let b=0;b<NB;b++)REST_GL.set(REST[b],b*16);
+const sgTex=gl.createTexture();let sgRows=1;
+function feridasSobe(d){gl.bindTexture(gl.TEXTURE_2D,sgTex);const n=d?d.length/(SGL*4):1;
+ if(!d||n>sgRows){sgRows=d?Math.ceil(n*1.5):1;gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,SGL,sgRows,0,gl.RGBA,gl.FLOAT,null)}
+ if(d)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,SGL,n,gl.RGBA,gl.FLOAT,d,0)}
+feridasSobe(null);for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.NEAREST);
 
 // ================= sombra pelo sol: mapa de profundidade visto da luz, só sobre a área da tela =================
 const pSm=prog('#define SOMBRA\n'+VS_MAN,'out vec4 o;void main(){o=vec4(0.);}');
 const graficoLeve=typeof modoLeve!=='undefined'&&modoLeve;
 let SMS=graficoLeve?512:2048,smTex=null,smFbo=null,LVP=new Float32Array(16);
 let smVazio=null;function smVazioCria(){smVazio=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,smVazio);
- gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,1,1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,new Uint32Array([0xffffffff]));texNearest()}
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,1,1,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,new Uint32Array([0xffffffff]));texSombra()}
+// comparação com filtro: cada leitura já mistura os quatro vizinhos
+function texSombra(){texNearest();for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL)}
 function smCria(){if(!smVazio)smVazioCria();if(smFbo){gl.deleteFramebuffer(smFbo);gl.deleteTexture(smTex)}smTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,smTex);
- gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,SMS,SMS,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);texNearest();
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,SMS,SMS,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);texSombra();
  smFbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,smFbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,smTex,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
 const SOL=nrm([.5,.62,.4]);
 function luzCam(){const sp=Math.max(.3,Math.sin(cam.pitch)),R=Math.max(halfW,halfH/sp)+3,f=sc(SOL,-1),r=nrm(crs(f,[0,1,0])),u=crs(r,f);
@@ -445,23 +563,27 @@ function render(alpha){const t0=performance.now();let q=null;
   if(MED.q.length<4){q=gl.createQuery();gl.beginQuery(MED.ext.TIME_ELAPSED_EXT,q)}}
  renderQ(alpha);if(q){gl.endQuery(MED.ext.TIME_ELAPSED_EXT);MED.q.push(q)}MED.js+=(performance.now()-t0-MED.js)*.1}
 function renderQ(alpha){camera();fill(alpha);
+ mapaPasso();
  ordenaGrupos();gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,instS,0,visN*8);
  if(QL.n<4)sombraPassa();gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,QL.n<4?smTex:smVazio);gl.activeTexture(gl.TEXTURE0);
  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,lowW,lowH);gl.clearColor(.1,.1,.1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
- gl.useProgram(pGround);gl.uniformMatrix4fv(pGround.u.uVP,false,VP);sombraUsa(pGround);gl.bindVertexArray(gVAO);gl.drawArrays(gl.TRIANGLES,0,6);
- gl.useProgram(pShadow);gl.uniformMatrix4fv(pShadow.u.uVP,false,VP);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.DST_COLOR,gl.ZERO);
- gl.bindVertexArray(shVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,aliveVis);gl.disable(gl.BLEND);gl.depthMask(true);
- sangueDesenha();
  gl.enable(gl.CULL_FACE);gl.useProgram(pMan);const U=pMan.u;
  const detalhe=Math.min(1,Math.max(0,(innerHeight*.9/halfH-90)/130));
  bindPrevious(U);
  gl.uniform2f(U.uShutter,trail.scale*lowW,trail.scale*lowH);
- gl.uniform1f(U.uMetal,globalThis.hosteVisual?.metal??1);gl.uniform1f(U.uDetalhe,detalhe);gl.uniformMatrix4fv(U.uVP,false,VP);sombraUsa(pMan);gl.uniform3fv(U.uL,SOL);
+ gl.uniform1f(U.uMetal,globalThis.hosteVisual?.metal??1);gl.uniformMatrix4fv(U.uVP,false,VP);sombraUsa(pMan);gl.uniform3fv(U.uL,SOL);
  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,tabardos);gl.uniform1i(U.uCloth,4);gl.uniform3fv(U.uView,sc(camF,-1));
  gl.uniform3fv(U.uMat,MAT.flat());gl.uniform3fv(U.uPele,PELE.flat());gl.uniform3fv(U.uCab,CABELO.flat());gl.uniform3fv(U.uCam,CAMISA.flat());gl.uniform3fv(U.uCal,CALCA.flat());gl.uniform1i(U.uArm,armadura);gl.uniform3fv(U.uTeam,TEAM.flat());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,boneTex);gl.uniform1i(U.uB,0);
+ gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,sgTex);gl.uniform1i(U.uSg,6);gl.activeTexture(gl.TEXTURE0);gl.uniformMatrix4fv(U.uRest,false,REST_GL);
  const nv=nivelMalha(),useLod=nv===2;
  gl.bindVertexArray(manVAO);if(useLod)gl.drawElementsInstanced(gl.TRIANGLES,IM_LOD,gl.UNSIGNED_SHORT,0,visN);else desenhaGrupos(nv);gl.disable(gl.CULL_FACE);
+ // o chão vem depois dos homens: só é pintado onde aparece
+ gl.useProgram(pGround);gl.uniformMatrix4fv(pGround.u.uVP,false,VP);sombraUsa(pGround);gl.uniform3fv(pGround.u.uL,SOL);gl.uniform3fv(pGround.u.uView,sc(camF,-1));gl.uniform1f(pGround.u.uMapaS,MP.usado?MP.S:0);gl.uniform1i(pGround.u.uMapa,1);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,MP.usado?MP.tex[MP.i]:null);gl.activeTexture(gl.TEXTURE0);gl.bindVertexArray(gVAO);gl.drawArrays(gl.TRIANGLES,0,6);
+ gl.useProgram(pShadow);bindPrevious(pShadow.u);gl.uniformMatrix4fv(pShadow.u.uVP,false,VP);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.DST_COLOR,gl.ZERO);
+ gl.bindVertexArray(shVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,aliveVis);gl.disable(gl.BLEND);gl.depthMask(true);
+ sangueDesenha();
+ gotasDesenha();
  lastTris=useLod?visN*IM_LOD/3:[...Array(NGR).keys()].reduce((t,g)=>t+(GR_I[g+1]-GR_I[g])*GR_N[nv][g]/3,0);
  gl.bindFramebuffer(gl.FRAMEBUFFER,postFbo);gl.viewport(0,0,lowW,lowH);gl.disable(gl.DEPTH_TEST);
  gl.useProgram(pPost);const Q=pPost.u;
@@ -474,7 +596,7 @@ function renderQ(alpha){camera();fill(alpha);
   gl.uniform2f(Q.uGrain,fx.size/pix,fx.motion?Math.floor(performance.now()*.024)%4096:0);
   gl.uniform4f(Q.uFilm,fx.grain,fx.edge,fx.fog*(1.-.65*detalhe),fx.sharp);
  }
- gl.uniform1f(Q.uDetalhe,detalhe);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,colTex);gl.uniform1i(Q.uC,0);
+ gl.uniform1f(Q.uDetalhe,1);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,colTex);gl.uniform1i(Q.uC,0);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depTex);gl.uniform1i(Q.uD,1);gl.uniform1i(Q.uS,1);gl.uniform1i(Q.uF,flags);
  gl.uniform1i(Q.uKs,Math.max(1,Math.round(2/pix)));gl.uniform1f(Q.uT,.35/(FAR-NEAR));gl.uniform1f(Q.uZ,QL.n<4?FAR-NEAR:0);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_3D,lutTex);gl.uniform1i(Q.uLut,2);
  gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0);
@@ -483,60 +605,122 @@ function renderQ(alpha){camera();fill(alpha);
 
 
 // ================= sangue no chão e no ar =================
-// gotas voam com gravidade e viram manchas onde caem; poças crescem embaixo de quem está caído (raio pelo volume)
-// decalque (7 floats): x y z raio · semente · hora em que caiu · tipo (0 gota/poça, 1+yaw pegada)
-const DN=12000,DS=7;
-const SG={n:0,P:new Float32Array(4000*6),dec:new Float32Array(DN*DS),nd:0,id:0,pocas:new Map(),last:0,t:0};
-function sangueRecebe(L){if(!L)return;for(const e of L){
- if(e[0]==='g'){if(SG.n>=4000)continue;const o=SG.n++*6;SG.P.set([e[1],e[2],e[3],e[4],e[5],e[6]],o)}
- else if(e[0]==='j'){for(let i=0;i<e[4]&&SG.n<4000;i++){const a=Math.random()*6.283,v=e[5]*(.4+Math.random()*.8),o=SG.n++*6;SG.P.set([e[1],e[2],e[3],Math.cos(a)*v,.5+Math.random()*1.2,Math.sin(a)*v],o)}}
- else if(e[0]==='m')sangueChao(e[1],0,e[2],.05+Math.random()*.03,0,e[3]);          // mão ensanguentada apoiada no chão
- else if(e[0]==='r')sangueChao(e[1],0,e[2],e[5],10+((e[3]%6.2832)+6.2832)%6.2832,e[4]);          // borrão do arrasto
- else if(e[0]==='f')sangueChao(e[1],0,e[2],.15,1+((e[3]%6.2832)+6.2832)%6.2832,e[4])          // pegada de sangue
- else if(e[0]==='p'){const v=SG.pocas.get(e[1]);SG.pocas.set(e[1],[e[2],e[3]+.004,e[4],e[5],(e[1]*.618)%1,v?v[5]:SG.t,0])}}}
-// k: 0 gota; 1..7.3 pegada (1 + rumo); força da pegada vai no lugar da semente
-function sangueChao(x,y,z,r,k,forca){const o=(SG.id++%DN)*DS;SG.dec.set([x,y+.005,z,r,forca!=null?forca:Math.random(),SG.t,k||0],o);SG.nd=Math.min(DN,SG.nd+1)}
-function sanguePasso(dt){SG.t+=dt;let j=0;const P=SG.P;for(let i=0;i<SG.n;i++){const o=i*6;P[o+4]-=9.8*dt;P[o]+=P[o+3]*dt;P[o+1]+=P[o+4]*dt;P[o+2]+=P[o+5]*dt;
-  if(P[o+1]<=0){const v=Math.hypot(P[o+3],P[o+5]);sangueChao(P[o],0,P[o+2],.035+Math.random()*.04+Math.min(.05,v*.02));continue}if(j!==i)P.copyWithin(j*6,o,o+6);j++}SG.n=j}
-const pSgD=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;layout(location=4)in vec3 iS;uniform mat4 uVP;out vec2 vQ;flat out vec3 vS;out vec3 vWd;
-void main(){vQ=aQ;vS=iS;vec2 q=aQ*iA.w;if(iS.z>9.5){float c=cos(iS.z-10.),s=sin(iS.z-10.);q=vec2(c*aQ.x+s*aQ.y*.75,-s*aQ.x+c*aQ.y*.75)*iA.w;}else if(iS.z>.5){float c=cos(iS.z-1.),s=sin(iS.z-1.);q=vec2(c*aQ.x*.45+s*aQ.y,-s*aQ.x*.45+c*aQ.y)*iA.w;}
- vWd=vec3(iA.x+q.x,iA.y+.02,iA.z+q.y);gl_Position=uVP*vec4(iA.x+q.x,iA.y,iA.z+q.y,1.);}`,
-`in vec2 vQ;flat in vec3 vS;in vec3 vWd;out vec4 o;
-uniform highp sampler2D uSM;uniform mat4 uLVP;uniform float uSB;uniform float uShadow;uniform float uT;
-float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return q.z-uSB>texture(uSM,q.xy).r?1.:0.;}
+// Gotas: a simulação (caixa.js, passoGotas) diz onde estão, onde caem e com que forma.
+// Marca de cada gota e pegada = decalque (8 floats): x z raio · semente · hora · tipo (1+rumo pegada, 20+rumo gota) · alongamento · 0
+// Volume (poças, arrasto e o que cada gota deixa) = mapa do chão, que soma, escoa, é bebido pela terra e seca.
+// Reciclagem: cada palmo de chão (8 cm) guarda poucas marcas. Cheio, a nova ocupa o lugar da mais velha dali, que já virou volume no mapa.
+const DN=12000,DS=8,CEL=.08,PORCEL=5;
+const SG={nd:0,id:0,muda:new Set(),cel:new Map(),dec:new Float32Array(DN*DS),t:0,gotas:null,chegou:0,parado:false};
+function sangueRecebe(L,tempo,gotas,parado){if(tempo!=null)SG.t=tempo;SG.gotas=gotas||null;SG.chegou=performance.now();SG.parado=!!parado;if(!L)return;for(const e of L){
+ if(e[0]==='c'){const r=e[3];sangueChao(e[1],e[2],r,20+volta(e[5]),e[4],Math.random());mapaDeposita(e[1],e[2],Math.max(.024,r*1.6),e[6],0)}
+ else if(e[0]==='v')mapaDeposita(e[1],e[2],e[4],e[3],.05);                                      // caído sangrando
+ else if(e[0]==='r')mapaDeposita(e[1],e[2],e[5]*1.15,(e[6]||0)*.6,.1+.42*e[4],e[3]);            // corpo arrastado
+ else if(e[0]==='m')mapaDeposita(e[1],e[2],.05,1e-5,.3*(e[3]??1));                              // mão ensanguentada apoiada no chão
+ else if(e[0]==='f')sangueChao(e[1],e[2],.15,1+volta(e[3]),1,e[4])}}                            // pegada: força no lugar da semente
+const volta=a=>((a%6.2832)+6.2832)%6.2832;
+function sangueChao(x,z,r,k,el,sem){const c=Math.floor(x/CEL)*8192+Math.floor(z/CEL);let L=SG.cel.get(c),i;if(!L)SG.cel.set(c,L=[]);
+ if(L.length>=PORCEL)i=L.shift();
+ else{i=SG.id++%DN;if(SG.id>DN){const o=i*DS,D=SG.dec,v=Math.floor(D[o]/CEL)*8192+Math.floor(D[o+1]/CEL),V=SG.cel.get(v);   // reserva cheia: a mais velha do campo sai e deixa a terra tingida
+   if(V){const j=V.indexOf(i);if(j>=0)V.splice(j,1);if(!V.length&&V!==L)SG.cel.delete(v)}mapaDeposita(D[o],D[o+1],Math.max(.022,D[o+2]),0,.22)}}
+ L.push(i);SG.dec.set([x,z,r,sem,SG.t,k,el,0],i*DS);SG.muda.add(i);SG.nd=Math.min(DN,Math.max(SG.nd,i+1))}
+// ---- mapa do chão ----
+// RGBA: espessura ÷ 12 mm · bebido pela terra · fresco · relevo do terreno ÷ 12 mm. Só a área onde caiu sangue é recalculada.
+const MP={N:2048,S:15,i:0,tex:null,fb:null,usado:false,fila:[],cx:null,t:0,f16:!!gl.getExtension('EXT_color_buffer_float')};
+const TELA=`const vec2 V[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));void main(){gl_Position=vec4(V[gl_VertexID],0,1);}`;
+const pMpIni=prog(TELA,`uniform float uTex;out vec4 o;
 float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
-uniform float uLama;
-void main(){float a=atan(vQ.y,vQ.x),r=length(vQ),age=max(0.,uT-vS.y),L=uLama;
- if(vS.z>9.5){ // borrão do arrasto: listras no sentido do arrasto (pano e armadura raspando), falhas, bordas comidas
-  vec2 p=vQ;float f=vS.x,n=vn(vWd.xz*9.),n2=vn(vWd.xz*3.+7.);
-  float borda=.4+.35*f+.45*(n-.5),ponta=1.-.35*vn(vWd.xz*5.+2.);if(length(vec2(p.x/borda,p.y/ponta))>1.)discard;
-  if(n2<.42-.35*f||vn(vWd.xz*16.+5.)<.17-.17*f)discard;}
- else if(vS.z>.5){ // pegada: sola alongada, calcanhar e ponta; some aos poucos conforme o pé limpa
-  vec2 p=vQ;float sola=length(vec2(p.x*1.15,(p.y-.15)*.75)),calc=length(vec2(p.x*1.3,(p.y+.55)*1.4));if(min(sola,calc)>.62)discard;
-  if(vn(vWd.xz*14.)>vS.x*1.05+.15)discard;}
- else{float t=.72+.16*sin(a*3.+vS.x*40.)+.1*sin(a*7.+vS.x*17.)+L*.12*sin(a*13.+vS.x*29.);if(r>t)discard;}
- // fresco: vermelho vivo e molhado (brilho onde a luz bate); seca em alguns minutos: escurece para marrom
- float seco=smoothstep(20.,240.,age);
- vec3 c=mix(vec3(.34,.025,.025),vec3(.17,.035,.025),seco);if(r<.45&&vS.z<.5)c*=.85;if(vS.z>9.5)c*=.6+.45*vn(vWd.xz*6.)*(.6+.4*vS.x);
- if(seco<.5&&vn(vWd.xz*18.+3.)>.78)c=mix(c,vec3(.42,.04,.035),1.-seco*2.);   // molhado: um vermelho um pouco mais vivo onde a luz bate, sem clarear
- float terra=(.25+.6*L)*(.6+.4*vn(vWd.xz*7.+11.));c=mix(c,vec3(.15,.06,.04),terra);   // a terra bebe e escurece o sangue
- o=vec4(c*(sombra(vWd)>.5?1.-.38*uShadow:1.),1.);}`);
-const pSgP=prog(`layout(location=0)in vec3 aP;uniform mat4 uVP;uniform float uPs;void main(){gl_Position=uVP*vec4(aP,1.);gl_PointSize=uPs;}`,
-`out vec4 o;void main(){o=vec4(.38,.025,.025,1.);}`);
-const sgDecBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferData(gl.ARRAY_BUFFER,(DN+600)*DS*4,gl.DYNAMIC_DRAW);
-const sgDecVAO=vao(()=>{buf(new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+void main(){vec2 p=gl_FragCoord.xy*uTex;o=vec4(0.,0.,0.,(5.*vn(p*2.1)+3.*vn(p*6.7+9.)+1.2*vn(p*19.))/12.);}`);
+// escoa para o vizinho mais baixo (o que passa da película que a terra segura), a terra bebe, o resto seca
+const pMpPasso=prog(TELA,`uniform sampler2D uM;uniform float uDt;uniform float uLama;out vec4 o;
+void main(){ivec2 q=ivec2(gl_FragCoord.xy),m=textureSize(uM,0)-1;vec4 c=texelFetch(uM,q,0);float d=0.;
+ const ivec2 K[4]=ivec2[4](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1));const float segura=.05;float fr=c.b*c.r,pe=c.r;
+ for(int i=0;i<4;i++){vec4 n=texelFetch(uM,clamp(q+K[i],ivec2(0),m),0);float dif=(c.r+c.a)-(n.r+n.a);
+  if(dif>0.)d-=min(dif*.2,max(0.,c.r-segura)*.22);else{float e=min(-dif*.2,max(0.,n.r-segura)*.22);d+=e;fr+=e*min(n.b,1.);pe+=e;}}
+ float h=max(0.,c.r+d),f=pe>1e-5?clamp(fr/pe,0.,1.):min(c.b,1.);
+ float bebe=min(h,uDt*(.0008-.0005*uLama+.004*h));h-=bebe;
+ f*=exp(-uDt/mix(35.,200.,smoothstep(.03,.25,h)));
+ o=vec4(h,min(1.,c.g+bebe*9.),f,c.a);}`);
+const pMpPoe=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;layout(location=4)in vec3 iS;uniform float uS;out vec2 vQ;flat out vec2 vV;
+void main(){vQ=aQ;vV=vec2(iA.w,iS.x);float c=cos(iS.y),s=sin(iS.y),y=iS.y!=0.?1.5:1.;vec2 q=vec2(c*aQ.x+s*aQ.y*y,-s*aQ.x+c*aQ.y*y)*iA.z;gl_Position=vec4((iA.xy+q)/uS,0.,1.);}`,
+`in vec2 vQ;flat in vec2 vV;out vec4 o;void main(){float r=dot(vQ,vQ);if(r>1.)discard;float k=exp(-2.5*r)*(1.-r*r);o=vec4(vV.x*k,vV.y*k,k*2.,0.);}`);
+const mpBuf=gl.createBuffer(),mpMax=2000,mpTmp=new Float32Array(mpMax*7);gl.bindBuffer(gl.ARRAY_BUFFER,mpBuf);gl.bufferData(gl.ARRAY_BUFFER,mpTmp.byteLength,gl.DYNAMIC_DRAW);
+const QUADRO=new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]);
+const mpVAO=vao(()=>{buf(QUADRO);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,mpBuf);
+ gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,28,0);gl.vertexAttribDivisor(3,1);gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,3,gl.FLOAT,false,28,12);gl.vertexAttribDivisor(4,1)});
+function mapaCria(){const N=MP.N;
+ // o lado do mapa acompanha a largura da frente: ~1,5 cm por ponto na batalha padrão
+ const c=typeof P!=='undefined'&&P?Math.max(P.col0||22,P.col1||22)*(P.espaco||.75):16;MP.S=Math.max(15,Math.min(50,c*.5+7));
+ if(!MP.tex){MP.tex=[0,1].map(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,MP.f16?gl.RGBA16F:gl.RGBA8,N,N,0,gl.RGBA,MP.f16?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
+   for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR);for(const p of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);return t});
+  MP.fb=MP.tex.map(t=>{const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return f})}
+ gl.viewport(0,0,N,N);gl.disable(gl.DEPTH_TEST);gl.useProgram(pMpIni);gl.uniform1f(pMpIni.u.uTex,2*MP.S/N);gl.bindVertexArray(null);
+ for(const f of MP.fb){gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.drawArrays(gl.TRIANGLES,0,3)}
+ MP.usado=true;MP.i=0;MP.cx=null;MP.t=SG.t}
+// litros viram espessura: o miolo da mancha tem litros ÷ (área efetiva)
+function mapaDeposita(x,z,r,litros,bebe,rumo){if(MP.fila.length<mpMax*7)MP.fila.push(x,z,r,litros/(Math.PI*r*r*.33)/12,Math.min(.6,bebe+litros/(r*r)*.9),rumo||0,0)}
+function mapaPasso(){if(!MP.fila.length&&!MP.cx)return;if(!MP.usado)mapaCria();const N=MP.N,S=MP.S,px=v=>Math.floor((v/(2*S)+.5)*N);
+ gl.viewport(0,0,N,N);gl.disable(gl.DEPTH_TEST);
+ if(MP.fila.length){const n=Math.min(mpMax,MP.fila.length/7),F=MP.fila;let c=MP.cx||[1e9,1e9,-1e9,-1e9];
+  for(let i=0;i<n;i++){const o=i*7,x=F[o],z=F[o+1],r=F[o+2];mpTmp.set([x,z,r,F[o+3],F[o+4],F[o+5],0],o);
+   if(Math.abs(x)<S&&Math.abs(z)<S)c=[Math.min(c[0],x-.6),Math.min(c[1],z-.6),Math.max(c[2],x+.6),Math.max(c[3],z+.6)]}
+  if(c[0]<1e8)MP.cx=c;MP.fila.length=0;gl.bindFramebuffer(gl.FRAMEBUFFER,MP.fb[MP.i]);gl.useProgram(pMpPoe);gl.uniform1f(pMpPoe.u.uS,S);
+  gl.bindBuffer(gl.ARRAY_BUFFER,mpBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,mpTmp,0,n*7);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.bindVertexArray(mpVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,n);gl.disable(gl.BLEND)}
+ if(SG.t<MP.t)MP.t=SG.t;   // batalha recomeçou
+ if(MP.cx&&SG.t-MP.t>=.125){const dt=Math.min(.5,SG.t-MP.t);MP.t=SG.t;const c=MP.cx,x0=Math.max(0,px(c[0])),y0=Math.max(0,px(c[1])),x1=Math.min(N,px(c[2])+1),y1=Math.min(N,px(c[3])+1);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,MP.tex[MP.i]);MP.i^=1;gl.bindFramebuffer(gl.FRAMEBUFFER,MP.fb[MP.i]);gl.enable(gl.SCISSOR_TEST);gl.scissor(x0,y0,x1-x0,y1-y0);
+  gl.useProgram(pMpPasso);gl.uniform1i(pMpPasso.u.uM,0);gl.uniform1f(pMpPasso.u.uDt,dt);gl.uniform1f(pMpPasso.u.uLama,typeof P!=='undefined'&&P&&P.lama||0);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST)}
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
+// ---- marcas de gota e pegadas ----
+const pSgD=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;layout(location=4)in vec4 iS;uniform mat4 uVP;uniform float uPx;out vec2 vQ;flat out vec4 vS;out vec3 vWd;flat out float vAa;
+void main(){float el=iS.z,r=iA.z,a,fo=1.;vec2 m;
+ if(iS.y>19.5){a=iS.y-20.;m=vec2(2.4,1.+1.9*el);fo=max(1.,uPx*.7/r);}else{a=iS.y-1.;m=vec2(.45,1.);}
+ float c=cos(a),s=sin(a);vec2 q=aQ*m;vQ=iS.y>19.5?q:aQ;q*=r*fo;q=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);
+ vS=vec4(iA.w,iS.x,iS.y,el);vAa=1./(fo*fo);vWd=vec3(iA.x+q.x,.02,iA.y+q.y);gl_Position=uVP*vec4(iA.x+q.x,.005,iA.y+q.y,1.);}`,
+`in vec2 vQ;flat in vec4 vS;in vec3 vWd;flat in float vAa;out vec4 o;uniform float uT;uniform vec3 uL;uniform vec3 uView;
+uniform highp sampler2DShadow uSM;uniform mat4 uLVP;uniform float uSB;uniform float uShadow;
+float sombra(vec3 w){vec4 l=uLVP*vec4(w,1.);vec3 q=l.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;return 1.-texture(uSM,vec3(q.xy,q.z-uSB));}
+float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+void main(){float age=max(0.,uT-vS.y),a=0.,s=vS.x;vec2 p=vQ,aa=fwidth(vQ);float w=max(aa.x,aa.y);
+ if(vS.z<9.){ // pegada: sola e calcanhar; some aos poucos conforme o pé limpa
+  float sola=length(vec2(p.x*1.15,(p.y-.15)*.75)),calc=length(vec2(p.x*1.3,(p.y+.55)*1.4)),n=vn(vWd.xz*26.)*.6+vn(vWd.xz*80.)*.4;
+  a=smoothstep(.64,.5,min(sola,calc)+(n-.5)*.5)*smoothstep(-.12,.2,s*.95-n)*.65;}
+ else{ // gota: círculo ou elipse no rumo da queda, borda quebrada pelos torrões, cauda e gotículas à frente
+  float el=vS.w,ang=atan(p.x,p.y/el),bor=1.+.3*(vn(vec2(ang*1.9+s*50.,s*90.))-.5)+.22*(vn(vWd.xz*330.)-.5);
+  float d=length(vec2(p.x,p.y/el))-bor;
+  float cau=el>1.35?max(abs(p.x)-.42*(1.-clamp((p.y-el*.7)/(el*.95),0.,1.)),abs(p.y-el*1.15)-el*.5):9.;
+  for(int i=0;i<3;i++){float k=float(i),r=.12+.2*h2(vec2(s,k));vec2 c=el>1.35?vec2((h2(vec2(k,s))-.5)*1.3,el*(1.45+.32*k*h2(vec2(s+k,3.)))):vec2(cos(s*40.+k*2.3),sin(s*40.+k*2.3))*(1.35+.8*h2(vec2(s+3.,k)));
+   if(h2(vec2(s+7.,k))<.6)d=min(d,length((p-c)*vec2(1.,el>1.35?.6:1.))-r);}
+  a=smoothstep(w,-w,min(d,cau))*vAa;}
+ if(a<.01)discard;
+ float f=exp(-age/40.);vec3 c=mix(vec3(.115,.05,.033),vec3(.27,.018,.016),f)*(.8+.35*vn(vWd.xz*60.));
+ float esp=pow(max(0.,dot(normalize(vec3((vn(vWd.xz*90.)-.5)*.8,1.,(vn(vWd.xz*90.+9.)-.5)*.8)),normalize(uL+uView))),70.)*f*f*.22,so=1.-uShadow*sombra(vWd);
+ o=vec4(c*(.5+.5*so)+esp*so,a*(.55+.38*f));}`);
+const sgDecBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferData(gl.ARRAY_BUFFER,DN*DS*4,gl.DYNAMIC_DRAW);
+const sgDecVAO=vao(()=>{buf(QUADRO);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
  gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,DS*4,0);gl.vertexAttribDivisor(3,1);
- gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,3,gl.FLOAT,false,DS*4,16);gl.vertexAttribDivisor(4,1)});
-const sgPtBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.bufferData(gl.ARRAY_BUFFER,4000*24,gl.DYNAMIC_DRAW);
-const sgPtVAO=vao(()=>{gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0)});
-const sgTmp=new Float32Array((DN+600)*DS);
-function sangueDesenha(){const t=performance.now(),dt=Math.min(.05,(t-(SG.last||t))/1000);SG.last=t;sanguePasso(dt);
- // poças primeiro (gotas e pegadas por cima)
- let n=0;for(const p of SG.pocas.values()){if(n>=600)break;sgTmp.set(p,n*DS);n++}sgTmp.set(SG.dec.subarray(0,SG.nd*DS),n*DS);n+=SG.nd;
- if(n){gl.useProgram(pSgD);gl.uniformMatrix4fv(pSgD.u.uVP,false,VP);gl.uniform1f(pSgD.u.uLama,typeof P!=='undefined'&&P.lama||0);gl.uniform1f(pSgD.u.uT,SG.t);sombraUsa(pSgD);gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,sgTmp,0,n*DS);
-  gl.bindVertexArray(sgDecVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,n)}
- if(SG.n){gl.useProgram(pSgP);gl.uniformMatrix4fv(pSgP.u.uVP,false,VP);gl.uniform1f(pSgP.u.uPs,Math.max(1,Math.min(8,.03/(2*halfH/lowH))));
-  gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,SG.P,0,SG.n*6);gl.bindVertexArray(sgPtVAO);gl.drawArrays(gl.POINTS,0,SG.n)}}
-function sangueLimpa(){SG.n=0;SG.nd=0;SG.id=0;SG.t=0;SG.pocas.clear()}
-addEventListener('keydown',e=>{if(e.key.toLowerCase()==='c')armadura^=1});  // C: mostra o corpo sem armadura (só o desenho)
+ gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,4,gl.FLOAT,false,DS*4,16);gl.vertexAttribDivisor(4,1)});
+// mistura só a cor: o alfa da cena guarda o movimento para o borrão
+function misturaCor(){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false)}
+function fimMistura(){gl.disable(gl.BLEND);gl.depthMask(true)}
+function sangueDesenha(){if(!SG.nd)return;
+ // sobe só o que chegou desde o quadro anterior
+ if(SG.muda.size){gl.bindBuffer(gl.ARRAY_BUFFER,sgDecBuf);let a=DN,b=0;
+  if(SG.muda.size<40)for(const i of SG.muda)gl.bufferSubData(gl.ARRAY_BUFFER,i*DS*4,SG.dec,i*DS,DS);
+  else{for(const i of SG.muda){if(i<a)a=i;if(i>=b)b=i+1}gl.bufferSubData(gl.ARRAY_BUFFER,a*DS*4,SG.dec,a*DS,(b-a)*DS)}SG.muda.clear()}
+ const U=pSgD.u;gl.useProgram(pSgD);gl.uniformMatrix4fv(U.uVP,false,VP);gl.uniform1f(U.uT,SG.t);gl.uniform1f(U.uPx,2*halfH/lowH);gl.uniform3fv(U.uL,SOL);gl.uniform3fv(U.uView,sc(camF,-1));sombraUsa(pSgD);
+ misturaCor();gl.bindVertexArray(sgDecVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,SG.nd);fimMistura()}
+// ---- gotas no ar: redondas, esticadas pelo que andam durante a exposição do quadro ----
+const pSgP=prog(`layout(location=0)in vec2 aQ;layout(location=3)in vec4 iA;layout(location=4)in vec3 iV;uniform mat4 uVP;uniform float uDt;uniform vec2 uTela;out vec2 vQ;flat out vec2 vF;
+void main(){vec3 v=vec3(iA.w,iV.xy),p=iA.xyz+v*uDt;vec4 a=uVP*vec4(p,1.),b=uVP*vec4(p-v*.014,1.);vec2 pa=a.xy*uTela,pb=b.xy*uTela,d=pa-pb;float L=length(d),r0=iV.z*.5*length(vec3(uVP[0].y,uVP[1].y,uVP[2].y))*uTela.y,r=max(r0,.75);
+ vec2 e=L>.01?d/L:vec2(0,1),n=vec2(-e.y,e.x),q=(pa+pb)*.5+e*aQ.y*(L*.5+r+1.)+n*aQ.x*(r+1.);vQ=vec2(aQ.x*(r+1.),aQ.y*(L*.5+r+1.));vF=vec2(L*.5,r);
+ gl_Position=vec4(q/uTela,(a.z+b.z)*.5,1.);}`,
+`in vec2 vQ;flat in vec2 vF;out vec4 o;void main(){float d=length(vec2(vQ.x,vQ.y-clamp(vQ.y,-vF.x,vF.x)))-vF.y,a=smoothstep(.5,-.5,d)*mix(.95,.6,smoothstep(0.,14.,vF.x));if(a<.02)discard;o=vec4(mix(vec3(.3,.015,.015),vec3(.42,.05,.045),smoothstep(-.3,-1.,d/vF.y)),a);}`);
+const sgPtBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.bufferData(gl.ARRAY_BUFFER,3000*28,gl.DYNAMIC_DRAW);
+const sgPtVAO=vao(()=>{buf(QUADRO);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);
+ gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,28,0);gl.vertexAttribDivisor(3,1);gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,3,gl.FLOAT,false,28,16);gl.vertexAttribDivisor(4,1)});
+function gotasDesenha(){const G=SG.gotas,n=G?Math.min(3000,G.length/7):0;if(!n)return;const U=pSgP.u;gl.useProgram(pSgP);gl.uniformMatrix4fv(U.uVP,false,VP);
+ gl.uniform1f(U.uDt,SG.parado?0:Math.min(.05,(performance.now()-SG.chegou)/(SG.ritmo||1000)));gl.uniform2f(U.uTela,lowW*.5,lowH*.5);
+ gl.bindBuffer(gl.ARRAY_BUFFER,sgPtBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,G,0,n*7);misturaCor();gl.bindVertexArray(sgPtVAO);gl.drawArraysInstanced(gl.TRIANGLES,0,6,n);fimMistura()}
+function sangueLimpa(){SG.nd=SG.id=0;SG.muda.clear();SG.cel.clear();SG.t=0;SG.gotas=null;MP.fila.length=0;MP.cx=null;MP.t=0;MP.usado=false}

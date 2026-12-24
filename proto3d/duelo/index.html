@@ -1,0 +1,133 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Hoste — duelo (corpo físico)</title>
+<meta name="claude:search" content="Duelo medieval 1 contra 1 em 3D com corpo físico de verdade (ragdoll ativo), no estilo do Half Sword. O jogador leva a mão e a espada ou a acha com o mouse, anda com WASD e luta contra um adversário com o mesmo corpo e os mesmos músculos. Golpes, aparos, quedas e ferimentos saem da física.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#20242a;font:14px system-ui,sans-serif;color:#e8e4da}
+canvas{display:block;width:100%;height:100%}
+#ajuda{position:fixed;left:16px;top:16px;max-width:430px;background:rgba(16,18,22,.82);padding:12px 14px;border-radius:8px;line-height:1.45;transition:opacity .6s}
+#ajuda b{color:#ffd58a}#ajuda.some{opacity:0;pointer-events:none}
+#log{position:fixed;right:16px;bottom:16px;max-width:420px;font-size:12px;line-height:1.35;background:rgba(16,18,22,.7);padding:8px 10px;border-radius:6px;display:none;white-space:pre-line}
+#carrega{position:fixed;inset:0;display:grid;place-items:center;font-size:16px}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head><body>
+<div id="carrega">carregando a física…</div>
+<div id="ajuda">
+<b>Duelo — corpo físico (ragdoll ativo)</b><br>
+Clique na tela para prender o mouse. Nada é animação: os músculos têm força limitada, a arma tem massa e as pernas dão passos.<br>
+<b>Esquerdo segurado + mouse</b>: a mão (e a arma) vai para onde você leva; o golpe é o movimento.<br>
+<b>Alt + esquerdo</b>: estocada (mouse para frente empurra a ponta).<br>
+<b>Direito segurado</b>: defesa (a lâmina vai para o caminho da arma dele).<br>
+<b>W A S D</b> anda · <b>Shift</b> corre · <b>Q E</b> ou <b>meio segurado</b> gira · <b>Z</b> solta/trava no inimigo<br>
+<b>1</b> espada · <b>2</b> acha · <b>R</b> recomeça · <b>H</b> esconde esta ajuda e mostra o registro · <b>Esc</b> solta o mouse
+</div>
+<div id="log"></div>
+<script type="module">
+import * as THREE from 'three';
+import RAPIER from './vendor/rapier.mjs';
+import * as F from './fisica.js?v=lanca3';
+import * as IA from './ia.js?v=lanca3';
+const qs=new URLSearchParams(location.search);
+try{await RAPIER.init()}catch(e){document.getElementById('carrega').textContent='A física (WebAssembly) não abriu neste navegador: '+e.message;throw e}
+document.getElementById('carrega').remove();
+
+// ---------- cena ----------
+const cv=document.createElement('canvas');document.body.prepend(cv);
+const ren=new THREE.WebGLRenderer({canvas:cv,antialias:true});ren.setPixelRatio(Math.min(2,devicePixelRatio));ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+ren.outputColorSpace=THREE.SRGBColorSpace;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.05;
+const cena=new THREE.Scene();cena.background=new THREE.Color(0x9fb0bd);cena.fog=new THREE.Fog(0x9fb0bd,18,60);
+const cam=new THREE.PerspectiveCamera(55,1,.05,200);
+cena.add(new THREE.HemisphereLight(0xdfe8f0,0x5a4c38,.9));
+const sol=new THREE.DirectionalLight(0xfff1dc,2.4);sol.position.set(6,12,4);sol.castShadow=true;sol.shadow.mapSize.set(2048,2048);
+Object.assign(sol.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:40});sol.shadow.bias=-.0004;cena.add(sol,sol.target);
+{// chão de terra batida com manchas (textura gerada)
+ const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.fillStyle='#6f6249';g.fillRect(0,0,512,512);
+ for(let i=0;i<5000;i++){const x=Math.random()*512,y=Math.random()*512,r=Math.random()*6+1,l=90+Math.random()*40|0;g.fillStyle=`rgba(${l},${l*.86|0},${l*.62|0},${Math.random()*.25})`;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(12,12);t.colorSpace=THREE.SRGBColorSpace;
+ const ch=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshStandardMaterial({map:t,roughness:.95}));ch.rotation.x=-Math.PI/2;ch.receiveShadow=true;cena.add(ch)}
+
+// ---------- desenho de um homem: uma malha por segmento, na posição e orientação do corpo rígido ----------
+const pele=new THREE.MeshStandardMaterial({color:0xc99a78,roughness:.7}),aco=new THREE.MeshStandardMaterial({color:0xb9bec4,metalness:.85,roughness:.32}),
+ couro=new THREE.MeshStandardMaterial({color:0x4a3524,roughness:.85}),madeira=new THREE.MeshStandardMaterial({color:0x6b4a2c,roughness:.8}),calca=new THREE.MeshStandardMaterial({color:0x3b3a36,roughness:.9});
+function malhaHomem(cor){const pano=new THREE.MeshStandardMaterial({color:cor,roughness:.85}),g={};
+ const caps=(r,h,m)=>new THREE.Mesh(new THREE.CapsuleGeometry(r,h,6,12),m);
+ const add=(n,mesh,off=[0,0,0],esc=null)=>{const o=new THREE.Group();mesh.position.set(...off);if(esc)mesh.scale.set(...esc);mesh.castShadow=mesh.receiveShadow=true;o.add(mesh);cena.add(o);(g[n]=g[n]||o);return mesh};
+ // tronco: formas arredondadas por cima das caixas de física (a física é a caixa; o desenho não sai dela)
+ add('pelve',caps(.13,.06,calca),[0,0,0],[1.12,1,.78]).rotation.z=Math.PI/2;
+ add('ventre',caps(.125,.04,pano),[0,0,0],[1.1,1,.75]).rotation.z=Math.PI/2;
+ const p=add('peito',caps(.15,.12,pano),[0,.01,0],[1.18,1,.72]);p.rotation.z=Math.PI/2;
+ add('cabeca',new THREE.Mesh(new THREE.SphereGeometry(.1,20,14),pele),[0,-.005,.01],[.92,1.08,1]);
+ {const elmo=new THREE.Mesh(new THREE.SphereGeometry(.112,20,12,0,Math.PI*2,0,Math.PI*.55),aco);elmo.position.set(0,.012,0);elmo.castShadow=true;g.cabeca.add(elmo);
+  const nariz=new THREE.Mesh(new THREE.BoxGeometry(.018,.07,.02),aco);nariz.position.set(0,-.02,.105);g.cabeca.add(nariz)}
+ for(const l of['D','E']){add('braco'+l,caps(.05,.18,pano));add('ante'+l,caps(.042,.16,pele));add('mao'+l,new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),couro),[0,0,0],[.9,1.1,.75]);
+  add('coxa'+l,caps(.065,.28,calca));add('perna'+l,caps(.05,.3,calca));add('pe'+l,new THREE.Mesh(new THREE.BoxGeometry(.1,.08,.26),couro))}
+ return g}
+function malhaArma(tipo){const o=new THREE.Group(),m=(geo,mat,y)=>{const x=new THREE.Mesh(geo,mat);x.position.y=y;x.castShadow=true;o.add(x);return x};
+ if(tipo==='espada'){m(new THREE.CylinderGeometry(.016,.016,.27,10),couro,.135);m(new THREE.SphereGeometry(.03,12,10),aco,-.01);m(new THREE.BoxGeometry(.22,.022,.03),aco,.27);
+  m(new THREE.BoxGeometry(.044,.86,.007),aco,.7);const pt=m(new THREE.ConeGeometry(.031,.1,4),aco,1.18);pt.scale.set(1,1,.16);pt.rotation.y=Math.PI/4}
+ else{m(new THREE.CylinderGeometry(.018,.018,1.75,10),madeira,.875);m(new THREE.BoxGeometry(.04,.2,.12),aco,1.63);m(new THREE.BoxGeometry(.03,.12,.04),aco,1.72);
+  const bico=m(new THREE.BoxGeometry(.025,.14,.03),aco,1.6);bico.position.z=-.1;bico.rotation.x=.6}
+ cena.add(o);return o}
+
+// ---------- duelo ----------
+let M,J,A,ia,iaJ,mJ,mA,aJ,aA,armaTipo=qs.get('arma')||'espada';
+async function comecar(){
+ if(M){for(const g of [mJ,mA])for(const k in g)cena.remove(g[k]);cena.remove(aJ);cena.remove(aA);M.world.free()}
+ M=await F.criarMundo(RAPIER);
+ J=F.criarHomem(M,{x:0,z:-1.35,yaw:0,time:0,arma:armaTipo});A=F.criarHomem(M,{x:0,z:1.35,yaw:Math.PI,time:1,arma:armaTipo});
+ ia=IA.novaIA(A,J,{nivel:+(qs.get('nivel')||.5)});iaJ=qs.has('auto')?IA.novaIA(J,A):null;
+ mJ=malhaHomem(0x2f4f8f);mA=malhaHomem(0x8f2f2a);aJ=malhaArma(armaTipo);aA=malhaArma(armaTipo);
+ ctl.cx=ctl.cy=0;ctl.ext=0;ctl.yaw=0;J.alvo=A;
+ window.duelo={M,J,A,ia,F,IA,ctl,quadro,desenha}}
+
+// ---------- controle (esquema do Fabricio + o que o Half Sword faz) ----------
+const ctl={cx:0,cy:0,ext:0,yaw:0,esq:false,dir:false,meio:false,alt:false,teclas:new Set(),trava:true,cyEst:0};
+const prende=()=>{if(document.pointerLockElement!==cv&&!qs.has('semtrava'))try{const p=cv.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}};
+cv.addEventListener('pointerdown',e=>{prende();if(e.button===0)ctl.esq=true;else if(e.button===2)ctl.dir=true;else if(e.button===1){ctl.meio=true;e.preventDefault()}});
+addEventListener('pointerup',e=>{if(e.button===0)ctl.esq=false;else if(e.button===2)ctl.dir=false;else if(e.button===1)ctl.meio=false});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('pointermove',e=>{const dx=e.movementX||0,dy=e.movementY||0;
+ if(ctl.meio){ctl.yaw-=dx*.004;return}
+ if(ctl.alt&&ctl.esq){ctl.cx=Math.max(-1,Math.min(1,ctl.cx+dx/300));ctl.ext=Math.max(0,Math.min(1,ctl.ext-dy/260));return}
+ if(ctl.esq||ctl.dir){ctl.cx=Math.max(-1,Math.min(1,ctl.cx+dx/240));ctl.cy=Math.max(-1,Math.min(1,ctl.cy-dy/240))}});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();ctl.teclas.add(k);
+ if(e.key==='Alt'){ctl.alt=true;ctl.cyEst=ctl.cy;e.preventDefault()}
+ if(k==='z')ctl.trava=!ctl.trava;if(k==='r')comecar();if(k==='1'||k==='2'){armaTipo=k==='1'?'espada':'acha';comecar()}
+ if(k==='h'){ajuda.classList.toggle('some');log.style.display=ajuda.classList.contains('some')?'block':'none'}});
+addEventListener('keyup',e=>{ctl.teclas.delete(e.key.toLowerCase());if(e.key==='Alt')ctl.alt=false});
+addEventListener('blur',()=>{ctl.teclas.clear();ctl.esq=ctl.dir=ctl.meio=ctl.alt=false});
+const ajuda=document.getElementById('ajuda'),log=document.getElementById('log');
+
+function controleJogador(dt){if(iaJ){IA.passoIA(iaJ,dt);ctl.yaw=J.yawC??J.quer.yaw;return}
+ const t=ctl.teclas;if(t.has('q'))ctl.yaw+=1.8*dt;if(t.has('e'))ctl.yaw-=1.8*dt;
+ const pj=J.b.pelve.translation(),pa=A.b.pelve.translation();
+ if(ctl.trava&&A.caido<=0)ctl.yaw=Math.atan2(pa.x-pj.x,pa.z-pj.z);
+ J.quer.yaw=ctl.yaw;
+ const mx=(t.has('a')?1:0)-(t.has('d')?1:0),mz=(t.has('w')?1:0)-(t.has('s')?1:0),c=Math.cos(ctl.yaw),s=Math.sin(ctl.yaw),vel=t.has('shift')?3:1.3*(mz<0?.75:1);
+ const l=Math.hypot(mx,mz)||1;J.quer.vx=(c*mx+s*mz)/l*vel*(mx||mz?1:0);J.quer.vz=(-s*mx+c*mz)/l*vel*(mx||mz?1:0);J.quer.corre=t.has('shift');
+ // solto, a mão volta devagar para a guarda (a arma não fica parada no ar)
+ if(!ctl.esq&&!ctl.dir){const k=Math.min(1,dt*2.2);ctl.cx-=ctl.cx*k;ctl.cy-=ctl.cy*k;ctl.ext-=ctl.ext*k}
+ const cx=ctl.cx,cy=ctl.cy;
+ if(ctl.dir&&!ctl.esq){const am=IA.ameaca(J,A);if(am){const p=IA.aparo(J,A,am);J.alvoMao=p.m;J.mira=p.a}else{J.alvoMao=[-cx*.3,1.42+cy*.15,.38];J.mira=F.V.nrm([cx>0?-.8:.8,.6,.3])}return}
+ if(ctl.alt&&ctl.esq){const y=ctl.cyEst;J.alvoMao=[-cx*.28,1.24+y*.3,.18+.7*ctl.ext];J.mira=F.V.nrm([-cx*.25,.06+y*.25,1]);return}
+ // a mão vai para onde o mouse leva; a lâmina tende a apontar para fora do lado da mão (o punho é fraco: quem embala é o braço)
+ J.alvoMao=[-cx*.52,1.24+cy*.46,.42-.1*Math.abs(cx)];J.mira=F.V.nrm([-cx*1.1,.55+cy*1.0,.5-.2*Math.abs(cy)])}
+
+// ---------- laço ----------
+let ult=performance.now(),acum=0,parado=qs.has('pausa'),primeiro=true;if(qs.has('semajuda'))ajuda.classList.add('some');
+function quadro(dt){controleJogador(dt);IA.passoIA(ia,dt);F.passo(M,dt)}
+function poe(g,h){const r=F.retrato(h);for(const n in g){const[p,q]=r[n];g[n].position.set(...p);g[n].quaternion.set(...q)}return r}
+function desenha(){const w=innerWidth,h=innerHeight;if(cv.width!==Math.round(w*ren.getPixelRatio())){ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+ poe(mJ,J);const rA=poe(mA,A);const rJ=F.retrato(J);
+ for(const[o,r]of[[aJ,rJ],[aA,rA]])if(r.arma){o.position.set(...r.arma[0]);o.quaternion.set(...r.arma[1])}
+ // câmera atrás do ombro direito, olhando para o meio da luta
+ const pc=J.b.peito.translation(),yaw=ctl.yaw,fw=[Math.sin(yaw),0,Math.cos(yaw)],rt=[-Math.cos(yaw),0,Math.sin(yaw)];
+ let alvo=new THREE.Vector3(pc.x+fw[0]*1.3,1.15,pc.z+fw[2]*1.3),pos=new THREE.Vector3(pc.x-fw[0]*3.0+rt[0]*1.0,2.1,pc.z-fw[2]*3.0+rt[2]*1.0);
+ if(qs.get('vista')==='lado'){alvo=new THREE.Vector3(pc.x+fw[0]*1.3,1.1,pc.z+fw[2]*1.3);pos=new THREE.Vector3(alvo.x+rt[0]*4.2,1.5,alvo.z+rt[2]*4.2)}
+ if(primeiro){cam.position.copy(pos);primeiro=false}else cam.position.lerp(pos,.25);cam.lookAt(alvo);sol.position.set(pc.x-fw[0]*6+rt[0]*4,11,pc.z-fw[2]*6+rt[2]*4);sol.target.position.set(pc.x,0,pc.z);
+ ren.render(cena,cam);
+ if(log.style.display==='block')log.textContent=M.eventos.slice(-12).map(e=>`${e.h?'vermelho':'você'}: ${e.txt}`).join('\n')}
+function laco(t){const dt=Math.min(.05,(t-ult)/1000);ult=t;if(!parado){acum+=dt;while(acum>=1/60){quadro(1/60);acum-=1/60}}desenha();requestAnimationFrame(laco)}
+await comecar();setTimeout(()=>{if(!ajuda.classList.contains('some'))ajuda.classList.add('some')},14000);
+if(!parado)requestAnimationFrame(laco);else desenha();
+</script></body></html>

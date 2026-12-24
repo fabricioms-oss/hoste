@@ -27,7 +27,7 @@ let pendingNew = null;
 
 /* ---------- estado vindo da simulação ---------- */
 let N = 0, W2 = 800, H2 = 600, units = [], kits = [], teams = [], weather = null, zones = [], phase = 'setup', simTime = 0, over = false;
-let posCur = null, tCur = 0, frameGap = 33, paused = false, speed = 1, showFear = false, fearVis = 0;
+let posCur = null, tCur = 0, frameGap = 1000 / 15, paused = false, speed = 1, showFear = false, fearVis = 0;
 const sel = new Set();
 const cam = { x: 0, y: 0, z: 1 };
 let vw = innerWidth, vh = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
@@ -112,7 +112,9 @@ function onSim(m) {
     phase = m.phase; simTime = m.time; units = m.units; simMs = m.simMs; effSpeed = m.effSpeed;
     // posições anterior e atual vão para a placa de vídeo; o desenho interpola entre elas
     G.frame(m); posCur = true;
-    if (follow >= 0) { const fx = m.pos[follow * 2], fy = m.pos[follow * 2 + 1]; if (fx < 1e6) { cam.x += (fx - cam.x) * .25; cam.y += (fy - cam.y) * .25; } }
+    if (follow >= 0 && m.pos[follow * 2] < 1e6) {
+      followX = m.pos[follow * 2]; followY = m.pos[follow * 2 + 1];
+    }
     const now = performance.now(); frameGap = frameGap * .8 + Math.min(120, now - tCur) * .2; tCur = now;
     if (m.fear) { gl.bindTexture(gl.TEXTURE_2D, FTX); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, fearW, fearH, gl.RGBA, gl.UNSIGNED_BYTE, m.fear); }
     messengers = m.msgs; horns = m.horns || []; for (const e of m.events) toast(e);
@@ -436,6 +438,7 @@ function nameOf(i) {
   const team = STAT[i * 4], kit = STAT[i * 4 + 1], rank = STAT[i * 4 + 2] & 7, orig = STAT[i * 4 + 2] >> 5;
   const n = HosteNomes.make(i, teams[team].key, rank, orig, KITV[kit] ? KITV[kit].type : 0, SEED); nameCache.set(i, n); return n;
 }
+let followX = 0, followY = 0;
 const who = $('#who'); let whoI = -1, follow = -1, whoT = 0;
 const tm2 = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const WPN = ['golpe', 'espada', 'espada curta', 'lança', 'machado', 'acha de armas', 'maça', 'malho', 'lança de cavaleiro', 'punhal', 'flecha', 'virote'];
@@ -497,7 +500,7 @@ function drawWho(s) {
     ${s.alive ? `<button id="whoF" aria-pressed="${follow === s.i}">${follow === s.i ? 'Parar de acompanhar' : 'Acompanhar'}</button>` : ''}`;
   who.hidden = false;
   $('#whoX').onclick = closeWho;
-  const f = $('#whoF'); if (f) f.onclick = () => { follow = follow === s.i ? -1 : s.i; drawWho(s); if (follow >= 0) cam.z = Math.max(cam.z, 12); };
+  const f = $('#whoF'); if (f) f.onclick = () => { follow = follow === s.i ? -1 : s.i; drawWho(s); if (follow >= 0) { followX = s.x; followY = s.y; cam.z = Math.max(cam.z, 12); } };
 }
 
 /* ---------- cartas, painel, avisos ---------- */
@@ -577,6 +580,12 @@ $('#helpX').onclick = () => { $('#help').hidden = true; try { localStorage.setIt
 let last = performance.now(), hudT = 0;
 function loop(now) {
   const dt = Math.min(.1, (now - last) / 1000); last = now;
+  // A câmera acompanha o alvo mesmo sem novos quadros durante a pausa.
+  if (follow >= 0) {
+    const blend = 1 - Math.pow(.75, dt * 30);
+    cam.x += (followX - cam.x) * blend;
+    cam.y += (followY - cam.y) * blend;
+  }
   panKeys(dt); render(); overlay();
   if ((hudT += dt) > .25) { hudT = 0; hud(); tipDraw(); }
   if ((panelT -= dt) <= 0) { panelT = .5; requestPanel(); }
