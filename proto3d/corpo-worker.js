@@ -21,5 +21,5 @@ onmessage=e=>{const q=e.data,t0=performance.now();if(!ponte)return;
  for(const i of copias.keys())if(!vistos.has(i))copias.delete(i);
  const M_=[...mand],ossos=new Float32Array(M_.length*F16),H=M_.map((m,i)=>{const h=m.fis;if(!h||!m.fisM)return{i:m.i,fora:true};
   m.fisM.forEach((B,b)=>{if(B)ossos.set(B,i*F16+b*16)});
-  return{i:m.i,x:m.x,z:m.z,vx:m.vx,vz:m.vz,yaw:m.yaw,caido:h.caido,st:h.ia.st,seg:m.seg,bArma:h.arma?ARMA_OSSO[h.arma.tipo]:0}});
+  return{i:m.i,x:m.x,z:m.z,vx:m.vx,vz:m.vz,yaw:m.yaw,caido:h.caido,pousou:!!h.pousou,st:h.ia.st,seg:m.seg,bArma:h.arma?ARMA_OSSO[h.arma.tipo]:0}});
  postMessage({era:q.era,seq:q.seq,ms:performance.now()-t0,H,ossos,feridas},[ossos.buffer])};

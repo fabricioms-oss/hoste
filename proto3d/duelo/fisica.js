@@ -141,7 +141,19 @@ export function darArmaEm(M,h,tipo,base,qa,peg){let A=ARMAS[tipo];const solta=pe
  for(const[l,y]of[['D',A.peg[1]],['E',A.peg[0]]]){if(l==='E'&&(A.uma||solta))continue;h.b['mao'+l].setTranslation(o3(add(base,Q.rot(qa,[0,y,0]))),true)}
  corpoArma(M,h,A,tipo,base,qa,solta);if(solta)h.volta=true}
 // homem que nasce na pose em que já está (pose: segmento → [posição, quatérnio] no mundo), andando a v
+// cotovelo e joelho são dobradiças: os dois ossos têm de nascer com o mesmo eixo. No desenho o braço de quem está sem arma pode vir
+// torcido até 155° em relação ao antebraço; preso assim na dobradiça, o homem inteiro era arremessado. Mantém a direção dos ossos e
+// acerta só a torção em volta deles.
+function endireita(a,b){const r=Q.log(Q.mul(Q.conj(a[1]),b[1]));if(Math.hypot(r[1],r[2])<.12&&r[0]>-.05)return;
+ const u=Q.rot(a[1],[0,-1,0]),f=Q.rot(b[1],[0,-1,0]);let x=cross(u,f);if(len(x)<.12){x=Q.rot(a[1],[1,0,0]);x=sub(x,sc(f,dot(x,f)))}x=nrm(x);
+ const base=d=>{const y=sc(d,-1),e=nrm(sub(x,sc(y,dot(x,y))));return Q.base(e,y,cross(e,y))};a[1]=base(u);b[1]=base(f)}
 export function criarHomemPose(M,o,pose,v=[0,0,0]){const h=criarHomem(M,{...o,arma:null});
+ // as juntas nascem fechadas: cada segmento é encostado no pai mantendo o giro que tinha. Numa pose de passagem (quem acaba de
+ // se levantar) os segmentos vinham soltos, e a junta, ao fechar de uma vez, arremessava o homem a mais de 15 m/s
+ for(const[f,p]of[['anteD','bracoD'],['anteE','bracoE'],['pernaD','coxaD'],['pernaE','coxaE']])if(pose[f]&&pose[p])endireita(pose[p],pose[f]);
+ {const mao0=pose.maoD&&pose.maoD[0];for(const n of NOMES){const s=SEG[n],a=pose[n],b=s.pai&&pose[s.pai];if(!a||!b)continue;
+   const J=add(b[0],Q.rot(b[1],sub(s.j,SEG[s.pai].p))),K=add(a[0],Q.rot(a[1],sub(s.j,s.p))),e=sub(J,K);if(len(e)>(n.startsWith('braco')?.06:.004))a[0]=add(a[0],e);h.abriu=Math.max(h.abriu||0,len(e))}
+  if(pose.arma&&mao0)pose.arma[0]=add(pose.arma[0],sub(pose.maoD[0],mao0))}
  for(const n of NOMES){const s=pose[n];if(s){h.b[n].setTranslation(o3(s[0]),true);h.b[n].setRotation(o4(s[1]),true)}h.b[n].setLinvel(o3(v),true)}
  for(const l of['D','E'])Object.assign(h.pes[l],{p:v3(h.b['pe'+l].translation()),planta:true,t:0,de:null,para:null});
  h.yawC=o.yaw;
@@ -200,7 +212,7 @@ export function controlar(M,h,dt){
  // de pé ou caído: inclinado demais, sem consciência ou sem equilíbrio, as pernas não seguram mais
  const apoio=['D','E'].filter(l=>h.pes[l].planta&&(noChao(M,h.col['pe'+l])||b['pe'+l].translation().y<.16));   // pé plantado quase no chão ainda apoia (sola e tornozelo cedem)
  // levantando, a inclinação ainda é grande: não conta como nova queda (só a falta de consciência derruba de novo)
- if(h.caido<=0&&((incl>.95&&!(h.levanta>0))||h.consc<.25||h.equil<0)){h.caido=2.5+Math.random()*2;h.levanta=0;evento(M,h,'caiu')}
+ if(h.caido<=0&&((incl>.95&&!(h.levanta>0))||h.consc<.25||h.equil<0)){h.caido=2.5+Math.random()*2;h.levanta=0;h.tMole=0;h.ladoQ=null;evento(M,h,'caiu')}
  if(h.caido>0){h.caido-=dt;if(!(M.desliga||{}).mole)mole(h,dt);
   if(h.caido<=0){if(h.consc<.25)h.caido=1;else{h.equil=.7;h.levanta=1.6;for(const l of['D','E']){const p=v3(b['pe'+l].translation());Object.assign(h.pes[l],{planta:true,p:[p[0],0,p[2]]})}}}return}
  h.equil=Math.min(1,h.equil+dt*.5);h.folego=Math.min(1,h.folego+dt*.04);
@@ -267,9 +279,32 @@ export function controlar(M,h,dt){
 }
 function noChao(M,c){let toca=false;M.world.contactPair(c,M.chaoC,(man)=>{if(man.numContacts()>0)toca=true});return toca}
 function massaTotal(h){if(h._m)return h._m;let m=0;for(const n of NOMES)m+=SEG[n].m;return h._m=m+(h.arma?h.arma.A.m:0)}
-function mole(h,dt){// caído: músculos quase soltos (só seguram um pouco a pose atual), sem força para se pôr de pé
- for(const n of NOMES){const s=SEG[n];if(!s.pai)continue;const rel=Q.log(Q.mul(Q.conj(q4(h.b[s.pai].rotation())),q4(h.b[n].rotation())));
-  if(s.dob)motor(h,n,[dot(rel,s.dob)],0,PESO.test(n)?ISUB[n]*12:12,MUSC[n][0]*.15);else{h.j[n].setLocalFrame2(h.anc[n],o4(Q.conj(Q.mul(Q.conj(q4(h.b[s.pai].rotation())),q4(h.b[n].rotation())))));motor(h,n,[0,0,0],0,PESO.test(n)?ISUB[n]*12:12,MUSC[n][0]*.15)}}}
+// limites das juntas esféricas (rad), em torno de x (+ = dobra para a frente na coluna e no pé; na coxa, − = joelho sobe), y (giro) e
+// z (abre para o lado; o lado direito é espelhado). Sem isto o pescoço de quem caía dobrava 166° e a coxa 160°.
+const ROM={cabeca:[[-.85,.75],[-1.15,1.15],[-.6,.6]],peito:[[-.25,.55],[-.45,.45],[-.35,.35]],ventre:[[-.25,.55],[-.4,.4],[-.3,.3]],
+ coxa:[[-2.05,.3],[-.6,.6],[-.3,.75]],pe:[[-.45,.8],[-.3,.3],[-.35,.35]]};
+function limiteJunta(n,rel){   // rel: rotação pai→filho. Devolve null se está dentro do que o corpo deixa, senão a rotação mais próxima permitida
+ const l=n.slice(-1);
+ if(n.startsWith('braco')){const s=l==='D'?-1:1,d=Q.rot(rel,[0,-1,0]),e=d.slice();if(e[2]<-.6)e[2]=-.6;if(e[0]*s<-.65)e[0]=-.65*s;   // braço: não vai para trás das costas nem atravessa o peito
+  if(e[0]===d[0]&&e[2]===d[2])return null;const f=nrm(e),ax=cross(d,f),sn=len(ax);if(sn<1e-4)return null;return Q.mul(Q.axis(sc(ax,1/sn),Math.atan2(sn,dot(d,f))),rel)}
+ const L=ROM[n]||ROM[n.slice(0,-1)];if(!L)return null;const e=Q.log(rel),z=l==='D'?-1:1,c=[Math.max(L[0][0],Math.min(L[0][1],e[0])),Math.max(L[1][0],Math.min(L[1][1],e[1])),ROM[n]?Math.max(L[2][0],Math.min(L[2][1],e[2])):z*Math.max(L[2][0],Math.min(L[2][1],e[2]*z))];
+ const a=len(c);return len(sub(c,e))<.02?null:a<1e-5?[0,0,0,1]:Q.axis(sc(c,1/a),a)}
+// caindo e no chão. Quem está consciente se protege: queixo recolhido, mãos para o chão do lado em que cai, joelhos dobrando.
+// Quem desmaia ou morre perde a força em ~0,2 s, não de uma vez. Nos dois, as juntas param onde as de uma pessoa param.
+function mole(h,dt){const b=h.b,vivo=h.vivo!==false;h.tMole=(h.tMole||0)+dt;
+ const ton=vivo?Math.min(1,.25+h.tMole/.18):Math.exp(-h.tMole/.12)*.6,qT=q4(b.peito.rotation()),up=Q.rot(qT,[0,1,0]),fr=Q.rot(qT,[0,0,1]);
+ // para que lado cai: inclinação do tronco vista por ele (+1 de cara, −1 de costas). Guardada enquanto ainda está caindo
+ if(h.ladoQ==null||up[1]>.35){const f=[fr[0],0,fr[2]],l=len(f),i=Math.hypot(up[0],up[2]);if(l>.2&&i>.1)h.ladoQ=(up[0]*f[0]+up[2]*f[2])/(l*i)}
+ const fq=h.ladoQ??0,frente=Math.max(0,fq),tras=Math.max(0,-fq),chao=b.peito.translation().y<.45,X=(x)=>Q.axis([1,0,0],x);
+ const alvo=vivo?{cabeca:X(.55*tras-.45*frente+.1),peito:X(.2*tras+.08),ventre:X(.2*tras+.08),coxaD:X(-.45-.5*tras),coxaE:X(-.3-.4*tras),pernaD:.7+.3*tras,pernaE:.5+.3*tras,peD:X(.2),peE:X(.2)}:{};
+ if(vivo)for(const l of['D','E']){const s=l==='D'?-1:1;   // mãos: à frente do peito quando cai de cara, ao lado do quadril quando cai de costas, recolhidas depois de cair
+  const m=chao?[s*.24,-.12,.3]:[s*(.27+.12*tras),.02-.3*tras,.42*frente+.12-.22*tras],o=[s*.21,.08,0],r=ik2(o,m,.29,.29,[s*.6,-1,-.3]);
+  const qa=osso(sub(r.m,o),[s*.6,-1,-.3]),qb=osso(sub(r.fim,r.m),[s*.6,-1,-.3]);alvo['braco'+l]=qa;alvo['ante'+l]=Math.max(0,Q.log(Q.mul(Q.conj(qa),qb))[0])}
+ for(const n of NOMES){const s=SEG[n];if(!s.pai)continue;const pes=PESO.test(n),I=pes?ISUB[n]:1,T=MUSC[n][0],a=alvo[n];
+  if(s.dob){const at=dot(Q.log(Q.mul(Q.conj(q4(b[s.pai].rotation())),q4(b[n].rotation()))),s.dob),w=7*Math.sqrt(ton);motor(h,n,[a??at],a==null&&vivo?0:I*w*w*ton,I*12,T*(.12+.25*ton));continue}
+  const rel=Q.mul(Q.conj(q4(b[s.pai].rotation())),q4(b[n].rotation())),lim=limiteJunta(n,rel);
+  if(lim){h.j[n].setLocalFrame2(h.anc[n],o4(Q.conj(lim)));motor(h,n,[0,0,0],I*400,I*30,T*1.3);continue}   // ligamento: segura no fim do curso, com ou sem consciência
+  const w=8*ton;h.j[n].setLocalFrame2(h.anc[n],o4(Q.conj(a||rel)));motor(h,n,[0,0,0],a?I*w*w:0,I*12,T*(.12+.25*ton))}}
 function passos(h,dt,pp,pv,qy,fw,lado){const P=h.pes,base=[pp[0],0,pp[2]];
  for(const l of['D','E']){const s=l==='D'?-1:1,F=P[l];
   // onde o pé deveria estar: debaixo do quadril, um pouco à frente do lado da arma, e adiantado pela velocidade

@@ -8,7 +8,7 @@ let ponte=null;
 // cada núcleo livre do processador (menos um para esta simulação e um para o desenho) cuida de alguns homens (corpos.js);
 // se o navegador não deixar abrir os processos, ou no teste ?fis=N, a física roda aqui mesmo, como antes
 function corpoAqui(){import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=corpo1').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
- simT:()=>simT,CBOX,bake,poseDe,toW,ferir,evento,golpeAtual,saiDaFisica,armDe,vontadeJog,jogRumo,toque:toqueDe,emRiste,posto,braco:bracoAte,grupo:()=>P.fisGrupo|0,visao:visaoFisica,teto:()=>teto}))).then(p=>{ponte=p}).catch(e=>{console.error('corpo físico indisponível',e);postMessage({aviso:'corpo físico indisponível: '+(e&&e.message)})});}
+ simT:()=>simT,CBOX,bake,poseDe,toW,ferir,evento,golpeAtual,saiDaFisica,cair,armDe,vontadeJog,jogRumo,toque:toqueDe,emRiste,posto,braco:bracoAte,grupo:()=>P.fisGrupo|0,visao:visaoFisica,teto:()=>teto}))).then(p=>{ponte=p}).catch(e=>{console.error('corpo físico indisponível',e);postMessage({aviso:'corpo físico indisponível: '+(e&&e.message)})});}
 function corpoFisico(){const n=Math.max(1,Math.min(8,(navigator.hardwareConcurrency||4)-2));
  try{ponte=criarCorpos('corpo-worker.js?v=corpo1',n,{visao:visaoFisica,aoFalhar(e){console.warn('corpo físico sem processos próprios:',e);ponte=null;corpoAqui()}})}catch(e){console.warn(e);ponte=null;corpoAqui()}}
 // corpo físico pela câmera: até ZOOM_FIS metros de meia altura de tela, quem aparece nela (homem de 1,8 m, com folga em metros)
@@ -68,7 +68,9 @@ function escreverPose(m,bones,inicio){
   // os ossos desta pose só são calculados se a reação ao golpe não trocar a pose (senão eram calculados duas vezes)
   const visual=poseVisual(m,p,{get mdl(){return(cache&&p===base?cache.r:bake(p)).mdl.slice()}},simT);
   // saiu do corpo físico há pouco: passa da última pose física para a da caixa em 0,35 s (sem salto)
-  if(m.fisSai){const k=(simT-m.fisSai.t)/.35;if(k>=1||k<0)m.fisSai=null;else{misturaOssos(m.fisSai.M,visual,k*k*(3-2*k))}}
+  if(m.fisSai&&m.fisSai.fixo){if((m.chao==='morto'||m.chao==='ko')&&!m.puxadoPor)for(const[b]of PAI_OSSO){if(m.fisSai.M[b]&&b!==12&&b<19)visual[b]=m.fisSai.M[b]}   // morto ou desmaiado fica como caiu
+   else{m.fisSai.fixo=false;m.fisSai.t=simT}}
+  if(m.fisSai&&!m.fisSai.fixo){const k=(simT-m.fisSai.t)/(m.fisSai.dur||.35);if(k>=1||k<0)m.fisSai=null;else{misturaOssos(m.fisSai.M,visual,k*k*(3-2*k))}}
   for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=inicio+(b*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
 }
 function enviar(){
