@@ -199,11 +199,17 @@ export function controlar(M,h,dt){
  if(h.yawC==null)h.yawC=h.yaw;{const d=Math.atan2(Math.sin(h.quer.yaw-h.yawC),Math.cos(h.quer.yaw-h.yawC)),vm=3.2*dt;h.yawC+=Math.max(-vm,Math.min(vm,d))}
  const yaw=h.yawC,qy=Q.yaw(yaw),fw=Q.rot(qy,[0,0,1]),lado=Q.rot(qy,[1,0,0]);
  const lev=h.levanta>0?(h.levanta-=dt,Math.min(1,.25+.75*(1-h.levanta/1.6))):1;
- // 1) tronco: pelve e peito em pé e no rumo; o peito gira e inclina junto com a mão (o golpe é do corpo todo)
- const mao=h.alvoMao,giro=Math.max(-.9,Math.min(.9,mao[0]*1.1+(h.giroExtra||0))),inc=Math.max(-.25,Math.min(.35,(mao[2]-.4)*.5+(1.25-mao[1])*.25));
- const qPel=Q.mul(qy,Q.axis([0,1,0],giro*.3));
- const qVen=Q.mul(qy,Q.mul(Q.axis([0,1,0],giro*.6),Q.axis([1,0,0],inc*.5)));
- const qPei=Q.mul(qy,Q.mul(Q.axis([0,1,0],giro),Q.axis([1,0,0],inc)));
+ // 1) tronco. Intenção do golpe: para onde a mão vai (alvoMao, no espaço do rumo) e com que pressa (vAlvo, filtrada em
+ //    ~40 ms). Cadeia de baixo para cima (chicote): a pelve gira primeiro (adianta-se pela pressa), o ventre depois e o peito
+ //    por último; quem leva o braço é o peito, e a arma vem atrás pela inércia. No fim do golpe a pelve freia antes.
+ const mao=h.alvoMao;if(!h._m0)h._m0=mao.slice();const k=Math.min(1,dt*25);h.vAlvo=h.vAlvo||[0,0,0];
+ for(let i=0;i<3;i++){h.vAlvo[i]+=((mao[i]-h._m0[i])/dt-h.vAlvo[i])*k}h._m0=mao.slice();
+ const va=h.vAlvo,G=mao[0]*1.1+(h.giroExtra||0),Gd=va[0]*1.1,cl=x=>Math.max(-1,Math.min(1,x));
+ const pressa=Math.min(1,Math.max(0,(len(va)-1.2)/3));h.pressa=pressa;   // 0 parado … 1 golpe com tudo
+ const inc=Math.max(-.25,Math.min(.4,(mao[2]-.4)*.5+(1.25-mao[1])*.25+.12*pressa));   // no golpe o peso vai à frente
+ const qPel=Q.mul(qy,Q.axis([0,1,0],cl(G+Gd*.10)*.4));
+ const qVen=Q.mul(qy,Q.mul(Q.axis([0,1,0],cl(G+Gd*.05)*.7),Q.axis([1,0,0],inc*.5)));
+ const qPei=Q.mul(qy,Q.mul(Q.axis([0,1,0],cl(G)),Q.axis([1,0,0],inc)));
  const X=M.desliga||{};if(!X.tronco){musculo(h,'ventre',qVen,dt);musculo(h,'peito',qPei,dt)}
  // a cabeça olha para o alvo
  const alvoV=h.alvo?sub(v3(h.alvo.b.cabeca.translation()),v3(b.cabeca.translation())):fw,yc=Math.atan2(alvoV[0],alvoV[2]);
@@ -212,9 +218,12 @@ export function controlar(M,h,dt){
  //    com a reação aplicada nos pés de apoio. Sem pé no chão, nada disso existe e o corpo cai.
  const mT=massaTotal(h),fPer=Math.min(forcaDe(h,'coxaD'),forcaDe(h,'coxaE'))*lev;
  if(apoio.length&&!X.apoio){
-  const hAlvo=.95-(h.agacha||0)-(1-lev)*.4,ePos=hAlvo-pp[1];
+  const hAlvo=.95-(h.agacha||0)-.05*(h.pressa||0)-(1-lev)*.4,ePos=hAlvo-pp[1];
   let Fy=mT*9.81*.92+ePos*mT*90-pv[1]*mT*14;Fy=Math.max(0,Math.min(mT*9.81*1.6*fPer,Fy));
-  const corre=h.quer.corre?1:0,vmax=(corre?3.2:1.4)*fPer,vq=clampLen([h.quer.vx,0,h.quer.vz],vmax);
+  // troca de peso e passo: no golpe o quadril vai junto com a mão (à frente quando ela vai à frente, um pouco atrás quando
+  // arma para trás); os pés acompanham pelo planejador de passos, e o corpo desce um pouco (joelhos cedem para dar a base)
+  const ida=Math.max(-.45,Math.min(.9,.22*h.vAlvo[2]+.35*h.pressa*(h.vAlvo[2]>-.5?1:0)));
+  const corre=h.quer.corre?1:0,vmax=(corre?3.2:1.4+ida)*fPer,vq=clampLen([h.quer.vx+fw[0]*ida,0,h.quer.vz+fw[2]*ida],vmax);
   // centro de massa acima do meio dos pés: o corpo inclina para frear ou acelerar, como de verdade
   let F=[(vq[0]-pv[0])*mT*5,0,(vq[2]-pv[2])*mT*5];F=clampLen(F,mT*9.81*.5*fPer);
   const Ft=[F[0],Fy,F[2]];pel.applyImpulse(o3(sc(Ft,dt)),true);
@@ -260,6 +269,13 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
   if(l==='E'&&h.agarra)alvo=h.agarra.pt();
   const polo=add(Q.rot(qpe,[s*.6,-1,-.3]),[0,0,0]),r=ik2(ombro,alvo,.28,.28,polo);
   musculo(h,'braco'+l,osso(sub(r.m,ombro),polo),dt);musculo(h,'ante'+l,osso(sub(r.fim,r.m),polo),dt);
+  // duas mãos com papéis diferentes: a da frente (direita, junto à guarda) leva a arma para onde a mira manda e é o pivô; a
+  // de trás (esquerda, no pomo/conto) é puxada para o ponto atrás da da frente ao longo da direção desejada da arma: as duas
+  // forças fazem um binário (alavanca) e é a de trás que dá a potência do giro. O punho só acerta o fio.
+  if(l==='E'&&temMao(h,'E')&&h.arma&&!h.agarra){const A=h.arma.A,dW=nrm(Q.rot(qy,h.mira||[0,.7,.7])),atras=sub(v3(b.maoD.translation()),sc(dW,A.peg[1]-A.peg[0]));   // atrás de onde a mão da frente ESTÁ: binário puro, não briga com a posição
+   const fB=forcaDe(h,'bracoE'),Fm=220*fB;let F=sub(sc(sub(atras,pm),3000*fB),sc(sub(v3(mao.linvel()),v3(b.maoD.linvel())),120*Math.sqrt(fB)));
+   const vr=sub(v3(mao.linvel()),v3(b.peito.linvel()));if(dot(F,vr)>0)F=sc(F,Math.max(0,1-len(vr)/14));
+   F=clampLen(F,Fm);mao.applyImpulse(o3(sc(F,dt)),true);b.peito.applyImpulseAtPoint(o3(sc(F,-dt)),o3(ombro),true);h.folego=Math.max(0,h.folego-len(F)*dt*.00004)}
   if(l==='D'||!temMao(h,'E')){// puxão da mão: mola com força máxima do braço (≈ 260 N com duas mãos), reação no peito
    const fB=forcaDe(h,'braco'+l),Fm=(l==='D'?240:140)*fB;let F=sub(sc(sub(alvo,pm),5000*fB),sc(sub(v3(mao.linvel()),v3(b.peito.linvel())),190*Math.sqrt(fB)));
    // força × velocidade (Hill): quanto mais rápido a mão já vai, menos o músculo consegue acelerar; a ≈ 14 m/s não acelera mais
@@ -268,11 +284,20 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
    h.folego=Math.max(0,h.folego-len(F)*dt*.00004)}}
  // punho: músculo do punho (motor) leva a mão à orientação que deixa a arma apontada para h.mira, com o fio para h.fio
  // (ou mantém o fio onde está). Força do punho limitada: quem embala a arma é o braço e o corpo.
- if(h.arma&&temMao(h,'D')&&h.arma.relD){const a=h.arma,qa=q4(a.b.rotation()),y=nrm(Q.rot(qy,h.mira||[0,.7,.7]));
+ if(h.arma&&temMao(h,'D')&&h.arma.relD){const a=h.arma,qa=q4(a.b.rotation());let y=nrm(Q.rot(qy,h.mira||[0,.7,.7]));
   // fio: aponta para onde a lâmina vai (o arco até a mira, ou o próprio giro); parada, para a frente. Espada: gumes em ±X;
   // acha e malho: a lâmina/face fica em Z (na acha só o lado +Z corta)
   const ya=Q.rot(qa,[0,1,0]),z0=a.tipo==='acha'||a.tipo==='malho',atual=Q.rot(qa,z0?[0,0,1]:[1,0,0]),w=v3(a.b.angvel());
-  let e=h.fio?Q.rot(qy,h.fio):dot(ya,y)<.95?sub(sc(y,dot(ya,y)),ya):len(w)>4?cross(w,ya):Q.rot(qy,[0,-.5,1]);
+  // pronação/supinação: com a lâmina embalada, o fio vira para onde o ponto de percussão (≈ 2/3 da lâmina) está indo de
+  // verdade (velocidade do ponto, menos o que é ao longo da lâmina): é assim que o golpe chega de gume e não de chapa
+  const rP=sc(ya,a.A.ponta*.7-a.A.cm),vP=add(v3(a.b.linvel()),cross(w,rP)),vPp=sub(vP,sc(ya,dot(vP,ya)));
+  // embalada, o punho não briga com o arco (quem aponta a lâmina são os braços e a alavanca das mãos): o alvo do punho fica
+  // quase na direção em que a lâmina já está, e o que ele faz é girar a lâmina em torno dela mesma para o fio
+  const emb=Math.min(1,Math.max(0,(len(vPp)-3)/5));if(emb>0)y=nrm(add(sc(ya,emb*.8),sc(y,1-emb*.8)));
+  // parada (sem pressa e sem giro), o fio fica onde está: virar o fio "para o arco" com a lâmina quieta faz o punho caçar
+  // um alvo que muda a cada passo e a ponta tremer (era o balanço de 60 cm parado)
+  const quieta=(h.pressa||0)<.1&&len(w)<2.5;
+  let e=len(vPp)>3?vPp:h.fio?Q.rot(qy,h.fio):quieta?atual:dot(ya,y)<.95?sub(sc(y,dot(ya,y)),ya):len(w)>4?cross(w,ya):Q.rot(qy,[0,-.5,1]);
   e=sub(e,sc(y,dot(e,y)));if(len(e)<.05)e=sub(atual,sc(y,dot(atual,y)));e=nrm(e);if(a.tipo!=='acha'&&dot(e,atual)<0)e=sc(e,-1);
   const x=z0?cross(y,e):e;
   const qW=Q.base(x,y,cross(x,y));musculo(h,'maoD',Q.mul(qW,Q.conj(a.relD)),dt);
@@ -305,7 +330,7 @@ function contato(M,c1,c2){let A=M.porColisor.get(c1),B=M.porColisor.get(c2);if(!
  // energia do choque com a massa reduzida dos dois (arma × segmento atingido: um braço leve que vem contra a lâmina
  // absorve menos que um tronco); arma de quem está caído se debatendo bate com pouca intenção e pouca força. Teto: o que um
  // homem consegue pôr nessa arma (a arma presa entre dois corpos dá picos falsos no solver)
- const mb=hb.sombra?30:(SEG[B.seg]?SEG[B.seg].m:5)+2,mu=me*mb/(me+mb),E=Math.min(a.A.Emax||1e9,.5*mu*v*v*(ha.caido>0?.3:1)),parte=B.seg;if(M.aoFerir)M.aoFerir(hb,parte,tipo,E,p,ha);else ferir(M,hb,parte,tipo,E,p,ha)}
+ const mb=hb.sombra?30:(SEG[B.seg]?SEG[B.seg].m:5)+2,mu=me*mb/(me+mb),E=Math.min(a.A.Emax||1e9,.5*mu*v*v*(ha.caido>0?.3:1)),parte=B.seg;if(M.aoFerir)M.aoFerir(hb,parte,tipo,E,p,ha,{v,deFio,aoLongo});else ferir(M,hb,parte,tipo,E,p,ha)}
 export const ARMADURA={nenhuma:{corte:1,furo:1,impacto:1},malha:{corte:.15,furo:.5,impacto:.7},placa:{corte:.02,furo:.12,impacto:.45}};
 function regiao(seg){return seg==='cabeca'?'cabeca':seg==='pelve'||seg==='ventre'||seg==='peito'?'tronco':seg.startsWith('coxa')||seg.startsWith('perna')||seg.startsWith('pe')?(seg.endsWith('D')?'pernaD':'pernaE'):(seg.endsWith('D')?'bracoD':'bracoE')}
 function ferir(M,h,seg,tipo,E,p,quem){const r=regiao(seg),arm=ARMADURA[h.armadura||'nenhuma'][tipo],Ee=E*arm;
