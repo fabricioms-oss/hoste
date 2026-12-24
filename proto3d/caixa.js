@@ -40,7 +40,7 @@ function novo(team,x,z,yaw,rank){return{team,x,z,vx:0,vz:0,yaw,rank,az:0,el:OMBR
  autorQueda:_,senta:_,firme:_,ajoelha:_,recupera:_,velQueda:_,giroSolo:_,roll0:_,queda:_,ladoQ:_,qv:_,qT:_,giro:_,tq:_,vPe:_,npoca:_,pocaAc:_,rDist:_,
  hBase:_,desvioPiso:_,pasT:_,pasL:_,terra:_,obito:_,_ap:_,puxadoPor:_,resgata:_,f0:_,resT:_,res0:_,resIni:_,arrTipo:_,cph:_,peSujo:_,resCd:_,levDur:_,
  lx:_,lz:_,lyaw:_,posBatalha:_,destino:_,toque:_,ultimo:_,apC:_,_nu:_,semEsp:_,tAp:_,tLivre:_,chuva:_,hz:_,arq:_,arm:_,arqFase:_,tArco:_,semMalho:_,
- massa:_,mata:_,mataG:_,mataModo:_,matador:_,soltouAcha:_,fis:_,fisM:_,fisSai:_,_cbF:_,jog:_,J:_,jogAgN:_,jogRearma:_,pega:_,qvx:_,qvz:_,qyaw:_,
+ massa:_,mata:_,mataG:_,mataModo:_,matador:_,soltouAcha:_,fis:_,fisM:_,fisU:_,fisSai:_,_cbF:_,jog:_,J:_,jogAgN:_,jogRearma:_,pega:_,qvx:_,qvz:_,qyaw:_,
  apoio:_,tEspeta:_,rumoX:_,rumoZ:_}}
 // Cotas inteiras pelo método dos maiores restos, sem viés de fileira.
 function distribuirEquipamentos(grupo,percentuais){
@@ -1980,6 +1980,8 @@ const MODOS={defende:{esp:0,prof:0,v:1.05,obj:'defende o lugar'},parede:{esp:.68
 function mesmaLinha(a,b){return a.uni===b.uni&&!!a.uni&&!!a.uni.modo&&a.uni.modo!=='defende'&&!a.solto&&!b.solto}
 // arma em riste: espada e adaga nas duas primeiras fileiras; acha só na primeira (hastes da segunda por cima da primeira travavam os golpes dela)
 function emRiste(m){const U=m.uni;return !!U&&U.modo==='falange'&&!m.solto&&!m.flee&&!m.jog&&m.slot[1]<=(m.larga?1:0)&&!passouDaPonta(m)}
+// lugar a que o homem de uma linha parada deve voltar (o corpo físico persegue o adversário se ninguém o segurar)
+function posto(m){return m.uni&&m.uni.modo&&m.uni.chegou&&!m.solto&&!m.flee?slotPos(m):null}
 // inimigo já passou da ponta: a arma estendida não serve mais, ele recolhe e luta de perto
 function passouDaPonta(m){const R=m.sa?m.sa.tipo==='adaga'?.75:1.15:1.65;for(const o of m.nbi||[])if(!o.down&&!o.flee){const dx=o.x-m.x,dz=o.z-m.z;if(dx*dx+dz*dz<R*R)return true}return false}
 // ponta firme em riste: quem anda contra ela se fere com a própria velocidade. A massa que segura é a dos braços e do corpo atrás da arma
