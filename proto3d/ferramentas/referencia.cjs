@@ -3,7 +3,7 @@ const {spawnSync}=require('node:child_process');
 const path=require('node:path');
 const testes=`mecanica articulacoes autocolisao cotovelo encaixe equilibrio apoios
 locomocao movimento quedas transicao respiracao animo rastro reuniao
-zoom visibilidade quadros uniao fileiras composicao distancia espaco-coletivo alcance`.split(/\s+/);
+zoom visibilidade quadros reproduzir uniao fileiras composicao distancia espaco-coletivo alcance`.split(/\s+/);
 const falhas=[];
 for(const nome of testes){
  const r=spawnSync(process.execPath,[path.join(__dirname,nome+'.cjs')],{stdio:'inherit',timeout:180000});

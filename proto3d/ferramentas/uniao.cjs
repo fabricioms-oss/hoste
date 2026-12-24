@@ -1,6 +1,6 @@
 // node ferramentas/uniao.cjs
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const src=['../js/nomes','corpo','caixa','medir','movimento','fichas','caixa-worker']
+const src=['../js/nomes','corpo','caixa','medir','movimento','fichas','diagnostico','caixa-worker']
  .map(n=>fs.readFileSync(path.join(__dirname,'..',n+'.js'),'utf8')).join('\n');
 function simular(perto){
  let seed=1415,ms=0,quadro;

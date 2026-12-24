@@ -3,9 +3,9 @@
 Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o que já existe. Trabalhar em mudanças pequenas e conferir o branch compartilhado antes de publicar.
 
 ## M1 • Medir e reproduzir
-- [x] 00. Preservar a revisão e reunir os 24 testes em um comando.
-- [ ] 01. Registrar semente, entradas e tempos por sistema. Separar erro HTTP 503 de falha WebGL e tela preta.
-- [ ] 02. Separar estado, decisão, física e desenho. Garantir passo fixo e reprodução do mesmo duelo com FPS diferentes.
+- [x] 00. Preservar a revisão e reunir os testes em um comando.
+- [x] 01. Registrar semente, entradas e tempos por sistema. Separar erro HTTP 503 de falha WebGL e tela preta.
+- [ ] 02. Separar estado, decisão, física e desenho. Passo fixo e reprodução em relógios de 30, 60 e 120 Hz testados. Falta separar decisões e física e comparar com o estado original gravado.
 - [ ] 03. Laboratório. Esqueleto e ângulos disponíveis. Centro de massa corporal estimado, contato da sola, trajetória da ponta e desvio das mãos disponíveis. Validar em duelos. Os três golpes usam CLIPS em ciclos de 2 s, sem oponente. O traço laranja mostra os últimos 0,42 s. Antes e após comparam o esqueleto original e a pose visual final.
 
 ## M2 • Um corpo convincente
@@ -44,3 +44,11 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 Na raiz, executar `node proto3d/ferramentas/referencia.cjs`. A suíte verifica lógica e regressões. O desempenho gráfico precisa de medição em aparelho real.
 
 Abrir [laboratório](locomocao.html?lab=1), pausar e avançar quadro a quadro. Ciano indica direita e dourado indica esquerda do personagem. Os ângulos são geométricos. Registrar modo, vista, tempo, revisão e captura antes e depois. Repetir em combate antes de considerar o movimento aprovado.
+
+## Diagnóstico e critérios de aceitação
+
+- 01. Abrir [batalha instrumentada](index.html?diag=1&seed=1415) e tocar em **Relatório** depois de a batalha avançar. O arquivo JSON registra a configuração inicial da rodada, semente, alterações de parâmetros, pausa e visibilidade por passo. Cada reinício inicia outra coleta. Sem seed explícita o diagnóstico sorteia uma semente. A partida normal mantém o sorteio habitual.
+- Os tempos em ms mostram mediana, p95 e máximo das últimas 240 amostras por categoria. Simulação mede passoCaixa. Corpo mede respiração e feridas. Preparo inclui recorte, poses e buffers. Desenho mede CPU ao chamar render. Intervalo entre desenhos inclui esperas. A GPU não foi cronometrada. Não somar percentis de processos paralelos.
+- Se a página nem abrir, rodar `node ferramentas/disponibilidade.cjs` em proto3d com curl instalado. O teste separa rede, HTTP 503 e outros códigos. HTTP 200 ainda exige conferir início da simulação, desenho e avisos de WebGL no navegador.
+- 02. Rodar `node ferramentas/reproduzir.cjs arquivo.json` na mesma revisão. Compara estatísticas, posições, direção, estado, sangue, medo, resistência, fadiga e diários nas três execuções em Node. Pausas e períodos ocultos não consomem passos. A câmera e a seleção ficam fora da reprodução. Relatórios com mais de mil entradas são marcados como incompletos e rejeitados. A comparação ainda não verifica igualdade com o navegador de origem.
+- Antes de separar cada sistema da etapa 02, repetir a suíte e salvar um caso reproduzível. Depois exigir o mesmo resultado com a mesma entrada e comparar o custo no mesmo equipamento. Só então avançar à validação da etapa 03 em combate.

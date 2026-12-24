@@ -2,11 +2,18 @@
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no repositório fica em js/; no artefato publicado, ao lado
-importScripts('fichas.js','corpo.js','caixa.js','medir.js','movimento.js');
+importScripts('diagnostico.js','fichas.js','corpo.js','caixa.js','medir.js','movimento.js');
 let atualizar=true,cam=null,pausado=false,last=performance.now(),livre=true,msMed=0;
 const PAPEIS_=PAPEIS;
 let temporizador,oculta=false;
+let perfil=null,semente=null,passos=0,coletar=false,rodada=0;
+const sorteioNativo=Math.random;
 onmessage=e=>{const q=e.data;
+ if(q.relatorio){postMessage({relatorio:perfil?.relatorio(passos)});return}
+ if(q.reset){
+  if(q.semente!==undefined)semente=q.semente;
+  if(q.diagnostico!==undefined)coletar=q.diagnostico;
+ }else if(perfil)perfil.registrar(passos,q);
  // Suspender a aba não altera a pausa escolhida pelo jogador.
  if(q.oculta!==undefined && oculta!==q.oculta){
   oculta=q.oculta;
@@ -42,6 +49,7 @@ function escreverPose(m,bones,inicio){
   for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=inicio+(b*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
 }
 function enviar(){
+ const inicio=perfil?performance.now():0;
  ultimoTempo=simT;quadroVisual++;
  // Altura aproximada em pixels CSS na câmera ortográfica.
  const pixels=cam?.altura*1.8/(2*cam?.hh);
@@ -74,16 +82,38 @@ function enviar(){
  let arcos=[],evs=[],selInfo=null;
  if(sel)selInfo=[sel.x,sel.z];if(sel&&!sel.down){if(P.arcos)arcos=sel.cands.map(c=>({pts:c.pts.map(pt=>cabecaW(sel,pt)),k:c.escolhido?3:c.hit&&c.V>4?2:c.hit?1:0,txt:c.hit&&c.V>4?`${c.nome} ${c.E|0} J`:''}));
   evs=eventos.filter(e=>Math.hypot(e.p[0]-sel.x,e.p[2]-sel.z)<4).map(e=>({p:e.p,txt:e.txt,cor:e.cor,t:e.t}))}
+ if(perfil)perfil.tempos.preparoQuadro.incluir(performance.now()-inicio);
  const fim=stats.resultado;
- postMessage({resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1},[bones.buffer,inst.buffer,pos.buffer])}
+ postMessage({rodada,resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1},[bones.buffer,inst.buffer,pos.buffer])}
 let saldo=0;
 function reiniciar(){
+ // Sorteio restrito ao worker. Sem semente explícita, manter o sorteio normal.
+ let estado=semente;
+ Math.random=semente===null?sorteioNativo:()=>((estado=(Math.imul(estado,1664525)+1013904223)>>>0)/4294967296);
+ passos=0;msMed=0;ultimoTempo=-1;
+ rodada++;perfil=coletar?iniciarDiagnostico(semente,P):null;
  resetCaixa();sel=null;prepararFichas();saldo=0;drenaSangue();
 }
+const PASSO=1/30;
+function avancarPasso(){
+ const inicio=performance.now();
+ passoCaixa(PASSO);
+ const meio=perfil?performance.now():0;
+ for(const m of men)respirar(m,P.tempo/30);
+ atualizarFeridas();
+ const fim=performance.now();
+ if(perfil){
+  perfil.tempos.simulacao.incluir(meio-inicio);
+  perfil.tempos.corpo.incluir(fim-meio);
+ }
+ passos++;
+ msMed+=(fim-inicio-msMed)*(passos===1?1:.1);
+}
 function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
- if(!pausado&&men.length){const t0=performance.now();saldo+=dt;
-  while(saldo>=1/30){passoCaixa(1/30);for(const m of men)respirar(m,P.tempo/30);atualizarFeridas();saldo-=1/30}
-  msMed+=(performance.now()-t0-msMed)*.1}
+ if(!pausado&&men.length){
+  saldo+=dt;
+  while(saldo+1e-10>=PASSO){avancarPasso();saldo=Math.max(0,saldo-PASSO)}
+ }
  if(livre&&men.length&&(atualizar||(!pausado&&simT!==ultimoTempo))){livre=false;atualizar=false;enviar()}
  temporizador=setTimeout(tick,Math.max(0,1000/30-(performance.now()-now)))}   // simulação a 30 Hz: o resto do tempo fica para o desenho
 Object.assign(P,{porFileira:10,fileiras:5,arcos:false});
