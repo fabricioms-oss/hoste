@@ -176,7 +176,7 @@ export async function criarPonte(RAPIER,api){
  function centro(){const j=api.jogador(),s=api.sel();const c=j&&!j.down?j:s&&!s.down?s:null;return c}
  // arrastar um ferido e acabar com um caído são movimentos que só a caixa sabe fazer: nesse tempo o homem volta para ela
  const ocupado=m=>!m.jog&&!!(m.resgata||m.mata||m.ajoelha);
- const seErgue=m=>api.simT&&api.simT()-m.tErgueu<.7;   // acabou de levantar: termina de se aprumar antes de trocar de corpo
+ const seErgue=m=>api.simT&&(api.simT()-m.tErgueu<.7||!!(m.trans&&m.trans.t<m.trans.dur));   // no meio de uma mudança de postura (levantar, ajoelhar, trocar de arma): termina de se aprumar antes de trocar de corpo
  let ms=0;
  return{M,fis,get ms(){return ms},
   passo(dt){const t0=performance.now(),men=api.men(),G=api.grupo?api.grupo():0,c=centro(),ve=api.visao?api.visao():null,MD=api.mandados?api.mandados():null,T=G||ve||MD;   // MD: a escolha vem pronta de fora (corpo-worker.js)

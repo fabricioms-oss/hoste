@@ -31,7 +31,7 @@ function criarCorpos(url,quantos,opc){
   const pr=m=>m.jog?-1e3:m.down?1e3:(ve?ve.dist(m):hyp(m.x-j.x,m.z-j.z))+(m.flee||!inimigo(m,3)?100:0);
   for(const w of W_)if(w.n>w.teto){const L=[...fis].filter(e=>e[1]===w).map(([m])=>[pr(m),m]).sort((a,b)=>b[0]-a[0]);for(const[,m]of L){if(w.n<=w.teto||m.jog)break;sair(m)}}
   if(!ve&&!j)return;
-  let C=men.filter(m=>!m.fis&&!m.down&&!ocupado(m)&&!(simT-m.tErgueu<.7)&&(ve?ve(m,.4):hyp(m.x-j.x,m.z-j.z)<3.5&&(m.jog||!m.flee&&inimigo(m,3))));if(!C.length)return;
+  let C=men.filter(m=>!m.fis&&!m.down&&!ocupado(m)&&!(simT-m.tErgueu<.7)&&!(m.trans&&m.trans.t<m.trans.dur)&&(ve?ve(m,.4):hyp(m.x-j.x,m.z-j.z)<3.5&&(m.jog||!m.flee&&inimigo(m,3))));if(!C.length)return;
   C=C.map(m=>[pr(m),m]).sort((a,b)=>a[0]-b[0]);if(!ve)C=C.slice(0,Math.max(0,6-fis.size));
   // sem lugar: quem caiu há 3 s, ou saiu da tela sem luta, cede a vez a quem está lutando
   const ruins=[...fis.keys()].map(m=>[pr(m),m]).filter(([p,m])=>p>=100&&(m.down?simT-(m.fis.tQueda??=simT)>3:!ve||!ve(m,0))).sort((a,b)=>b[0]-a[0]);
