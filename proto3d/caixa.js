@@ -1253,7 +1253,7 @@ function mistura(a,b,u){const r={};for(const k in b){let x=a[k],y=b[k];
   if(typeof y==='number'&&typeof x==='number')r[k]=x+(y-x)*u;
   else if(Array.isArray(y)&&Array.isArray(x)&&x.length===y.length)r[k]=y.map((v,i)=>x[i]+(v-x[i])*u);else r[k]=y}
  if(b.fa==null&&a.fa!=null)r.fa=a.fa*(1-u);return r}
-function curar(m){if(m.mata)m.mata.matador=null;Object.assign(m,{sa:null,mata:null,ajoelha:false,soltouAcha:false,wounds:0,ff:{cab:0,tro:0,bD:0,bE:0,pD:0,pE:0},sangue:1,sangra:0,sgExt:0,sgT:0,rastro:null,poca:null,embebe:null,feridas:[],dores:[],maosDor:[],sofre:0,encolhe:0,dg:null,elmo:true,ko:0,vento:0,chao:null,tc:0,armaChao:null,larga:false,trans:null,fBraco:1,fPerna:1})}
+function curar(m){if(m.mata)m.mata.matador=null;Object.assign(m,{sa:null,mata:null,ajoelha:false,soltouAcha:false,wounds:0,ff:{cab:0,tro:0,bD:0,bE:0,pD:0,pE:0},sangue:1,sangra:0,sgExt:0,sgT:0,rastro:null,poca:null,embebe:null,feridas:[],dores:[],maosDor:[],sofre:0,encolhe:0,dg:null,colado:0,elmo:true,ko:0,vento:0,chao:null,tc:0,armaChao:null,larga:false,trans:null,fBraco:1,fPerna:1})}
 
 // ================= armas de uma mão: espada (2ª) e adaga rondel (3ª) =================
 // Mão = mola com força limitada (braço ~260 N); lâmina segue a direção com giro limitado. A lâmina é um segmento testado
@@ -2411,6 +2411,8 @@ function passoDor(m,dt){if(m.chao==='morto'){m.maosDor=null;m.sofre=0;return}
  if(D&&D.length){for(let i=D.length-1;i>=0;i--){const q=D[i];q.t+=dt;q.v=q.v0*(.45*Math.exp(-q.t/10)+.55*Math.exp(-q.t/240));if(q.v<.05){D.splice(i,1);continue}
    nao*=1-.75*q.v;const j=DG_I[q.reg];g[j]=Math.max(g[j],q.v)}}
  m.sofre=(m.sofre||0)+(Math.min(1,(1-nao)*(1-adr)+.35*(m.susto||0))-(m.sofre||0))*k;
+ // com gente colada não há espaço para dobrar o corpo à frente: aí ele encolhe para baixo
+ {const cola=dist<3||m.nb.some(q=>q!==m&&!q.down&&hyp(q.x-m.x,q.z-m.z)<.95)?1:0;m.colado=(m.colado||0)+(cola-(m.colado||0))*k}
  // o medo encolhe; quem está golpeando se solta para golpear
  const gol=m.sa&&(m.sa.st==='golpe'||m.sa.st==='arma')||m.st==='golpe'||m.st==='preparo',f=m.down?0:Math.max(m.fear||0,m.congela>0?.9:0,m.flee?.7:0);
  m.encolhe=(m.encolhe||0)+(Math.max(0,f-.2)/.8*(gol?.35:1)*(m.encurr?.5:1)-(m.encolhe||0))*k;
@@ -2442,9 +2444,10 @@ function poseToque(m,p){const L=m.maosDor;if(!L||!L.length||m.chao==='morto')ret
  if(costas)for(const[a,b,g]of[['rs','rk',3],['ls','lk',4]]){const f=L.some(t=>GRUPO[t.b]===g)?1:.35;p[a]=(p[a]||0)+f*s*(1.25-Math.min(1.25,p[a]||0));p[b]=(p[b]||0)+f*s*(1.5-Math.min(1.5,p[b]||0))}}
 // postura de quem sente dor e medo, de pé
 function poseDor(m,p){const G=m.dg,s=m.encolhe||0,v=simT*(.9+.2*m.temp)+(m.idx||0)*2.1;
- if(s>.01){p.tp=(p.tp||0)+.36*s;p.np=(p.np||0)+.16*s;p.py-=.085*s;p.pz=(p.pz||0)-.05*s;p.clavicula=(p.clavicula||0)+.03*s*Math.sin(simT*50+v)}   // ombros e cabeça para baixo, joelhos moles, tremor
+ const cb=1-.85*(m.colado||0);
+ if(s>.01){p.tp=(p.tp||0)+.36*s*cb;p.np=(p.np||0)+.16*s+.12*s*(1-cb);p.py-=.085*s;p.pz=(p.pz||0)-.05*s;p.clavicula=(p.clavicula||0)+.03*s*Math.sin(simT*50+v)}   // ombros e cabeça para baixo, joelhos moles, tremor
  if(!G)return;const[ca,tr,bD,bE,pD,pE]=G,onda=Math.sin(v*1.9),D=m.dores||[],lado=r=>{const q=D.find(q=>q.reg===r);return q?-Math.sign(q.p[0]||0):0};
- p.tp+=.46*tr+.2*ca+.12*Math.max(bD,bE)+.12*Math.max(pD,pE);p.np+=.12*tr+.26*ca;
+ p.tp+=(.46*tr+.2*ca+.12*Math.max(bD,bE)+.12*Math.max(pD,pE))*(.45+.55*cb);p.np+=.12*tr+.26*ca;
  p.tr+=.17*tr*lado('tronco')+.13*(bD-bE)+.05*ca*onda;p.nk=(p.nk||0)+.12*ca*Math.sin(v*1.3);p.py-=.05*tr+.03*ca;
  p.ty=(p.ty||0)-.16*(bD-bE);                                                                // recua o ombro do braço ferido
  // manca: poupa a perna ferida. O corpo cai para cima dela no apoio curto; parado, o peso fica na outra e o calcanhar sobe
@@ -2452,7 +2455,7 @@ function poseDor(m,p){const G=m.dg,s=m.encolhe||0,v=simT*(.9+.2*m.temp)+(m.idx||
   p.tr+=l*.2*g*m._ap[i];p.py-=.07*g*m._ap[i];p.tp+=.1*g*m._ap[i];
   if(!f.ar&&!m.pes[1-i].ar&&hyp(m.vx,m.vz)<.25){p.px=(p.px||0)+l*.045*g;const k=i?'fL':'fR',a=.45*g;if(p[k]){p[k]=[p[k][0],p[k][1]+alturaApoio(a),p[k][2]];p[i?'fpL':'fpR']=a}}}
  // segurar a perna exige curvar-se até ela
- const t=(m.maosDor||[]).find(t=>GRUPO[t.b]>2);if(t){p.tp+=.45*t.u;p.py-=.06*t.u}
+ const t=(m.maosDor||[]).find(t=>GRUPO[t.b]>2);if(t){p.tp+=.45*t.u*(.4+.6*cb);p.py-=.06*t.u}
  p.py=Math.max(-.32,p.py)}
 function manca(m,i){const G=m.dg;if(!G)return 1;return(1-.32*G[i?4:5])*(1+.22*G[i?5:4])}   // passo curto sobre a perna ferida, lento com ela
 function forcaDor(m){return 1-.28*(m.sofre||0)}
