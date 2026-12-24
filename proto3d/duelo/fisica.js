@@ -198,11 +198,15 @@ export function temMao(h,lado){return!!(h.arma&&h.arma.juntas.some(j=>j.lado===l
 const EIXOS=[3,4,5],PESO=/^(braco|ante|mao|ventre|peito|cabeca)/;   // juntas que carregam outros segmentos: motor por força, com a inércia de tudo que levam
 // (por aceleração o Rapier só enxerga os dois corpos da junta: o ventre não aguentava peito, cabeça e braços, e a coluna dobrava)
 function musculo(h,n,qDes,dt,k=1,ang=null){const s=SEG[n],j=h.j[n],p=h.b[s.pai],[tmax,w,z]=MUSC[n];
- const rel=Q.mul(Q.conj(q4(p.rotation())),qDes),e=Q.log(rel),f=forcaDe(h,n)*k,ww=w*Math.sqrt(f),I=PESO.test(n)?inerciaJunta(h,n):1,kp=I*ww*ww,kd=I*2*z*ww;let T=tmax*f;
+ const pedido=Q.mul(Q.conj(q4(p.rotation())),qDes);
+ const rel=s.dob?pedido:limiteJunta(n,pedido)||pedido,e=Q.log(rel),f=forcaDe(h,n)*k,ww=w*Math.sqrt(f),I=PESO.test(n)?inerciaJunta(h,n):1,kp=I*ww*ww,kd=I*2*z*ww;let T=tmax*f;
  // punho: força × velocidade (Hill). Girando a mão para o alvo, o torque cai com a velocidade do giro (≈ 70 rad/s é o
  // máximo de um punho); freando, vale o torque todo. Sem isso a adaga leve gira a mais de 100 rad/s.
  if(n[0]==='m'){const wr=sub(v3(h.b[n].angvel()),v3(p.angvel())),ew=Q.rot(q4(p.rotation()),e);if(dot(wr,ew)>0)T*=Math.max(.3,1-len(wr)/70)}
- if(s.dob){motor(h,n,[ang??dot(e,s.dob)],kp,kd,T);return}
+ if(s.dob){
+  const [min,max]=DOB[n];
+  motor(h,n,[Math.max(min,Math.min(max,ang??dot(e,s.dob)))],kp,kd,T);return
+ }
  // esférica: o motor do Rapier mede o erro por eixo de um jeito que erra com ângulos grandes. Então o quadro da junta no
  // filho é girado para que "erro zero" seja a pose desejada, e o alvo dos três eixos é sempre 0 (exato em qualquer ângulo)
  h.j[n].setLocalFrame2(h.anc[n],o4(Q.conj(rel)));motor(h,n,[0,0,0],kp,kd,T)}
@@ -304,12 +308,22 @@ function noChao(M,c){let toca=false;M.world.contactPair(c,M.chaoC,(man)=>{if(man
 function massaTotal(h){if(h._m)return h._m;let m=0;for(const n of NOMES)m+=SEG[n].m;return h._m=m+(h.arma?h.arma.A.m:0)+(h.escudo?ESCUDO_KG:0)}
 // limites das juntas esféricas (rad), em torno de x (+ = dobra para a frente na coluna e no pé; na coxa, − = joelho sobe), y (giro) e
 // z (abre para o lado; o lado direito é espelhado). Sem isto o pescoço de quem caía dobrava 166° e a coxa 160°.
-const ROM={cabeca:[[-.85,.75],[-1.15,1.15],[-.6,.6]],peito:[[-.25,.55],[-.45,.45],[-.35,.35]],ventre:[[-.25,.55],[-.4,.4],[-.3,.3]],
+// Punho no referencial do antebraço. O eixo Y inclui a rotação do rádio
+// porque o modelo usa um único segmento para os dois ossos.
+const ROM={mao:[[-1.05,1.12],[-1.42,1.42],[-.48,.62]],cabeca:[[-.85,.75],[-1.15,1.15],[-.6,.6]],peito:[[-.25,.55],[-.45,.45],[-.35,.35]],ventre:[[-.25,.55],[-.4,.4],[-.3,.3]],
  coxa:[[-2.05,.3],[-.6,.6],[-.3,.75]],pe:[[-.45,.8],[-.3,.3],[-.35,.35]]};
-function limiteJunta(n,rel){   // rel: rotação pai→filho. Devolve null se está dentro do que o corpo deixa, senão a rotação mais próxima permitida
+export function limiteJunta(n,rel){   // rel: rotação pai→filho. Devolve null se está dentro do que o corpo deixa, senão a rotação mais próxima permitida
  const l=n.slice(-1);
- if(n.startsWith('braco')){const s=l==='D'?-1:1,d=Q.rot(rel,[0,-1,0]),e=d.slice();if(e[2]<-.6)e[2]=-.6;if(e[0]*s<-.65)e[0]=-.65*s;   // braço: não vai para trás das costas nem atravessa o peito
-  if(e[0]===d[0]&&e[2]===d[2])return null;const f=nrm(e),ax=cross(d,f),sn=len(ax);if(sn<1e-4)return null;return Q.mul(Q.axis(sc(ax,1/sn),Math.atan2(sn,dot(d,f))),rel)}
+ if(n.startsWith('braco')){
+  // Limitar a direção sobre a esfera unitária. Normalizar depois de
+  // cortar um eixo deixava o braço voltar para trás no limite.
+  const s=l==='D'?-1:1,d=Q.rot(rel,[0,-1,0]);
+  if(d[2]>=-.6&&s*d[0]>=-.65)return null;
+  const x=s*Math.max(-.65,s*d[0]),z=Math.max(-.6,d[2]);
+  const f=[x,(d[1]>0?1:-1)*Math.sqrt(Math.max(0,1-x*x-z*z)),z];
+  const ax=cross(d,f),sn=len(ax);
+  return sn<1e-6?null:Q.mul(Q.axis(sc(ax,1/sn),Math.atan2(sn,dot(d,f))),rel);
+ }
  const L=ROM[n]||ROM[n.slice(0,-1)];if(!L)return null;const e=Q.log(rel),z=l==='D'?-1:1,c=[Math.max(L[0][0],Math.min(L[0][1],e[0])),Math.max(L[1][0],Math.min(L[1][1],e[1])),ROM[n]?Math.max(L[2][0],Math.min(L[2][1],e[2])):z*Math.max(L[2][0],Math.min(L[2][1],e[2]*z))];
  const a=len(c);return len(sub(c,e))<.02?null:a<1e-5?[0,0,0,1]:Q.axis(sc(c,1/a),a)}
 // caindo e no chão. Quem está consciente se protege: queixo recolhido, mãos para o chão do lado em que cai, joelhos dobrando.
