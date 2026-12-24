@@ -726,7 +726,7 @@ function passoCorpos(dt){
   if((m.st==='guarda'||m.st==='marcha')&&!(P.lamaCansa&&lamaEm(m.x,m.z)>0&&hyp(m.vx,m.vz)>.3))m.stam=Math.min(1,m.stam+dt*.05*P.folego);
   corpoAtivo(m,dt);if(m.down)continue;alvoAngulos(m);
   const fw=m.team?-1:1;if(m.resgata)arrastaAmigo(m,dt);let[dvx,dvz]=stats.resultado?depoisDaBatalha(m):vontade(m,fw);if(!stats.resultado&&P.autopreserva!==false&&!m.jog){const r=autopreserva(m,dvx,dvz,dt);dvx=r[0];dvz=r[1]}
-  if(!m.flee){dvx*=m.h.vel;dvz*=m.h.vel}dvx*=m.fPerna;dvz*=m.fPerna;{const l=lamaEm(m.x,m.z);if(l>0){dvx*=1-.45*l;dvz*=1-.45*l;m.stam=Math.max(0,m.stam-dt*hyp(m.vx,m.vz)*.012*l/P.folego)}}
+  if(!m.flee){dvx*=m.h.vel;dvz*=m.h.vel}if(m.vMarcha==null&&!m.jog){const k=andarDe(m).vel;dvx*=k;dvz*=k}dvx*=m.fPerna;dvz*=m.fPerna;{const l=lamaEm(m.x,m.z);if(l>0){dvx*=1-.45*l;dvz*=1-.45*l;m.stam=Math.max(0,m.stam-dt*hyp(m.vx,m.vz)*.012*l/P.folego)}}
   {const hh=m.hPe||0;if(hh>.05){const k=Math.max(.3,1-hh*1.3);dvx*=k;dvz*=k}
   if(PILHA&&m.pes){const sobe=Math.max(m.pes[0].ar?m.pes[0].h1||0:m.pes[0].solo||0,m.pes[1].ar?m.pes[1].h1||0:m.pes[1].solo||0)-hh;if(sobe>.04){const k=Math.max(.45,1-sobe*2);dvx*=k;dvz*=k}}   // espera a perna erguer o corpo   // pisa em corpos: devagar, procurando apoio
    const sp=hyp(m.vx,m.vz);if(sp>.5){const sb=altura(m.x+m.vx*.35,m.z+m.vz*.35)-hh;if(!m.recupera&&!(m.tropeco>0)&&sb>.15&&Math.random()<dt*sp*sb*(m.flee?1.2:.5)){stats.tropecoCorpo=(stats.tropecoCorpo||0)+1;tentarApoio(m,sb)}}}if(m.congela>0){dvx*=.1;dvz*=.1}
@@ -978,22 +978,25 @@ function cadeiaPasso(m,p){
   const lateral=a.x*Math.cos(m.yaw)-a.z*Math.sin(m.yaw);
   p.py-=.065*esforco;p.tp+=.24*esforco;p.np-=.15*esforco;p.tr-=.17*lateral*esforco;
  }
- const giro=(.102+.04*r)*g.giro,contra=(.09+.08*r)*bal;
+ const an=andarDe(m),anda=g.ritmo,cansa=an===ANDAR_IGUAL?0:clampR(1-m.stam,0,1);
+ const giro=(.102+.04*r)*g.giro*(.5+.5*an.quadril),contra=(.09+.08*r)*bal*an.ombro*(1-.35*cansa);
  // Perna esquerda à frente (+x,+z) gira a pelve para a direita.
  p.pyaw-=giro;p.ty+=giro+contra;
- p.obliquo=-.057*c;p.tr+=.065*c-m.pxW*.6;
- p.clavicula=(.085+.075*r)*bal;
+ p.obliquo=-.057*c*an.quadril;p.tr+=.065*c*an.quadril-m.pxW*.6;
+ p.clavicula=(.085+.075*r)*bal*an.ombro;
  // Inclinação para dentro da curva e compensação parcial do olhar.
  const lateral=.33*g.lateral;
  p.tr-=lateral;
  const lean=.052*g.ritmo+.15*r+.036*g.alto+.31*g.longitudinal;
  p.tp+=lean;p.np-=lean*.78;p.nk-=contra*.8;
+ // postura própria enquanto anda; o cansado se curva e baixa a cabeça
+ {const curva=(an.tronco+.07*cansa)*anda;p.tp+=curva;p.np+=(an.cabeca+.1*cansa)*anda-curva*.6}
  p.cabecaLateral=-(p.obliquo+.065*c-lateral)*.7;
  // Flexão na recepção e extensão no meio do apoio. A IK mantém o pé no chão.
- p.py-=Math.max(0,.5*g.ritmo-g.alto)*(.032+.025*r);
+ p.py-=Math.max(0,.5*g.ritmo-g.alto)*(.032+.025*r)*an.mola;
  // Distribui a elevação pela fase de apoio. Evita levantar o pé
  // plantado com uma translação da raiz no último instante da passada.
- p.py+=.018*r*Math.max(0,g.alto+.5*g.ritmo);
+ p.py+=(.018*r+(an.mola-1)*.02)*Math.max(0,g.alto+.5*g.ritmo);
  if((m.st==='marcha'||m.flee)&&!m.sa&&!m.arq&&!m.resgata&&!(m.maosDor&&m.maosDor.length)){
   // As mãos ocupadas acompanham a cintura escapular como um único conjunto.
   p.gb=add(p.gb,[.024*c,.031*g.alto-.014*g.ritmo,(.043+.04*r)*bal]);
@@ -1656,11 +1659,42 @@ function espadaPose(m){const sa=m.sa,W=WEAP[sa.tipo],pg=W.PEG[sa.peg],d=sa.inv?s
 // girou ou foi empurrado), ele sobe e pisa no lugar novo, um pé de cada vez. O corpo só se afasta do pé de apoio
 // até o alcance da perna: se o outro pé ainda está no ar, a perna segura o corpo e o empurrão vira desequilíbrio.
 // Cadência e passada (Murray 1964; marcha com carga: Knapik 1996): ~1,8 passos/s e ~0,75 m a 1,4 m/s.
+// Jeito de andar de cada homem: sai do seu número (a mesma semente que o desenho usa para a altura e a largura do corpo), então é
+// sempre o mesmo homem e não consome sorteios da batalha. A cada passo o estado (fôlego, medo) encurta, arrasta e curva.
+function sorteAndar(s,k){let h=(Math.imul(s,747796405)+Math.imul(k,2891336453|0)+12345)>>>0;h=(h^(h>>>16))>>>0;h=Math.imul(h,2246822519|0)>>>0;h=(h^(h>>>13))>>>0;h=Math.imul(h,3266489917|0)>>>0;h=(h^(h>>>16))>>>0;return(h&65535)/65535}
+const ANDAR_IGUAL={porte:0,vel:1,tempo:1,largura:1,abre:0,pe:1,quadril:1,ombro:1,mola:1,tronco:0,cabeca:0,coxo:0,espelho:false,folga:.3,atraso:0};
+function andarDe(m){if(m.andar)return m.andar;if(P.andarIgual||m.idx==null)return ANDAR_IGUAL;
+ const s=m.idx%2048,u=k=>sorteAndar(s,k),n=k=>(u(k)+u(k+1)+u(k+2)-1.5)/1.5;   // n: -1..1, a maioria perto da média
+ const alto=u(5)*2-1,porte=u(6)*2-1;   // os mesmos números do shader (alt e gx em render.js): baixo/alto, estreito/largo
+ return m.andar={porte,
+  vel:1+.2*n(40)-.03*porte+.03*alto,    // ritmo preferido
+  tempo:1+.23*n(43)+.03*porte+.04*alto,  // duração do passo: na mesma velocidade, maior = passada longa e lenta; menor = curta e ligeira
+  largura:1+.35*n(46)+.2*porte,          // distância lateral entre os pés
+  abre:.1+.11*n(49)+.03*porte,           // ponta dos pés para fora (rad)
+  pe:1+.4*n(52)-.12*porte,               // altura do pé no balanço
+  quadril:1+.5*n(55)+.25*porte,          // balanço do quadril para o lado do apoio
+  ombro:1+.55*n(58),                     // contrarrotação do tronco
+  mola:1+.45*n(61),                      // sobe e desce
+  tronco:.075*n(64),cabeca:.09*n(67),    // curvado ou ereto; cabeça baixa ou alta
+  coxo:.06*n(70),                        // uma perna sempre um pouco mais lenta que a outra
+  espelho:u(73)<.5,                      // pé que fica à frente e pé que sai primeiro
+  folga:.16+.22*u(74),atraso:.5*u(75)}}  // quanto se deixa sair do lugar antes de corrigir (m); demora para arrancar (s)
+// Na marcha em ordem cada um vai no seu ritmo até sair do lugar além da sua folga; então aperta ou segura o passo até voltar.
+// Devolve a velocidade no rumo da unidade; 'atras' = quanto o lugar está à frente do homem.
+function ritmoMarcha(m,atras,v){const a=andarDe(m);
+ if(m.acerta){if(m.acerta*atras<.04)m.acerta=0}else if(Math.abs(atras)>a.folga)m.acerta=Math.sign(atras);
+ const fora=Math.max(0,Math.abs(atras)-a.folga);
+ if(m.acerta>0)return v*(1.18+.1*a.vel)+fora*.9;
+ if(m.acerta<0)return Math.max(0,v*.78-fora*1.5);
+ return v*a.vel}
 const PE_R=.74,PASSO_R=.58;   // PASSO_R: pé plantado mais longe que isso do centro já pede passo (o quadril não desce para alcançá-lo)
 // passada (calcanhar a calcanhar entre os dois pés) ~0,7 m andando; mais curta perto do inimigo
 function limPasso(m,p,o){const perto=m.tgt&&!m.flee&&hyp(m.tgt.x-m.x,m.tgt.z-m.z)<3.2,L=(m.st==='marcha'||m.flee) ? .86 : perto ? .5 : .72,dx=p[0]-o[0],dz=p[1]-o[1],d=hyp(dx,dz);return d<=L?p:[o[0]+dx*L/d,o[1]+dz*L/d]}
 function pesAlvo(m,x,z,sp,fr){const luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta',k=luta||m.ajoelha?0:Math.min(1,Math.max(0,(sp-.15)/.3));
- const pf=.3+.35*m.passo,R=[-.16+.05*k,(-.36-.08*Math.max(0,-m.peso))*(1-k)],L=[.14-.03*k,pf*(1-k)];
+ const a=andarDe(m),lp=.11*a.largura*(1-.15*clampR((sp-1.5)/1.25,0,1)*(a===ANDAR_IGUAL?0:1));
+ const pf=.3+.35*m.passo,tr=-.36-.08*Math.max(0,-m.peso),R=[-.16+(.16-lp)*k,tr*(1-k)],L=[.14-(.14-lp)*k,pf*(1-k)];
+ // longe do inimigo não há guarda: metade dos homens descansa com o outro pé à frente
+ if(a.espelho&&m.st==='marcha'&&!m.arq){R[1]=pf*(1-k);L[1]=tr*(1-k)}
  const c=Math.cos(m.yaw),s=Math.sin(m.yaw),fx=m.vx*fr*k,fz=m.vz*fr*k;
  return[R,L].map(q=>[x+c*q[0]+s*q[1]+fx,z-s*q[0]+c*q[1]+fz])}
 function iniciaPes(m){m.pes=pesAlvo(m,m.x,m.z,0,0).map(p=>({p,yaw:m.yaw,ar:false,t:0,tc:1,de:p,para:p,dur:.3,h:0,fp:0}));m.pyW=-.03;m.pxW=0}
@@ -1749,10 +1783,12 @@ function apoioPes(m,dt){
 }
 function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;m.hTot=null;m.vTot=m.vPe=0;return}if(!m.pes)iniciaPes(m);
  if(m.recupera){passoRecuperacao(m,dt);if(m.down)return}
- const sp=hyp(m.vx,m.vz),fp=Math.max(.5,m.fPerna==null?1:m.fPerna),placa=armDe(m)==='placa'?1.08:1;
+ const sp=hyp(m.vx,m.vz),fp=Math.max(.5,m.fPerna==null?1:m.fPerna),placa=armDe(m)==='placa'?1.08:1,an=andarDe(m);
  const corrida=clampR((sp-1.5)/1.25,0,1);
- const tsw=Math.max(.15,Math.min(.4-.066*sp,.595/Math.max(sp,.1)))*placa/fp;
- const pes=m.pes,duplo=.058*(1-corrida);
+ // cansaço e medo encurtam o passo; o cansado fica mais tempo com os dois pés no chão. Correndo, as diferenças diminuem.
+ const proprio=an!==ANDAR_IGUAL,cansa=proprio?clampR(1-m.stam,0,1):0,medo=proprio?clampR(m.fear||0,0,1):0;
+ const tsw=Math.max(.15,Math.min(.4-.066*sp,.595/Math.max(sp,.1)))*placa/fp*(1+(an.tempo-1)*(1-.5*corrida))*(1-.08*cansa-.1*medo);
+ const pes=m.pes,duplo=.058*(1-corrida)*(1+.8*cansa+.25*an.porte);
  const fluido=sp>.45&&(m.st==='marcha'||m.flee)&&!m.ajoelha;
  // Estimar o tempo restante, não reiniciar a previsão a cada quadro.
  const voo=pes[0].ar?pes[0]:pes[1].ar?pes[1]:null;
@@ -1768,8 +1804,8 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;m.hTot=null;m.vTot=m.
    const amplitude=Math.min(1,dl/.32),pico=(.31+.09*corrida)*amplitude;
    const fase=u<.2?u/.2:(u-.2)/.8,ease=fase*fase*(3-2*fase);
    f.fp=u<.2?f.fp0+(pico-f.fp0)*ease:pico+(-.23*amplitude-pico)*ease;
-   f.h=alturaApoio(f.fp)+(.012+(.054+.058*corrida)*amplitude)*16*u*u*(1-u)*(1-u);
-   f.yaw=f.yaw+wrap(m.yaw-f.yaw)*Math.min(1,dt*10);
+   f.h=alturaApoio(f.fp)+(.012+(.054+.058*corrida)*amplitude*an.pe*(1-.35*cansa))*16*u*u*(1-u)*(1-u);
+   f.yaw=f.yaw+wrap(m.yaw+(i?an.abre:-an.abre)-f.yaw)*Math.min(1,dt*10);
    if(u>=1&&!esperaPouso(m,i,f)){f.ar=false;f.p=f.para.slice();f.tc=0;stats.passos=(stats.passos||0)+1;
     // pisou numa poça: as próximas passadas deixam pegadas de sangue cada vez mais fracas
     for(const o of m.nbw){const q=o.poca;if(!o.down||!q||q.vol<.03)continue;const r=Math.sqrt(q.vol*.001/.003/Math.PI);if(hyp(q.x-f.p[0],q.z-f.p[1])<r+.08){m.peSujo=5;break}}
@@ -1778,10 +1814,10 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;m.hTot=null;m.vTot=m.
    const tras=-((f.p[0]-m.x)*fw[0]+(f.p[1]-m.z)*fw[1]),outro=pes[1-i],sai=sp>.3?Math.max(0,Math.min(.55,(tras-.16)*3)):0;
    f.fp=f.fp<0?Math.min(0,f.fp+dt*2.5):f.fp+(sai-f.fp)*Math.min(1,dt*12);f.h=alturaApoio(f.fp)}}
  if(!m.recupera&&!pes[0].ar&&!pes[1].ar){const thr=.09+.2*Math.min(1,sp/1.4);let bi=-1,bv=0;
-  for(let i=0;i<2;i++){const f=pes[i],e=hyp(f.p[0]-agora[i][0],f.p[1]-agora[i][1]),r=hyp(f.p[0]-m.x,f.p[1]-m.z)/PE_R,y=Math.abs(wrap(f.yaw-m.yaw))/.7,atras=((agora[i][0]-f.p[0])*m.vx+(agora[i][1]-f.p[1])*m.vz)/(sp||1);
+  for(let i=0;i<2;i++){const f=pes[i],e=hyp(f.p[0]-agora[i][0],f.p[1]-agora[i][1]),r=hyp(f.p[0]-m.x,f.p[1]-m.z)/PE_R,y=Math.abs(wrap(f.yaw-m.yaw-(i?an.abre:-an.abre)))/.7,atras=((agora[i][0]-f.p[0])*m.vx+(agora[i][1]-f.p[1])*m.vz)/(sp||1);
    // Só o pé que ficou atrás inicia a passada, mesmo quando o outro pousa longe.
    const v=Math.max(fluido?atras/Math.max(.075,Math.min(.285,sp*(tsw+duplo)*.46)):e/thr,r/.9,y,hyp(f.p[0]-m.x,f.p[1]-m.z)/PASSO_R);if(v>bv){bv=v;bi=i}}
-  if(bv>1&&pes[1-bi].tc>=duplo){const f=pes[bi];f.ar=true;f.t=0;f.de=f.p.slice();f.para=limPasso(m,alvo[bi],pes[1-bi].p);f.dur=tsw*(!fluido&&bv>1.6?.75:1)*manca(m,bi);f.fp0=f.fp}}
+  if(bv>1&&pes[1-bi].tc>=duplo){const f=pes[bi];f.ar=true;f.t=0;f.de=f.p.slice();f.para=limPasso(m,alvo[bi],pes[1-bi].p);f.dur=tsw*(!fluido&&bv>1.6?.75:1)*manca(m,bi)*(1+(bi?an.coxo:-an.coxo));f.fp0=f.fp}}
  // a perna de apoio segura o corpo: não passa do alcance
  for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;const dx=m.x-f.p[0],dz=m.z-f.p[1],d=hyp(dx,dz);if(d<=PE_R)continue;
   const ux=dx/d,uz=dz/d,over=d-PE_R;
@@ -1798,7 +1834,7 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;m.hTot=null;m.vTot=m.
  pxT=nA===1?clampR(pxT*.32,-.045,.045):0;
  if(PILHA)quadrilCorpos(m,dt);
  else{const antes=m.pyW;m.pyW+=(pyT-m.pyW)*(1-Math.exp(-(pyT<m.pyW?18:10)*dt));m.hTot=m.pyW;m.vTot=(m.pyW-antes)/dt;m.aTot=0}
- m.pxW+=(pxT-m.pxW)*(1-Math.exp(-11*dt))}
+ m.pxW+=(pxT*an.quadril-m.pxW)*(1-Math.exp(-11*dt))}
 // pés no referencial do corpo (para o desenho): [x, altura do tornozelo, z]
 function pesCorpo(m){return m.pes.map(f=>{const q=toB(m,[f.p[0],0,f.p[1]]);return[q[0],.07+(f.h||0)+(P.apoios?(f.solo||0)-(m.hPe||0):0),q[2]]})}
 
@@ -1835,7 +1871,7 @@ function passoUnidades(dt){if(!UNI.length&&P.unidade&&men.length){montaUnidades(
    if(m.slot[1]===0)for(const o of m.nb)if(o.team!==m.team&&!o.down)dmin=Math.min(dmin,hyp(o.x-m.x,o.z-m.z))}
   err=n?err/n:9;U.err=err;U.ordem=dmin<DISTANCIA_FORMACAO?'luta':'marcha';
   const sx=Math.sin(U.yaw),cz=Math.cos(U.yaw);
-  if(U.ordem==='marcha'){const v=(P.parado&&P.parado[U.team]?0:P.marcha||.8)*Math.max(0,Math.min(1,1.6-err));U.x+=sx*v*dt;U.z+=cz*v*dt}
+  if(U.ordem==='marcha'){const v=(P.parado&&P.parado[U.team]?0:P.marcha||.8)*Math.max(0,Math.min(1,1.6-err));U.x+=sx*v*dt;U.z+=cz*v*dt;U.v=v}
   else{ // em luta a âncora acompanha o bloco: a pressão e o recuo dos homens movem a unidade, não o contrário
    let mx=0,mz=0;for(const m of vivos){if(m.solto)continue;const p=slotPos(m);mx+=m.x-p[0];mz+=m.z-p[1]}if(n){U.x+=mx/n*Math.min(1,dt*.8);U.z+=mz/n*Math.min(1,dt*.8)}}
   // cerrar fileiras: lugar vago na frente (caído ou solto) é ocupado pelo próximo da mesma coluna, que avança
@@ -1867,6 +1903,15 @@ function vontadeFormacao(m,fw){const U=m.uni,p=slotPos(m),dx=p[0]-m.x,dz=p[1]-m.
   const sx=Math.sin(U.yaw),cz=Math.cos(U.yaw),lat=dx*cz-dz*sx;   // corrige só o lado; frente/trás pela distância de trabalho
   return[(o.x-m.x)/dd*w+cz*lat*1.5,(o.z-m.z)/dd*w-sx*lat*1.5]}
  m.obj=m.recua>0?'recua para respirar':m.bandeira?'leva a bandeira':U.ordem==='luta'?'segura a fileira':'marcha em ordem';
+ if(U.ordem==='marcha'&&U.v>.2&&!(m.recua>0)&&!P.andarIgual){
+  if(m.tMarcha==null)m.tMarcha=simT;
+  if(simT-m.tMarcha>andarDe(m).atraso){
+   const sx=Math.sin(U.yaw),cz=Math.cos(U.yaw),lat=dx*cz-dz*sx,quer=Math.min(1.3,ritmoMarcha(m,dx*sx+dz*cz,U.v)),l=clampR(lat*1.5,-.5,.5);
+   // arranca e muda de ritmo ao longo de um ou dois passos, não no meio de um (.7 m/s²)
+   const dv=.7*Math.min(.1,simT-(m.tRitmo??simT));m.tRitmo=simT;if(m.vMarcha==null)m.vMarcha=Math.max(0,m.vx*sx+m.vz*cz);
+   const v=m.vMarcha+=clampR(quer-m.vMarcha,-dv,dv);
+   return[sx*v+cz*l,cz*v-sx*l]}
+ }else m.tMarcha=m.vMarcha=m.tRitmo=null;
  const d=hyp(dx,dz),v=Math.min(1.3,d*1.5);return d<.05?[0,0]:[dx/d*v,dz/d*v]}
 
 // ---------- ambiente: lama e flechas (hipóteses H2 e H3 dos montes de Azincourt) ----------
