@@ -18,7 +18,7 @@ function fichaAtual(m){
 }
 // A poça e o referencial das feridas participam da simulação mesmo fora da câmera.
 function atualizarFeridas(){
- for(const m of men)if(m.feridas.length||m.aperta){
+ for(const m of men)if(m.feridas.length||m.dores&&m.dores.length){
   const p=poseDe(m),r=bake(p);
   m.poseFisica={p,r,t:simT};if(!m.fis)m._desv=r.naMao;
   m._M=r.M;if(!m.down)caixasDeM(m,m._M);
