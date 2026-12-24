@@ -1,0 +1,479 @@
+{
+  "origem": {
+    "tempo": 8.013333333333359,
+    "stats": {
+      "fx": {
+        "bE": 4,
+        "braço ferido": 2,
+        "tronco": 4,
+        "ponta na axila": 2,
+        "sem fôlego": 2,
+        "bD": 3,
+        "braço mole, largou a acha": 4,
+        "cabeca": 3,
+        "desmaiou": 2
+      },
+      "golpes": 21,
+      "acertos": 14,
+      "amigos": 0,
+      "corpo": 12,
+      "arma": 2,
+      "chao": 0,
+      "caidos": 3,
+      "fuga": 0,
+      "costas": 0,
+      "aparos": 1,
+      "semEspaco": 8,
+      "porTipo": {
+        "estocada": 4,
+        "martelo de cima": 8,
+        "martelo lado dir.": 2,
+        "martelo lado esq.": 1,
+        "martelo diagonal dir.": 5,
+        "martelo diagonal esq.": 1
+      },
+      "fimT": 0,
+      "passos": 250,
+      "golpeRank": {
+        "0": 21
+      },
+      "trocasPega": 3.599999999999991,
+      "arterias": 1,
+      "recuos": 3,
+      "quedas": {
+        "desmaio": 1,
+        "barriga": 2
+      },
+      "cerra": 4,
+      "sacou": 4,
+      "soltos": 3,
+      "tropecos": 2,
+      "seguro": 2,
+      "golpes1": 5,
+      "tecE": {
+        "umaCima": 1,
+        "umaPonta": 4
+      },
+      "saiLado": 2,
+      "pisoteio": 2.729999999999997
+    },
+    "soldados": [
+      {
+        "id": 0,
+        "equipe": 0,
+        "alvo": 12,
+        "x": -1.3920739359376078,
+        "z": -0.6534799041863966,
+        "yaw": -0.06709873331062599,
+        "vx": -0.02366704434313128,
+        "vz": -0.00041054337676520484,
+        "estado": "guarda",
+        "caido": true,
+        "chao": "cai",
+        "fuga": false,
+        "sangue": 0.9999245412865398,
+        "medo": 0.5599664529220647,
+        "energia": 0.872499999999997,
+        "fadiga": {
+          "pernas": 0.03045736084702212,
+          "bracos": 0.060247145204204614
+        },
+        "diario": [
+          "3 s   Derrubou · Guillaume Dubois #9",
+          "5 s   Derrubou · Perrin Le Boucher #10",
+          "7 s   Impacto em cabeça · Jean Martin #13",
+          "7 s   Caiu · Jean Martin #13"
+        ]
+      },
+      {
+        "id": 1,
+        "equipe": 0,
+        "alvo": 13,
+        "x": -0.39557552890811504,
+        "z": -0.8739694577339541,
+        "yaw": -0.04888121913095253,
+        "vx": 0.014069164765510383,
+        "vz": -0.015276943490212988,
+        "estado": "preparo",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 0.9996537683594199,
+        "medo": 0.03136,
+        "energia": 0.9064999999999983,
+        "fadiga": {
+          "pernas": 0.03266314408177212,
+          "bracos": 0.038323406076537975
+        },
+        "diario": [
+          "7 s   Impacto em tronco · Thomas Bernard #11"
+        ]
+      },
+      {
+        "id": 2,
+        "equipe": 0,
+        "alvo": 10,
+        "x": 0.4968726881006933,
+        "z": -0.6564355139687088,
+        "yaw": -0.3303929778881688,
+        "vx": 0.11693272993262468,
+        "vz": -0.3529789695852196,
+        "estado": "guarda",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 0.9621910753811111,
+        "medo": 0.1776617402574759,
+        "energia": 1,
+        "fadiga": {
+          "pernas": 0.03819279736581572,
+          "bracos": 0.07355713207944704
+        },
+        "diario": [
+          "3 s   Impacto em tronco · Thomas Bernard #11",
+          "5 s   Impacto em braço direito · Thomas Bernard #11",
+          "7 s   Impacto em braço esquerdo · Pierre Fournier #15"
+        ]
+      },
+      {
+        "id": 3,
+        "equipe": 0,
+        "alvo": 11,
+        "x": 1.3914426298522455,
+        "z": -0.7305012856558976,
+        "yaw": -0.06510462564622362,
+        "vx": 0.026258881645691012,
+        "vz": -0.3503884920249334,
+        "estado": "guarda",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 0.9940768970916937,
+        "medo": 0.11155487025747421,
+        "energia": 0.3943877463493278,
+        "fadiga": {
+          "pernas": 0.03565317425891529,
+          "bracos": 0.043246994436267304
+        },
+        "diario": [
+          "5 s   Impacto em tronco · Jean Martin #12"
+        ]
+      },
+      {
+        "id": 4,
+        "equipe": 0,
+        "alvo": 12,
+        "x": -1.383225345858645,
+        "z": -1.3134223455306937,
+        "yaw": -0.010545953753289055,
+        "vx": 0.0014960500884860415,
+        "vz": -0.0001565215017670004,
+        "estado": "guarda",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 1,
+        "medo": 0,
+        "energia": 1,
+        "fadiga": {
+          "pernas": 0.0309281806090694,
+          "bracos": 0.005366986228893137
+        },
+        "diario": []
+      },
+      {
+        "id": 5,
+        "equipe": 0,
+        "x": -0.5000659560749054,
+        "z": -1.6201654316847223,
+        "yaw": 0.09834888557386354,
+        "vx": -0.02248850867014318,
+        "vz": -0.005339533034357895,
+        "estado": "marcha",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 1,
+        "medo": 0,
+        "energia": 1,
+        "fadiga": {
+          "pernas": 0.027606607399592344,
+          "bracos": 0.0029351437954558573
+        },
+        "diario": []
+      },
+      {
+        "id": 6,
+        "equipe": 0,
+        "x": 0.4136079301261571,
+        "z": -1.6225114023423772,
+        "yaw": 0.09834888557386354,
+        "vx": 0,
+        "vz": 0,
+        "estado": "marcha",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 1,
+        "medo": 0,
+        "energia": 1,
+        "fadiga": {
+          "pernas": 0.027215791669485123,
+          "bracos": 0.0030354723916894643
+        },
+        "diario": []
+      },
+      {
+        "id": 7,
+        "equipe": 0,
+        "x": 1.3196728202690637,
+        "z": -1.6956021420958733,
+        "yaw": 0.09834888557386354,
+        "vx": 0,
+        "vz": 0,
+        "estado": "marcha",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 1,
+        "medo": 0,
+        "energia": 1,
+        "fadiga": {
+          "pernas": 0.02649892300042479,
+          "bracos": 0.0022918389119013253
+        },
+        "diario": []
+      },
+      {
+        "id": 8,
+        "equipe": 1,
+        "alvo": 0,
+        "x": -1.277916006486477,
+        "z": 0.995949711086157,
+        "yaw": 3.143919578068417,
+        "vx": 0,
+        "vz": 0,
+        "estado": "guarda",
+        "caido": true,
+        "chao": "arrasta",
+        "fuga": false,
+        "sangue": 0.9894407470966271,
+        "medo": 0.8448209909757689,
+        "energia": 0.1746035635770944,
+        "fadiga": {
+          "pernas": 0.03615961731570709,
+          "bracos": 0.05351781473262927
+        },
+        "diario": [
+          "3 s   Impacto em tronco · Walter Gode #1",
+          "3 s   Caiu · Walter Gode #1"
+        ]
+      },
+      {
+        "id": 9,
+        "equipe": 1,
+        "alvo": 1,
+        "x": -0.15055529245276997,
+        "z": 0.21269463809813233,
+        "yaw": 3.1371533980969333,
+        "vx": 0,
+        "vz": 0,
+        "estado": "guarda",
+        "caido": true,
+        "chao": "ko",
+        "fuga": false,
+        "sangue": 0.9973970155380298,
+        "medo": 0.6902284555274384,
+        "energia": 1,
+        "fadiga": {
+          "pernas": 0.03168290176818059,
+          "bracos": 0.024010024334352318
+        },
+        "diario": [
+          "3 s   Impacto em braço esquerdo · John Chapman #2",
+          "4 s   Impacto em braço direito · John Spenser #3",
+          "5 s   Impacto em cabeça · Walter Gode #1",
+          "5 s   Caiu · Walter Gode #1"
+        ]
+      },
+      {
+        "id": 10,
+        "equipe": 1,
+        "alvo": 1,
+        "x": 0.24303096190198994,
+        "z": 0.17433265141158055,
+        "yaw": 3.6293653433605346,
+        "vx": 0.39580617230550086,
+        "vz": -0.05190130101403549,
+        "estado": "guarda",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 0.9994172122722685,
+        "medo": 0.2547739604463041,
+        "energia": 0.9948828453611036,
+        "fadiga": {
+          "pernas": 0.0481376225904813,
+          "bracos": 0.035355393177914
+        },
+        "diario": [
+          "6 s   Impacto em braço direito · Nicholas Thomson #4",
+          "7 s   Impacto em cabeça · John Spenser #3"
+        ]
+      },
+      {
+        "id": 11,
+        "equipe": 1,
+        "alvo": 3,
+        "x": 1.2981392347356933,
+        "z": 0.8025814041365384,
+        "yaw": 3.07639253230445,
+        "vx": 0.064493928839419,
+        "vz": -0.361711587310117,
+        "estado": "golpe",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 1,
+        "medo": 0.0024330568212153608,
+        "energia": 0.8769999999999967,
+        "fadiga": {
+          "pernas": 0.036640383812071665,
+          "bracos": 0.07016620261082403
+        },
+        "diario": [
+          "3 s   Impacto em braço esquerdo · Nicholas Thomson #4",
+          "4 s   Tropeçou",
+          "4 s   Recuperou o equilíbrio"
+        ]
+      },
+      {
+        "id": 12,
+        "equipe": 1,
+        "alvo": 4,
+        "x": -1.4258821632967373,
+        "z": 0.9887318332387885,
+        "yaw": 3.1189816302214575,
+        "vx": 0.011442959492654245,
+        "vz": -0.45225007730702227,
+        "estado": "guarda",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 1,
+        "medo": 0,
+        "energia": 0.8929999999999987,
+        "fadiga": {
+          "pernas": 0.04974588401756317,
+          "bracos": 0.05656601813717094
+        },
+        "diario": [
+          "7 s   Derrubou · Walter Gode #1"
+        ]
+      },
+      {
+        "id": 13,
+        "equipe": 1,
+        "alvo": 2,
+        "x": -0.4624736773062268,
+        "z": 0.4871372650522507,
+        "yaw": 2.466989187016705,
+        "vx": -0.15286831224023043,
+        "vz": 0.0674345846945775,
+        "estado": "guarda",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 0.9994369255900806,
+        "medo": 0.296045722035842,
+        "energia": 1,
+        "fadiga": {
+          "pernas": 0.04444537602235699,
+          "bracos": 0.04325948908983539
+        },
+        "diario": [
+          "6 s   Impacto em braço esquerdo · John Chapman #2"
+        ]
+      },
+      {
+        "id": 14,
+        "equipe": 1,
+        "alvo": 2,
+        "x": 0.36983232185687176,
+        "z": 1.3213119022187267,
+        "yaw": 3.0892665728635484,
+        "vx": -0.02965339085284439,
+        "vz": -0.003416949985949695,
+        "estado": "guarda",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 1,
+        "medo": 0,
+        "energia": 0.9494999999999992,
+        "fadiga": {
+          "pernas": 0.0321375666136119,
+          "bracos": 0.008705513711362823
+        },
+        "diario": []
+      },
+      {
+        "id": 15,
+        "equipe": 1,
+        "x": 1.2471254418638638,
+        "z": 1.842956646668672,
+        "yaw": 3.0351593347125205,
+        "vx": -0.07873254532995885,
+        "vz": 0.06109723181605039,
+        "estado": "marcha",
+        "caido": false,
+        "chao": null,
+        "fuga": false,
+        "sangue": 1,
+        "medo": 0,
+        "energia": 1,
+        "fadiga": {
+          "pernas": 0.027442123330802218,
+          "bracos": 0.0024034481237792896
+        },
+        "diario": []
+      }
+    ]
+  },
+  "semente": 1415,
+  "inicial": {
+    "pressao": 0.25,
+    "porFileira": 4,
+    "fileiras": 2,
+    "espaco": 0.9,
+    "forca": 300,
+    "massa": 2.5,
+    "coragem": 0.5,
+    "folego": 1,
+    "tempo": 1,
+    "arm": [
+      "placa",
+      "malha"
+    ],
+    "arcos": false,
+    "disc": [
+      0.7,
+      0.6
+    ],
+    "empurra": 0.4,
+    "unidade": true
+  },
+  "entradas": [
+    {
+      "passo": 91,
+      "P": {
+        "tempo": 0.9
+      },
+      "pausa": null,
+      "oculta": null
+    }
+  ],
+  "omitidas": 0,
+  "passo": 257,
+  "hz": 30
+}

@@ -51,7 +51,7 @@ function distribuirEquipamentos(grupo,percentuais){
   }
  });
 }
-function resetCaixa(){men=[];eventos=[];stats={fx:{},golpes:0,acertos:0,amigos:0,corpo:0,arma:0,chao:0,caidos:0,fuga:0,costas:0,aparos:0,semEspaco:0,porTipo:{}};simT=0;
+function resetCaixa(){frameN=0;SGQ=[];men=[];eventos=[];stats={fx:{},golpes:0,acertos:0,amigos:0,corpo:0,arma:0,chao:0,caidos:0,fuga:0,costas:0,aparos:0,semEspaco:0,porTipo:{}};simT=0;
  for(let t=0;t<2;t++)for(let r=0;r<(P.filT?P.filT[t]:P.fileiras);r++)for(let c=0;c<(P.colT?P.colT[t]:P.porFileira);c++){const nc=P.colT?P.colT[t]:P.porFileira;
   const x=(c-(nc-1)/2)*P.espaco+(Math.random()-.5)*.1,z=(t?1:-1)*((P.distancia||6)/2+r*P.espaco),m=novo(t,x,z,t?Math.PI:0,r);m.col=c;m.hx=x;temperamento(m,r);men.push(m)}
  if(P.composicao){
@@ -755,7 +755,7 @@ function contatoCaidos(){const R=.32;
  for(const c of men){if(!c.down||c.chao!=='cai'||c.fall<.3)continue;const[c0,c1]=caidoSeg(c),mid=[(c0[0]+c1[0])/2,0,(c0[2]+c1[2])/2];
   for(const m of c.nbw){if(m.down||m.mata===c)continue;const ex=c1[0]-mid[0],ez=c1[2]-mid[2],t=Math.max(0,Math.min(1,((m.x-mid[0])*ex+(m.z-mid[2])*ez)/(ex*ex+ez*ez))),dx=m.x-mid[0]-ex*t,dz=m.z-mid[2]-ez*t,d=hyp(dx,dz);
    if(d<R&&d>1e-6){const q=Math.min(R-d,.02);m.x+=dx/d*q*.6;m.z+=dz/d*q*.6;c.x-=dx/d*q*.4;c.z-=dz/d*q*.4;m.equil-=q*.5}}}}
-let decT=0,frameN=0;
+let frameN=0;
 // Vitória confirmada pelo campo inteiro, com tolerância a quedas e fugas breves.
 function verificarResultado(dt){
  if(P.fimLuta===false||stats.resultado)return;
@@ -877,16 +877,45 @@ function depoisDaBatalha(m){
  const v=(ponto?.87:Math.min(1.15,d*1.7))/(d||1);
  return [dx*v,dz*v];
 }
-function passoCaixa(dtReal){const dt=dtReal*P.tempo;if(dt<=0)return;simT+=dt;
+// A ordem das fases e a ordem dos soldados determinam o consumo de sorteios.
+function passoDecisoes(dt){
  verificarResultado(dt);
- if(!stats.resultado)for(const m of men){if(m.down)continue;m.dec+=dt;if(m.dec>=m.reac){decide(m,m.dec);m.dec=0}}
+ if(stats.resultado)return;
+ for(const m of men){
+  if(m.down)continue;
+  m.dec+=dt;
+  if(m.dec>=m.reac){decide(m,m.dec);m.dec=0}
+ }
+}
+function passoFormacoes(dt){
  montaPilhas(dt);
  if(stats.resultado)organizarReuniao();
  else{passoUnidades(dt);passoAmbiente(dt)}
+}
+function passoFisico(dt){
  passoCorpos(dt);
- if(!stats.resultado){const n=Math.max(1,Math.ceil(dt/(1/120)));frameN++;for(let k=0;k<n;k++)subpasso(dt/n,k)}
- for(const e of eventos)e.t+=dtReal;eventos=eventos.filter(e=>e.t<3);
- for(const m of men){passoPes(m,dt);if(m.down)continue;m.wph=(m.wph+hyp(m.vx,m.vz)*dt/1.62)%1}}
+ if(stats.resultado)return;
+ const n=Math.max(1,Math.ceil(dt/(1/120)));
+ frameN++;
+ for(let k=0;k<n;k++)subpasso(dt/n,k);
+}
+function passoLocomocao(dt){
+ for(const m of men){
+  passoPes(m,dt);
+  if(!m.down)m.wph=(m.wph+hyp(m.vx,m.vz)*dt/1.62)%1;
+ }
+}
+function passoCaixa(dtReal){
+ const dt=dtReal*P.tempo;
+ if(dt<=0)return;
+ simT+=dt;
+ passoDecisoes(dt);
+ passoFormacoes(dt);
+ passoFisico(dt);
+ for(const e of eventos)e.t+=dtReal;
+ eventos=eventos.filter(e=>e.t<3);
+ passoLocomocao(dt);
+}
 
 // pose desenhada a partir do estado físico
 function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.chao!=='rendido'){
@@ -2029,21 +2058,23 @@ function emiteSangue(m,M,id){const t=m.sgT||0,v=m.sgExt||0;m.sgT=0;m.sgExt=0;if(
   if(!m.poca||hyp(m.poca.x-P_[0],m.poca.z-P_[2])>.45){m.poca={x:P_[0],z:P_[2],y:altura(P_[0],P_[2]),vol:0,id:(m.idx||0)*64+((m.npoca=(m.npoca||0)+1)%64)}}
   m.poca.vol+=litros;const r=Math.sqrt(m.poca.vol*.001/.003/Math.PI);if(r>.02)SGQ.push(['p',m.poca.id,m.poca.x,m.poca.y,m.poca.z,Math.min(1.1,r)]);return}
  m.poca=null;m.rastro=null;const n=Math.min(25*t,v*4000+(Math.random()<(v*4000%1)?1:0))|0;
- for(let i=0;i<n&&SGQ.length<1500;i++){let tot=0;for(const w of m.feridas)tot+=w.ext;let x=Math.random()*tot,w=m.feridas[0];for(const q of m.feridas){x-=q.ext;if(x<=0){w=q;break}}
+ // O atraso do desenho só pode descartar gotas, nunca alterar sorteios do combate.
+ for(let i=0;i<n;i++){let tot=0;for(const w of m.feridas)tot+=w.ext;let x=Math.random()*tot,w=m.feridas[0];for(const q of m.feridas){x-=q.ext;if(x<=0){w=q;break}}
   if(w.encharcado===false&&w!==m.aperta)continue;   // ainda embebendo o acolchoado: nada sai
   const Mb=M[w.b],pb=M4.p(Mb,w.pl),P_=toW(m,pb);P_[1]+=hb;
-  if(w===m.aperta){P_[1]-=.05;SGQ.push(['g',P_[0],P_[1],P_[2],(Math.random()-.5)*.1,0,(Math.random()-.5)*.1]);continue}
+  if(w===m.aperta){P_[1]-=.05;enfileirarGota(['g',P_[0],P_[1],P_[2],(Math.random()-.5)*.1,0,(Math.random()-.5)*.1]);continue}
   if(w.art&&Math.sin(simT*2*Math.PI*1.3+i)>.2){ // jorro arterial pulsando com o coração
    const nb=M4.p(Mb,add(w.pl,w.nl)),N=sub(toW(m,nb),toW(m,pb)),sp=(1.2+Math.random()*1.4)*Math.max(.3,(m.sangue-.4)/.6);
-   SGQ.push(['g',P_[0],P_[1],P_[2],N[0]*sp+m.vx,.4+Math.random()*.4,N[2]*sp+m.vz]);
+   enfileirarGota(['g',P_[0],P_[1],P_[2],N[0]*sp+m.vx,.4+Math.random()*.4,N[2]*sp+m.vz]);
    // o jorro molha quem está na frente dele (até ~1,3 m): rosto e peito
    for(const o of m.nbw){if(o.down)continue;const dx=o.x-P_[0],dz=o.z-P_[2],d=hyp(dx,dz),nh=hyp(N[0],N[2])||1;if(d>1.3||(dx*N[0]+dz*N[2])/(d*nh)<.6)continue;
     const mc=o.mancha||(o.mancha=[0,0,0,0,0,0]);const k=P_[1]>1.3?0:1;mc[k]=Math.min(1,mc[k]+.03);mc[1]=Math.min(1,mc[1]+.015);break}
    continue}
   // escorre por dentro e por fora da armadura e pinga mais abaixo
-  const desce=Math.random()*Math.min(.45,P_[1]-.15);SGQ.push(['g',P_[0]+(Math.random()-.5)*.08,P_[1]-desce,P_[2]+(Math.random()-.5)*.08,m.vx*.9,0,m.vz*.9])}
+  const desce=Math.random()*Math.min(.45,P_[1]-.15);enfileirarGota(['g',P_[0]+(Math.random()-.5)*.08,P_[1]-desce,P_[2]+(Math.random()-.5)*.08,m.vx*.9,0,m.vz*.9])}
  // pulmão perfurado: sangue pela boca
  if(m.feridas.some(w=>w.reg==='tronco'&&w.int>.0015)&&Math.random()<t*.8){const h=toW(m,M4.p(M[3],[0,.08,.12]));SGQ.push(['g',h[0],h[1]+hb,h[2],m.vx+(Math.random()-.5)*.2,.2,m.vz+(Math.random()-.5)*.2])}}
+function enfileirarGota(gota){if(SGQ.length<1500)SGQ.push(gota)}
 function drenaSangue(){const q=SGQ;SGQ=[];return q}
 
 // bits do desenho: mancha de sangue por região (3 bits cada), palidez (2 bits) e sangue na arma

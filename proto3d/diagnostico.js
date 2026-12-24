@@ -24,7 +24,20 @@ function iniciarDiagnostico(semente,config){
   relatorio(passo){
    const ms={};
    for(const [k,v] of Object.entries(tempos))ms[k]=v.resumo();
-   return {semente,inicial,entradas,omitidas,passo,hz:30,ms};
+   return {origem:estadoComparavel(),semente,inicial,entradas,omitidas,passo,hz:30,ms};
   }
  };
+}
+
+// Só ao exportar. Evita referências circulares entre soldados e seus alvos.
+function estadoComparavel(){
+ return JSON.parse(JSON.stringify({
+  tempo:simT,stats,
+  soldados:men.map(m=>({
+   id:m.idx,equipe:m.team,arma:m.equipamento,alvo:m.tgt?.idx,
+   x:m.x,z:m.z,yaw:m.yaw,vx:m.vx,vz:m.vz,estado:m.st,
+   caido:m.down,chao:m.chao,fuga:m.flee,sangue:m.sangue,
+   medo:m.fear,energia:m.stam,fadiga:m.fadiga,diario:m.diario
+  }))
+ }));
 }

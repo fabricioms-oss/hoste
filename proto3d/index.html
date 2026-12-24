@@ -100,7 +100,7 @@ const valorSeed=parametrosTeste.get('seed');
 const seedTeste=/^\d{1,10}$/.test(valorSeed)&&+valorSeed<=4294967295?+valorSeed:
  diagnosticar?crypto.getRandomValues(new Uint32Array(1))[0]:null;
 let desenhoMs=janelaMs(),intervalosMs=janelaMs(),ultimoDesenho=0;
-const W=new Worker('caixa-worker.js?v=medicao1');
+const W=new Worker('caixa-worker.js?v=estado2');
 W.addEventListener('error',()=>avisarFalha('A simulação foi interrompida.'));
 // padrão escolhido pelo Fabricio (18/12): vermelhos só adaga, azuis só espada, sem armadura
 const P={porFileira:22,fileiras:5,col0:22,col1:22,fil0:5,fil1:5,espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disciplina:.65,empurra:1,lama:.25,flechas:0,arqueiros:0};
