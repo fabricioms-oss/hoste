@@ -2,7 +2,7 @@
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no repositório fica em js/; no artefato publicado, ao lado
-importScripts('fichas.js?v=fio1','corpo.js?v=fio1','caixa.js?v=fio1','medir.js','movimento.js');
+importScripts('fichas.js?v=sg1','corpo.js?v=sg1','caixa.js?v=sg1','medir.js','movimento.js');
 // corpo físico (duelo/ponte.js): quem está perto do soldado controlado ou do escolhido vira 15 segmentos com juntas e músculos
 let ponte=null;
 import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=3').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
@@ -63,6 +63,7 @@ function enviar(){
  const vis=new Uint8Array(n);let linhas=0;
  men.forEach((m,i)=>{if(visivel(m)){vis[i]=1;linhas++}pos[i*3]=m.x;pos[i*3+1]=m.z;pos[i*3+2]=m.down?1:0});
  const bones=new Float32Array(Math.max(1,linhas)*NB*12),inst=new Float32Array(linhas*8);
+ FER.n=1;
  for(let pass=0;pass<2;pass++)for(let i=0;i<n;i++){const m=men[i];if(m.down!==(pass===1)||!vis[i])continue;
   const inicio=q*NB*12;
   const espaçar=intervalo>1&&m!==sel&&!m.down&&!(m.trans&&m.trans.t<m.trans.dur)&&!(m.flash>0)&&!(m.tropeco>0);
@@ -79,13 +80,14 @@ function enviar(){
     posesDistantes.set(m,linha);
    }
   }
-  const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team+2*(i%2048);inst[o+4]=q;inst[o+5]=i;inst[o+6]=(m.flash>0?1:0)+2*(m.armaSg|0)+16*Math.round(m.maoSg||0);inst[o+7]=(m.down&&m.fall>=1?1:0)+(m.elmo===false?2:0)+4*Math.max(0,['placa','malha','gambeson','nenhuma'].indexOf(armDe(m)))+bitsSangue(m);q++;if(pass===0)alive=q}
+  const o=q*8;inst[o]=m.x;inst[o+1]=m.z;inst[o+2]=m.yaw;inst[o+3]=m.team+2*(i%2048);inst[o+4]=q;inst[o+5]=i;inst[o+6]=(m.flash>0?1:0)+2*(m.armaSg|0)+16*Math.round(m.maoSg||0)+64*linhaFeridas(m);inst[o+7]=(m.down&&m.fall>=1?1:0)+(m.elmo===false?2:0)+4*Math.max(0,['placa','malha','gambeson','nenhuma'].indexOf(armDe(m)))+bitsSangue(m);q++;if(pass===0)alive=q}
  // arcos testados pelo escolhido e pancadas perto dele, já no mundo
  let arcos=[],evs=[],selInfo=null;
  if(sel)selInfo=[sel.x,sel.z,sel.yaw,sel.down?1:0,sel.stam];if(sel&&!sel.down){if(P.arcos)arcos=sel.cands.map(c=>({pts:c.pts.map(pt=>cabecaW(sel,pt)),k:c.escolhido?3:c.hit&&c.V>4?2:c.hit?1:0,txt:c.hit&&c.V>4?`${c.nome} ${c.E|0} J`:''}));
   evs=eventos.filter(e=>Math.hypot(e.p[0]-sel.x,e.p[2]-sel.z)<4).map(e=>({p:e.p,txt:e.txt,cor:e.cor,t:e.t}))}
  const fim=stats.resultado;
- postMessage({resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1,jogIdx:jogador&&men.includes(jogador)?men.indexOf(jogador):-1,fisIdx:ponte?[...ponte.fis.keys()].map(m=>men.indexOf(m)):[]},[bones.buffer,inst.buffer,pos.buffer])}
+ const feridas=FER.d.slice(0,FER.n*SGL*4);
+ postMessage({feridas,resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1,jogIdx:jogador&&men.includes(jogador)?men.indexOf(jogador):-1,fisIdx:ponte?[...ponte.fis.keys()].map(m=>men.indexOf(m)):[]},[bones.buffer,inst.buffer,pos.buffer,feridas.buffer])}
 let saldo=0;
 function reiniciar(){
  if(ponte)ponte.limpar();resetCaixa();sel=null;prepararFichas();saldo=0;drenaSangue();

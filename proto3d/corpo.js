@@ -33,6 +33,7 @@ const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4){
 // ================= esqueleto e poses =================
 // ossos: 0 raiz 1 pelve 2 lombar/abdome 3 cabeça 4 braçoD 5 antebraçoD 6 braçoE 7 antebraçoE 8 coxaD 9 canelaD 10 coxaE 11 canelaE 12 acha
 //        13 tórax 14 pescoço 15 clavícula D 16 clavícula E 17 pé D 18 pé E 19 espada 20 adaga rondel
+const SGL=24;   // texels por homem na textura de feridas (6 feridas × 4)
 const NB=23, LA=0.29, LB=0.29, GRIP2=0.55, LC=0.45, LS=0.45;
 const BASE={obliquo:0,clavicula:0,cabecaLateral:0,px:0,fpR:null,fpL:null,fyR:0,fyL:0,gap:0,troca:0,pv:1,roll:0,rz:0,sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
 const GUARD={};

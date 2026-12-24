@@ -1037,7 +1037,7 @@ function fresta(o,c,reg){const q=toB(o,c.p),ax=Math.abs(q[0]);
  if(q[1]>1.2&&q[1]<1.42&&ax>.13&&ax<.3)return'axila';
  if(q[1]>.72&&q[1]<.92&&ax<.14&&q[2]>0)return'virilha';return null}
 function ferir(o,m,c,tipo,E,costas,regForce,gapF){
- const reg=regForce||regiaoDe(o,c),f=o.ff;
+ const reg=regForce||regiaoDe(o,c),f=o.ff;agressor=m;
  if(o.diario)registrarPessoa(o,'Impacto em '+({cab:'cabeça',cabeca:'cabeça',tro:'tronco',bD:'braço direito',bE:'braço esquerdo',pD:'perna direita',pE:'perna esquerda'}[reg]||reg),m);
  o.ultHit={reg,yaw:o.yaw,y:c&&c.p?c.p[1]-(o.hPe||0):1.2,costas:!!costas,tipo,E,t:simT,dx:m?o.x-m.x:0,dz:m?o.z-m.z:0};let armN=armDe(o);if(reg==='cabeca'&&!o.elmo)armN='nenhuma';
  let A=ARM[armN],gap=null;const txt=[];
@@ -1876,6 +1876,7 @@ function novaFerida(o,c,reg,tipo,d,gap){if(d<.02&&!gap)return;const k=Math.min(2
  // ponto da ferida no osso (do jeito que o corpo estava na hora do golpe) e direção para fora (jorro)
  let pl=[0,0,0],nl=[0,0,1];if(c&&c.p){try{const M=bake(poseDe(o)).M[b],I=M4.inv(M),pb=toB(o,c.p);pl=M4.p(I,pb);const h=hyp(pl[0],pl[2])||1;nl=[pl[0]/h,0,pl[2]/h]}catch(e){}}
  if(!o.feridas)o.feridas=[];o.feridas.push({b,pl,nl,reg,ext,int,ext0:ext,art,tc:art?900:60+Math.random()*120,tipo});
+ if(ext>0)marcaFerida(o,o.feridas[o.feridas.length-1],c,d);
  // jato na hora do golpe: gotas saindo do ponto na direção do golpe
  // respingo na hora do golpe: jato forte só de artéria; corte comum solta poucas gotas lentas; sob a placa (sem achar vão) nada sai
  if(c&&c.p&&ext>0){const sob=!gap&&(reg==='cabeca'?o.elmo!==false:armDe(o)==='placa');
@@ -1905,14 +1906,13 @@ function sangrarF(m,dt){const F=m.feridas;if(!F||!F.length||m.chao==='morto'){m.
  // escorre e pinga. Na placa a mancha de fora aparece pelas juntas; na malha e no gambeson ela se vê enquanto embebe.
  const arm=armDe(m),ab=m.embebe||(m.embebe=[0,0,0,0,0,0]),mc=m.mancha||(m.mancha=[0,0,0,0,0,0]);let sai=0;
  for(const w of F){if(!(w.e>0))continue;const i=REG_I[w.reg],vol=w.e*pr*dt,cap=capAcolch(m,arm,i),a=Math.max(0,Math.min(cap-ab[i],vol)),over=vol-a;ab[i]+=a;sai+=over;w.encharcado=ab[i]>=cap*.9;
-  const q=(arm==='placa'?over:vol)*5/.6;mc[i]=Math.min(1,mc[i]+q);
-  if(w.reg==='cabeca')mc[1]=Math.min(1,mc[1]+q*.6);if(w.reg==='tronco'){mc[4]=Math.min(1,mc[4]+q*.35);mc[5]=Math.min(1,mc[5]+q*.35)}}
+  molhaMarca(w.mk,(arm==='placa'?over:vol)*5)}
  m.sgExt=(m.sgExt||0)+sai;
  if(m.aperta)m.maoSg=Math.min(3,(m.maoSg||0)+dt*.6);   // a mão que aperta a ferida fica vermelha
  if(m.down&&m.poca&&m.poca.vol>.15){mc[1]=Math.min(1,mc[1]+dt*.01);mc[4]=Math.min(1,mc[4]+dt*.008);mc[5]=Math.min(1,mc[5]+dt*.008)}
  atualizaFerido(m)}
 // morto: o coração parou; escorre só um pouco pela gravidade e para
-function sangraMorto(m,dt){let ext=0;for(const w of m.feridas){w.ext*=Math.exp(-dt/20);ext+=w.ext}const sai=Math.min(m.sangue,ext*dt*.3);
+function sangraMorto(m,dt){let ext=0;for(const w of m.feridas){w.ext*=Math.exp(-dt/20);ext+=w.ext;molhaMarca(w.mk,w.ext*dt*.3*5)}const sai=Math.min(m.sangue,ext*dt*.3);
  m.sangue-=sai;m.sgExt=(m.sgExt||0)+sai;m.sgT=(m.sgT||0)+dt;if(ext<1e-5)m.feridas.length=0}
 // gotas, jorros e poças para o desenho. M = matrizes dos ossos no corpo (do bake do quadro). Fila SGQ:
 // ['g',x,y,z,vx,vy,vz] gota; ['p',id,x,y,z,r] poça; ['j',x,y,z,n,v] jato do golpe
@@ -1945,6 +1945,7 @@ function depositaArrasto(m,p,litros,dt){
 }
 function emiteSangue(m,M,id){const t=m.sgT||0,v=m.sgExt||0;m.sgT=0;m.sgExt=0;if(!m.feridas||!m.feridas.length||t<=0)return;
  const hb=m.hPe||0;
+ for(const w of m.feridas)if(w.mk){const B=M[w.mk.b];w.mk.g=nrm(restDir(w.mk.b,[-B[1],-B[5],-B[9]]))}   // para onde é "baixo" no corpo agora
  if(m.down){ // caído: poça embaixo da ferida que mais sangra; cresce com o volume (película de ~3 mm: 1 L ≈ 0,33 m²)
   let w=m.feridas[0];for(const q of m.feridas)if(q.ext>w.ext)w=q;const P_=toW(m,M4.p(M[w.b],w.pl));
   const litros=v*capacidadeSangue(m);
@@ -1969,6 +1970,41 @@ function emiteSangue(m,M,id){const t=m.sgT||0,v=m.sgExt||0;m.sgT=0;m.sgExt=0;if(
  if(m.feridas.some(w=>w.reg==='tronco'&&w.int>.0015)&&Math.random()<t*.8){const h=toW(m,M4.p(M[3],[0,.08,.12]));SGQ.push(['g',h[0],h[1]+hb,h[2],m.vx+(Math.random()-.5)*.2,.2,m.vz+(Math.random()-.5)*.2])}}
 function drenaSangue(){const q=SGQ;SGQ=[];return q}
 
+// ---- marca visível de cada ferida ----
+// Fica no corpo mesmo depois que a ferida coagula. Lugar e rumos no corpo em repouso (REST), o mesmo espaço em que o pixel é pintado.
+// vol: litros que saíram ali · R: raio encharcado · r: até dois escorridos (em pé e depois de cair), cada um com rumo e comprimento.
+let agressor=null,REST_C=null;
+const restC=()=>REST_C||(REST_C=bake(pose({ls:.08,rs:-.08})).M);
+function restDir(b,v){const R=restC()[b];return[R[0]*v[0]+R[4]*v[1]+R[8]*v[2],R[1]*v[0]+R[5]*v[1]+R[9]*v[2],R[2]*v[0]+R[6]*v[1]+R[10]*v[2]]}
+// superfície do corpo por osso: raio x, raio z, centro z, y mínimo e máximo
+const SUP={1:[.16,.105,0,-.12,.08],2:[.15,.105,0,0,.2],13:[.18,.12,.008,0,.26],14:[.054,.052,.004,0,.08],3:[.084,.098,.012,.02,.2],15:[.1,.07,0,-.02,.02],16:[.1,.07,0,-.02,.02],
+ 4:[.055,.057,0,-.27,.02],6:[.055,.057,0,-.27,.02],5:[.042,.044,0,-.23,0],7:[.042,.044,0,-.23,0],8:[.08,.083,0,-.4,0],10:[.08,.083,0,-.4,0],9:[.045,.05,-.004,-.4,0],11:[.045,.05,-.004,-.4,0],17:[.045,.045,-.03,-.04,0],18:[.045,.045,-.03,-.04,0]};
+const GRUPO={4:1,5:1,6:2,7:2,8:3,9:3,17:3,10:4,11:4,18:4};
+function marcaFerida(o,w,c,d){const S=SUP[w.b]||SUP[13],real=c&&c.b!=null&&c.b>=0;
+ // o ponto de contato vai para a pele; sem contato medido (flecha), um lugar qualquer do osso
+ let ang=Math.atan2(w.pl[0],w.pl[2]-S[2]),y=w.pl[1];if(!real||!isFinite(ang+y)){ang=(Math.random()-.5)*2.4;y=S[3]+Math.random()*(S[4]-S[3])}
+ y=Math.max(S[3],Math.min(S[4],y));const p=[Math.sin(ang)*S[0],y,Math.cos(ang)*S[1]+S[2]],nf=restDir(w.b,[Math.sin(ang),0,Math.cos(ang)]),P=M4.p(restC()[w.b],p);
+ // corte no rumo em que a lâmina andava, deitado na pele
+ const m=agressor;let v=null;
+ if(m&&m.sa&&m.sa.vb&&len(m.sa.vb)>.5){const z=toW(m,[0,0,0]);v=sub(toW(m,m.sa.vb),z);const z2=toB(o,[0,0,0]);v=sub(toB(o,v),z2);
+  const B=(o.poseFisica&&o.poseFisica.r.M||restC())[w.b];v=restDir(w.b,[B[0]*v[0]+B[1]*v[1]+B[2]*v[2],B[4]*v[0]+B[5]*v[1]+B[6]*v[2],B[8]*v[0]+B[9]*v[1]+B[10]*v[2]])}
+ const tang=u=>{const t=sub(u,sc(nf,dot(u,nf)));return len(t)>.15*len(u)?nrm(t):null};
+ const a=Math.random()*Math.PI;v=v&&tang(v)||tang([Math.cos(a)*nf[2],Math.sin(a),-Math.cos(a)*nf[0]])||[0,1,0];
+ const K=o.marcas||(o.marcas=[]),h=w.tipo==='corte'?Math.min(.11,.025+.06*Math.min(1.4,d))*(GRUPO[w.b]||w.b===3||w.b===14?.6:1):0;
+ if(K.length>=6){let q=K[0],m0=9;for(const k of K){const e=len(sub(k.p,P));if(e<m0){m0=e;q=k}}w.mk=q;return}   // já há seis: esta engrossa a mais próxima
+ w.mk={b:w.b,p:P,ang:Math.atan2(nf[0],nf[2]),v,h,tipo:w.tipo==='corte'?1:2,gr:GRUPO[w.b]||0,vol:0,R:.004,t:simT,g:[0,-1,0],r:[]};K.push(w.mk)}
+function molhaMarca(k,litros){if(!k||!(litros>0))return;k.vol+=litros;k.t=simT;
+ k.R=Math.min(.19,.006+Math.sqrt(k.vol*.55/(.9*Math.PI)));   // lã e linho seguram perto de 0,9 L/m²; o resto escorre
+ let r=k.r.find(q=>dot(q.d,k.g)>.75);if(!r){if(k.r.length<2)k.r.push(r={d:k.g.slice(),L:0});else r=k.r[1]}
+ const dL=litros*6.3,f=dL/(r.L+dL+1e-6);r.d=nrm(add(sc(r.d,1-f),sc(k.g,f)));r.L=Math.min(k.gr===0?.95:.7,r.L+dL)}
+// linhas da textura de feridas para o quadro (a linha 0 fica vazia)
+const FER={n:1,d:new Float32Array(64*SGL*4)};
+function linhaFeridas(m){const K=m.marcas;if(!K||!K.length)return 0;const L=SGL*4;
+ if((FER.n+1)*L>FER.d.length){const d=new Float32Array(FER.d.length*2);d.set(FER.d);FER.d=d}
+ let o=FER.n*L;FER.d.fill(0,o,o+L);
+ for(const k of K){const a=k.r[0],b=k.r[1],q=a?sc(a.d,a.L):[0,0,0],s=b?sc(b.d,b.L):[0,0,0];
+  FER.d.set([k.p[0],k.p[1],k.p[2],k.tipo+4*k.gr+32*Math.round(k.h/.005),q[0],q[1],q[2],k.R,s[0],s[1],s[2],Math.exp(-(simT-k.t)/80),k.v[0],k.v[1],k.v[2],k.ang],o);o+=16}
+ return FER.n++}
 // bits do desenho: mancha de sangue por região (3 bits cada), palidez (2 bits) e sangue na arma
 function bitsSangue(m){const c=m.mancha;let v=0;if(c)for(let i=0;i<6;i++)v+=Math.min(7,Math.round(c[i]*7))*Math.pow(8,i);
  const pal=m.sangue<.6?3:m.sangue<.7?2:m.sangue<.82?1:0;return 16*v+4194304*pal}
