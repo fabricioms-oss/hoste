@@ -89,7 +89,7 @@ export async function criarMundo(RAPIER,{tam=30}={}){
  // ocupam o lugar dos dedos); sem isso a acha armada às costas ficava presa no antebraço e não vinha. Tronco, cabeça e
  // pernas continuam batendo: a arma não atravessa o próprio corpo.
  const PEGA={anteD:1,anteE:1,maoD:1,maoE:1};
- M.hooks={filterContactPair:(c1,c2)=>{const A=M.porColisor.get(c1),B=M.porColisor.get(c2);if(A&&B&&A.h===B.h&&(A.arma&&PEGA[B.seg]||B.arma&&PEGA[A.seg]||A.escudo&&!B.arma||B.escudo&&!A.arma))return 0;return 1},filterIntersectionPair:()=>true};
+ M.encaixados=new Map();M.hooks={filterContactPair:(c1,c2)=>{const A=M.porColisor.get(c1),B=M.porColisor.get(c2);if(M.encaixados.size&&M.encaixados.has(c1<c2?c1+'|'+c2:c2+'|'+c1))return 0;if(A&&B&&A.h===B.h&&(A.arma&&PEGA[B.seg]||B.arma&&PEGA[A.seg]||A.escudo&&!B.arma||B.escudo&&!A.arma))return 0;return 1},filterIntersectionPair:()=>true};
  return M;
 }
 
@@ -118,6 +118,14 @@ export function criarHomem(M,{x=0,z=0,yaw=0,time=0,arma='espada',forca=1}={}){
  if(arma)darArma(M,h,arma);
  M.homens.push(h);return h}
 
+// Quem vira corpo físico no meio da fileira nasce com o escudo ou a haste já sobrepostos aos do vizinho (parede de escudos). Separar isso
+// de uma vez arremessava os dois. Esses pares passam um pelo outro até se soltarem sozinhos; daí em diante batem como tudo.
+export function encaixa(M,h){const w=M.world,meu=[],pe=h.b.pelve.translation(),perto=new Set(M.homens.filter(o=>{if(o===h)return false;const q=o.b.pelve.translation();return Math.hypot(q.x-pe.x,q.z-pe.z)<3}));
+ const longo=e=>e.escudo||e.arma&&e.h.arma&&e.h.arma.tipo==='lanca',vz=[];
+ for(const[c,e]of M.porColisor){if(e.h===h)meu.push([c,e]);else if(perto.has(e.h))vz.push([c,e])}
+ for(const[c,e]of meu){const C=w.getCollider(c);if(!C)continue;for(const[d,f]of vz){if(!longo(e)&&!longo(f))continue;const D=w.getCollider(d);if(D&&C.intersectsShape(D.shape,D.translation(),D.rotation()))M.encaixados.set(c<d?c+'|'+d:d+'|'+c,[C,D])}}}
+export function desencaixa(M){for(const[k,[C,D]]of M.encaixados)if(!M.porColisor.has(C.handle)||!M.porColisor.has(D.handle)||!C.intersectsShape(D.shape,D.translation(),D.rotation()))M.encaixados.delete(k)}
+
 // escudo preso ao antebraço esquerdo: caixas (as mesmas do desenho) com 6,5 kg. q, p = giro e lugar em relação ao antebraço. Bate em tudo,
 // menos no próprio corpo: para arma, empurra gente e encosta no escudo dos outros
 const ESCUDO_KG=6.5;
@@ -132,7 +140,7 @@ export function darArma(M,h,tipo){const R=M.RAPIER,w=M.world,A=armaDe(h,tipo);
  const qy=Q.yaw(h.yaw),dir=nrm(Q.rot(qy,A.guarda.d)),qa=osso(sc(dir,-1),Q.rot(qy,[1,0,0]));   // +Y local da arma = do pomo para a ponta
  const pel=v3(h.b.pelve.translation()),R0=add([pel[0],0,pel[2]],Q.rot(qy,A.guarda.m)),base=sub(R0,sc(dir,A.peg[1])),L0=add(base,sc(dir,A.peg[0]));
  for(const l of h.esc?['D']:['D','E']){const s=l==='D'?-1:1,ombro=add([pel[0],0,pel[2]],Q.rot(qy,[s*.21,1.45,0])),alvo=l==='D'?R0:L0,polo=Q.rot(qy,[s*.6,-1,-.3]);
-  const r=ik2(ombro,sub(alvo,sc(nrm(sub(alvo,ombro)),.04)),.29,.25,polo),q1=osso(sub(r.m,ombro),polo),q2=osso(sub(r.fim,r.m),polo);
+  const r=ik2(ombro,sub(alvo,sc(nrm(sub(alvo,ombro)),.04)),.29,.25,polo),giro=[[0,osso(sub(r.m,ombro),polo)],[0,osso(sub(r.fim,r.m),polo)]];endireita(giro[0],giro[1]);const q1=giro[0][1],q2=giro[1][1];
   const put=(n,p,q)=>{h.b[n].setTranslation(o3(p),true);h.b[n].setRotation(o4(q),true)};
   put('braco'+l,lerp(ombro,r.m,.5),q1);put('ante'+l,add(r.m,Q.rot(q2,[0,-.12,0])),q2);put('mao'+l,add(r.fim,Q.rot(q2,[0,-.04,0])),q2)}
  corpoArma(M,h,A,tipo,base,qa)}

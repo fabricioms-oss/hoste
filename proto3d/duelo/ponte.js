@@ -7,8 +7,8 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=lanca2';
-import * as IA from './ia.js?v=lanca2';
+import * as F from './fisica.js?v=lanca3';
+import * as IA from './ia.js?v=lanca3';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
 const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombra: só quem um corpo físico alcança (braço + arma mais longa ≈ 2,4 m)   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
@@ -46,7 +46,7 @@ export async function criarPonte(RAPIER,api){
   for(const[n,b,o]of MAPA){const q=Q.mul(qy,quatDe(B[b])),org=W([B[b][12],B[b][13],B[b][14]]);pose[n]=[sub(org,Q.rot(q,o)),q]}
   for(const l of['D','E']){const b=l==='D'?5:7,q=Q.mul(qy,quatDe(B[b])),org=W([B[b][12],B[b][13],B[b][14]]);pose['mao'+l]=[add(org,Q.rot(q,[0,-.29,0])),q]}
   const t=tipoArma(m);if(t){const A=F.ARMAS[t],b=OSSO_ARMA[t],q=Q.mul(qy,quatDe(B[b])),org=W([B[b][12],B[b][13],B[b][14]]);
-   const base=sub(org,Q.rot(q,[0,A.osso,0])),pm=add(base,Q.rot(q,[0,A.peg[1],0]));
+   const base=sub(org,Q.rot(q,[0,A.osso,0])),ym=t==='lanca'?Math.max(.1,Math.min(A.L*.8,V.dot(sub(pose.maoD[0],base),Q.rot(q,[0,1,0])))):A.peg[1],pm=add(base,Q.rot(q,[0,ym,0]));   // a mão corre pela haste da lança
    if(len(sub(pm,pose.maoD[0]))<.25){pose.arma=[base,q];
     // onde as mãos desenhadas já seguram, medido ao longo do cabo: a física prende ali, sem levar a mão a outro ponto
     const ei=Q.rot(q,[0,1,0]),no=l=>{const d=sub(pose['mao'+l][0],base),y=V.dot(d,ei);return[y,len(sub(d,sc(ei,y)))]},[yD,fD]=no('D'),[yE,fE]=no('E');
@@ -99,7 +99,7 @@ export async function criarPonte(RAPIER,api){
   const a=h.escAlvo||(h.escAlvo=t.slice());for(let i=0;i<3;i++)a[i]+=(t[i]-a[i])*(h.escudada>0?.6:.3)}
  function entrar(m){const pose=poseSegmentos(m),h=F.criarHomemPose(M,{x:m.x,z:m.z,yaw:m.yaw,time:m.team,arma:tipoArma(m),esc:!!m.esc},pose,[m.vx||0,0,m.vz||0]);
   m.qvx=m.vx||0;m.qvz=m.vz||0;m.qyaw=m.yaw;   // quem entra já fugindo precisa do rumo neste mesmo passo (sem isto: NaN)
-  h.m=m;h.t0=M.t;h.armaTipo=tipoArma(m);caixasNoCorpo(h);if(m.esc)poeEscudo(m,h);h.ia=IA.novaIA(h,null,{nivel:.6});h.canhoto=m.esc?false:m.canhoto??((((m.i??m.idx??0)+1)*2654435761>>>0)%10===0);herda(m,h,pose);h.armadura=api.armDe(m);fis.set(m,h);m.fis=h}
+  h.m=m;h.t0=M.t;h.armaTipo=tipoArma(m);caixasNoCorpo(h);if(m.esc)poeEscudo(m,h);h.ia=IA.novaIA(h,null,{nivel:.6});h.canhoto=m.esc?false:m.canhoto??((((m.i??m.idx??0)+1)*2654435761>>>0)%10===0);herda(m,h,pose);h.armadura=api.armDe(m);fis.set(m,h);m.fis=h;F.encaixa(M,h)}
  function sair(m){const h=fis.get(m);if(!h)return;
   {const p=v3(h.b.pelve.translation()),v=v3(h.b.pelve.linvel());if(p.every(Number.isFinite)&&v.every(Number.isFinite)){m.x=p[0];m.z=p[2];m.vx=v[0];m.vz=v[2]}}   // fica onde a física o deixou, sem o empurrão que a caixa deu neste passo
   for(const c of h.caixas||[])M.porColisor.delete(c);F.remover(M,h);fis.delete(m);m.fis=null;if(api.saiDaFisica)api.saiDaFisica(m);m.fisM=null;m._cbF=null;m.seg=null}
@@ -210,6 +210,7 @@ export async function criarPonte(RAPIER,api){
     if(m.seg){const a=m.seg[0],b=m.seg[1],d=sub(b,a),L=len(d);if(L>.05){const y=sc(d,1/L),q=F.osso(sc(y,-1),[0,0,1]);
      s.hb.setNextKinematicTranslation({x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:(a[2]+b[2])/2});s.hb.setNextKinematicRotation({x:q[0],y:q[1],z:q[2],w:q[3]});s.hc.setHalfHeight(Math.max(.01,L/2-.02))}}}
    for(const[m,h]of fis)controle(m,h,dt);
+   if(M.encaixados.size)F.desencaixa(M);
    M.world.numSolverIterations=T?4:8;   // com dezenas de homens, metade das voltas do solver (pegada e juntas seguram igual) tira ~1/4 do custo
    if(fis.size)F.passo(M,dt,SUB);
    for(const h of fis.values())soltaPresa(h,dt);

@@ -1346,7 +1346,9 @@ function sacar(m,tipo){
  if(m.sa&&m.sa.tipo===tipo)return;if(m.alc0==null)m.alc0=m.alc;
  m.sa={tipo,st:'saca',t:0,g:m.sa?m.sa.g:[-.15,1.05,.25],vg:[0,0,0],d:[0,-1,0],sacada:false,lado:-1,golpes:0,
   ampMax:_,R:_,v:_,om:_,w:_,peg:_,tw:_,tpp:_,rit:_,k:_,agarra:_,e:_,inv:_,guarda:_,tg0:_,preso:_,ptB:_,tec:_,ult:_,tg:_,o:_,acertou:_,amp:_,erro:_,golpeId:_,passoR:_,finta:_,pegNova:_,serie:_,w0:_,arc:_,vb:_,pausa:_,presoT:_,viu:_,apDe:_,apT:_,reg:_};m.alc=limiteAnimacao(tipo)-.32;stats.sacou=(stats.sacou||0)+1;
- if(tipo==='lanca'){haLanca=true;const sa=m.sa;sa.st='guarda';sa.sacada=true;sa.g=GUARD_L.porte.h.slice();sa.d=nrm(GUARD_L.porte.v)}}
+ if(tipo==='lanca'){haLanca=true;const sa=m.sa;sa.st='guarda';sa.sacada=true;sa.g=GUARD_L.porte.h.slice();sa.d=nrm(GUARD_L.porte.v);iniciaMao(m,sa)}}
+// estado da mão com a arma já empunhada (a lança nasce assim: não sai da bainha)
+function iniciaMao(m,sa){const livre=WEAP[sa.tipo].livre;sa.v=sa.d;sa.om=[0,0,0];sa.w=0;sa.peg=!livre&&duasMaos(m)?'duas':'uma';sa.tw=0;sa.tpp=0;sa.e=[1,0,0];sa.inv=false;sa.guarda=sa.peg==='duas'||livre?'porte':sa.peg;sa.tg0=0;sa.rit=1;sa.k=.8}
 function guardar(m){m.sa=null;if(m.alc0!=null)m.alc=m.alc0;m.seg=null}
 // onde mirar: de pé, pela armadura; no chão, viseira ou axila do corpo deitado
 function pontoMira(m){const sa=m.sa,o=sa.o;if(!o)return null;
@@ -2918,7 +2920,7 @@ function arcoPesado(sa,dir,omb,pb){
  return[rotEixo(A.u0,A.n,Math.min(A.tot,sw+.9)),ht,sw>A.tot-.12]}
 function passoEspada(m,dt){const sa=m.sa,W=WEAP[sa.tipo],D=W.D,TT=W.T;sa.t+=dt;if(m.dor>0)m.dor=Math.max(0,m.dor-dt*1.3);
  if(m.jog&&sa.sacada&&sa.st!=='saca'&&sa.st!=='jog'){sa.st='jog';sa.tec='seu golpe';sa.inv=false}
- if(!sa.v){sa.v=sa.d;sa.om=[0,0,0];sa.w=0;sa.peg=duasMaos(m)?'duas':'uma';sa.tw=0;sa.tpp=0;sa.e=[1,0,0];sa.inv=false;sa.guarda=sa.peg==='duas'||W.livre?'porte':sa.peg;sa.tg0=0;sa.rit=1;sa.k=.8}
+ if(!sa.v)iniciaMao(m,sa);
  veGolpe(m,sa,dt);
  if(W.livre){if(sa.R==null)sa.R=PEG_L.uma.R;const q=PEG_L[sa.st==='troca'?sa.pegNova:sa.peg].R-sa.R;if(q)sa.R+=clampR(q,-1.6*dt,1.6*dt)}
  let ht=null,vT=null,twT=0,tpT=0,cheio=false,kg=55,kp=130,forca=1;const T=sa.tec?TT[sa.tec]:null,G=W.G[sa.peg==='duas'||W.livre?sa.guarda:sa.peg]||W.G.uma||W.G.porte;
