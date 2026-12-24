@@ -1476,7 +1476,7 @@ function altura(x,z){return PILHA?superficie(x,z):ALT.get(hk(x,z))||0}
 const temPilha=()=>PILHA?PILHA.size>0:ALT.size>0;
 // ---- peso por pé: a superfície é o próprio corpo deitado (cápsulas presas aos ossos da pose), sem degrau ----
 // Pontos: os 11 que cedem (ver cedeOssos) e mais ombros e quadris, que acompanham o tronco.
-const CEL=.3,NC=11,RP=[.11,.12,.1,.045,.04,.045,.04,.065,.05,.065,.05,.05,.05,.075,.075];
+const CEL_C=.3,NC=11,RP=[.11,.12,.1,.045,.04,.045,.04,.065,.05,.065,.05,.05,.05,.075,.075];
 const SEG_C=[[0,1,.12],[1,2,.1],[11,3,.05],[3,4,.042],[12,5,.05],[5,6,.042],[13,7,.078],[7,8,.055],[14,9,.078],[9,10,.055]];
 const DONO=[0,1,2,3,4,5,6,7,8,9,10,1,1,0,0],PAI_C=[-1,-1,1,1,3,1,5,0,7,0,9];
 const PESO_C=[.27,.31,.08,.04,.02,.04,.02,.08,.03,.08,.03];   // parte do peso do corpo em cada ponto (Winter, SEG)
@@ -1484,7 +1484,7 @@ const K_C=[22e3,13e3,22e3,3e4,3e4,3e4,3e4,3e4,3e4,3e4,3e4],AFUNDA=[.045,.065,.03
 let PILHA=null,_cs=null,_ct=0;
 const kc=(i,j)=>(i+50000)*100003+j+50000;
 // altura do corpo mais alto sob o ponto; guarda qual cápsula (_cs) e onde nela (_ct), para receber a carga
-function superficie(x,z){_cs=null;const L=PILHA.get(kc(Math.floor(x/CEL),Math.floor(z/CEL)));if(!L)return 0;let h=0;
+function superficie(x,z){_cs=null;const L=PILHA.get(kc(Math.floor(x/CEL_C),Math.floor(z/CEL_C)));if(!L)return 0;let h=0;
  for(const c of L){const t=c.q>1e-6?clampR(((x-c.x)*c.dx+(z-c.z)*c.dz)/c.q,0,1):0,ex=x-c.x-c.dx*t,ez=z-c.z-c.dz*t,q=(ex*ex+ez*ez)/(c.R*c.R);if(q>=1)continue;
   const y=(c.y+c.dy*t)*(1-q*q);if(y>h){h=y;_cs=c;_ct=t}}
  return h}
@@ -1532,7 +1532,7 @@ function montaCorpos(dt){PILHA=new Map();const L=[];for(const m of men)if(m.down
   for(const[a,b,r]of SEG_C){const A=p[a],B=p[b],i=DONO[a],j=DONO[b],x=m.x+A[0],zz=m.z+A[2],dx=B[0]-A[0],dz=B[2]-A[2],R=r+.085;
    const y=Math.max(0,Math.min(teto,A[1]+S.L[i]+r)),y1=Math.max(0,Math.min(teto,B[1]+S.L[j]+r));
    const c={m,a:i,b:j,x,z:zz,dx,dz,q:dx*dx+dz*dz,y,dy:y1-y,R};
-   const i0=Math.floor((Math.min(x,x+dx)-R)/CEL),i1=Math.floor((Math.max(x,x+dx)+R)/CEL),j0=Math.floor((Math.min(zz,zz+dz)-R)/CEL),j1=Math.floor((Math.max(zz,zz+dz)+R)/CEL);
+   const i0=Math.floor((Math.min(x,x+dx)-R)/CEL_C),i1=Math.floor((Math.max(x,x+dx)+R)/CEL_C),j0=Math.floor((Math.min(zz,zz+dz)-R)/CEL_C),j1=Math.floor((Math.max(zz,zz+dz)+R)/CEL_C);
    for(let u=i0;u<=i1;u++)for(let v=j0;v<=j1;v++){const k=kc(u,v),l=PILHA.get(k);if(l)l.push(c);else PILHA.set(k,[c])}}}
  // altura do chão para o corpo de pé: a dos pés, na proporção do peso em cada um
  for(const m of men){if(m.down){if(m.chao==='rendido')m.hPe=0;continue}
