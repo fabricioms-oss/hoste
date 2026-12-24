@@ -34,6 +34,13 @@ function elip(b,mat,cam,c,r,N){const an=[];const L=Math.max(3,Math.round((N&&N<8
 function caixa(bx,cam){const[b,m,cx,cy,cz,sx,sy,sz]=bx,h=[sx/2,sy/2,sz/2],base=VM.length/14;
  for(const[n,u,v]of FACES){const o=VM.length/14;for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const p=[0,1,2].map(i=>[cx,cy,cz][i]+(n[i]+u[i]*a+v[i]*c)*h[i]);
   VM.push(p[0],p[1],p[2],n[0],n[1],n[2],b,m,p[0],p[1],p[2],b,0,cam)}IM.push(o,o+1,o+2,o,o+2,o+3)}}
+// lâmina: dois gumes em ±X, nervura no meio da chapa (±Z), afinando até a ponta. an = [y, meia largura, meia espessura]; faces planas
+function lamina(b,an){const tri=(p,q,r,c)=>{let n=crs(sub(q,p),sub(r,p));if(len(n)<1e-9)return;n=nrm(n);if(dot(n,sub(p,c))<0){[q,r]=[r,q];n=sc(n,-1)}const o=VM.length/14;
+  for(const v of[p,q,r])VM.push(v[0],v[1],v[2],n[0],n[1],n[2],b,0,v[0],v[1],v[2],b,0,0);IM.push(o,o+1,o+2)};
+ const anel=([y,l,e])=>[[l,y,0],[0,y,e],[-l,y,0],[0,y,-e]];
+ for(let i=0;i<an.length-1;i++){const A=anel(an[i]),B=anel(an[i+1]),c=[0,(an[i][0]+an[i+1][0])/2,0];for(let k=0;k<4;k++){const j=(k+1)%4;tri(A[k],B[k],B[j],c);tri(A[k],B[j],A[j],c)}}}
+const LAMINA={19:[[.08,.0235,.0065],[.45,.0195,.006],[.7,.0135,.005],[.79,.0085,.004],[.86,0,0]],   // espada de estocada e corte (Oakeshott XV/XVIII, c. 1400): ponta aguda
+ 20:[[.05,.0115,.009],[.22,.0085,.007],[.31,.005,.0045],[.35,0,0]]};                                 // adaga rondel: quase uma sovela
 // 1) longe: as caixas de sempre (índices 0..IM_LOD)
 for(const bx of ESS)caixa(bx,0);
 const IM_LOD=IM.length;
@@ -141,7 +148,8 @@ for(const bx of ESS.concat(DET)){
  const [b,m]=bx;
  if(b===12&&m===0&&bx[3]===1.38){
   prim(12,0,0,[[0,.023,.055,1.38],[.084,.015,.065,1.38],[.161,.009,.139,1.38],[.181,.003,.094,1.38]],'z',6);
- }else if(b===12||b===19||b===20||b===21||b===22)caixa(bx,0);
+ }else if((b===19&&bx[3]===.47)||(b===20&&bx[3]===.2))lamina(b,LAMINA[b]);   // a caixa continua só para o desenho de massa.html
+ else if(b===12||b===19||b===20||b===21||b===22)caixa(bx,0);
 }
 }
 NK=1;corpoMalha();

@@ -120,7 +120,9 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  if((b==5||b==7)&&aP.y<-.2)sv=max(sv,sgM);    // mãos de quem apertou a ferida ou acabou com o caído na adaga
  if(sv>0.){float hv=hs(sd^uint(gl_VertexID*7919+b*131),17u);if(hv<sv*(pano?.95:.7))col=mix(col,hv<sv*.35?vec3(.24,.02,.02):vec3(.44,.03,.03),.92);}   // sangue: mais escuro onde encharcou    // sangue escorrido (por triângulo, como mancha)
  if(m==6&&pal>0)col=mix(col,vec3(.78,.77,.76),.16*float(pal));                                  // palidez de quem perdeu sangue
- if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=((m==0||disco)&&ly!=1)?1.:0.;}`;
+ bool lam=m==0&&(b==19||b==20);   // lâmina de espada e adaga: aço polido; o sangue vem por pixel, sem tingir a lâmina toda
+ if(lam){col=uMat[0];vDesign=b==19?6:7;}
+ if((ib&1)!=0&&!lam)col*=.72;vC=col;vN=n;vM=lam?2.+.99*sgA:((m==0||disco)&&ly!=1)||(m==1&&(b==19||b==20))?1.:0.;}`;
 const pMan=prog(VS_MAN,
 // luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
 `in vec2 vMotion;in vec3 vLocal;flat in int vDesign;uniform sampler2D uCloth;uniform vec3 uView;uniform float uMetal;uniform float uDetalhe;
@@ -142,7 +144,25 @@ void main(){vec3 normal=normalize(vN);float l=dot(normal,uL);
    }
    lv=mix(lv,luz,uDetalhe);
  }
- if(l>0.&&sombra(vWp)>.5)lv=mix(lv,min(lv,.6),uShadow);
+ bool naSombra=l>0.&&sombra(vWp)>.5;
+ if(vDesign>=6){
+   // aço polido: reflete o céu, o chão e o sol; a lâmina não é um espelho perfeito, então o reflexo ondula ao longo dela
+   float y=vLocal.y,meia=vDesign==6?mix(.0235,.0135,smoothstep(.08,.7,y))*(1.-smoothstep(.7,.86,y)):.0115*(1.-smoothstep(.05,.35,y));
+   vec3 r=normalize(reflect(-uView,normal)+.13*vec3(sin(y*11.+.7),sin(y*17.),cos(y*13.)));
+   vec3 aco=mix(vec3(.2,.18,.16),vec3(.66,.72,.79),smoothstep(-.25,.45,r.y));
+   aco+=vec3(.3,.31,.32)*exp(-r.y*r.y*22.);
+   float sol=naSombra?1.-uShadow:1.;
+   aco*=mix(.62,1.,sol);aco+=vec3(1.,.95,.84)*uMetal*sol*(1.1*pow(max(0.,dot(r,uL)),40.)+.22*max(0.,l));
+   aco+=.2*smoothstep(.62,.8,abs(vLocal.x)/max(meia,.001))*mix(.5,1.,sol);   // fio amolado, mais claro
+   // sangue em filetes e respingos, mais perto da ponta; molhado, deixa ver o brilho do aço
+   float q=fract(vM)/.99;if(q>.01){vec2 u=vec2(vLocal.x*210.,y*19.);
+    float g=.5+.25*sin(u.x*1.3+sin(u.y*1.7)*2.)+.25*sin(u.y*2.3+u.x*.7+sin(u.y*.6)*3.);
+    float topo=vDesign==6?.86:.35,perto=1.-clamp((topo-y)/(topo*.95),0.,1.);
+    float k=smoothstep(.0,.12,q*.72*(.45+.75*perto)-g+.12);aco=mix(aco,vec3(.3,.018,.018)*(.55+.6*max(0.,l))+.25*aco*aco,k*.9);}
+   vec2 mvA=round(vMotion*min(2.,7./max(.001,length(vMotion))))+7.;
+   o=vec4(min(aco,vec3(1.)),(mvA.x+15.*mvA.y)/255.);return;
+ }
+ if(naSombra)lv=mix(lv,min(lv,.6),uShadow);
  vec3 color=vC;
  if(vDesign==1||vDesign==2){
    vec2 uv=vec2(.25+.5*float(vDesign-1)+vLocal.x,(1.5-vLocal.y)*1.25);
