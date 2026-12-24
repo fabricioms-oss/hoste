@@ -43,7 +43,7 @@ body:not(.oculto) #busca{display:none}
 <label><input id="espacoPessoal" type="checkbox" style="width:auto"> Distância e esquiva</label>
 <label><input id="apoios" type="checkbox" style="width:auto"> Peso por pé (experimental, reinicia)</label><div id="sl"></div><label>armadura vermelhos <select id="a0"></select></label><label>armadura azuis <select id="a1"></select></label><label><input type="checkbox" id="cArc" style="width:auto"> mostrar arcos testados</label>
 <a href="tecnicas.html" style="display:block;margin:4px 0">ver cada técnica de perto →</a><button id="bRe">reiniciar</button><button id="bPa">pausa</button>
-<div style="margin-top:8px;opacity:.8">clique num soldado para ver os arcos que ele testa (verde = livre até o alvo, laranja = chega sem espaço para acelerar, vermelho = travado, amarelo = escolhido); as pancadas perto dele aparecem com a energia<br>arrastar: mover · roda: zoom · Q/E: girar<br><a href="exercitos.html">Exércitos · zoom e fichas</a><br><a href="massa.html">teste de massa (20 mil)</a></div></div>
+<div style="margin-top:8px;opacity:.8">clique num soldado para ver os arcos que ele testa (verde = livre até o alvo, laranja = chega sem espaço para acelerar, vermelho = travado, amarelo = escolhido); as pancadas perto dele aparecem com a energia<br>arrastar: mover · botão direito segurado: girar e inclinar a visão · roda: zoom · Q/E: girar<br><a href="exercitos.html">Exércitos · zoom e fichas</a><br><a href="massa.html">teste de massa (20 mil)</a></div></div>
 <form id="busca"><span id="resumo">Hoste · Preparando batalha</span>
 <input id="numero" type="number" min="1" required aria-label="Número do soldado" placeholder="Nº"><button>Localizar</button></form>
 <article id="ficha" hidden aria-labelledby="pessoa">
@@ -86,13 +86,13 @@ document.getElementById('c').addEventListener('webglcontextlost',e=>{
  e.preventDefault();avisarFalha('O navegador interrompeu os gráficos 3D.');
 });
 </script>
-<script src="corpo.js?v=dor4"></script>
-<script src="malha.js?v=dor4"></script>
-<script src="render.js?v=dor4"></script>
+<script src="corpo.js?v=gv1"></script>
+<script src="malha.js?v=gv1"></script>
+<script src="render.js?v=gv1"></script>
 <script>
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
-const W=new Worker('caixa-worker.js?v=ml6');
+const W=new Worker('caixa-worker.js?v=gv1');
 W.addEventListener('error',()=>avisarFalha('A simulação foi interrompida.'));
 // padrão escolhido pelo Fabricio (18/12): vermelhos só adaga, azuis só espada, sem armadura
 const P={porFileira:22,fileiras:5,col0:22,col1:22,fil0:5,fil1:5,espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disciplina:.65,empurra:1,lama:.25,flechas:0,arqueiros:0};
@@ -103,7 +103,7 @@ espacoPessoal.onchange=()=>W.postMessage({P:{espacoPessoal:espacoPessoal.checked
 if(espacoPessoal.checked)espacoPessoal.onchange();
 const apoios=document.getElementById('apoios');
 apoios.checked=new URLSearchParams(location.search).get('apoios')==='1';
-apoios.onchange=()=>{sangueLimpa();W.postMessage({P:{apoios:apoios.checked},reset:true})};
+apoios.onchange=()=>{recomeca();W.postMessage({P:{apoios:apoios.checked},reset:true})};
 if(apoios.checked)W.postMessage({P:{apoios:true},reset:true});
 const ARMS=['placa','malha','gambeson','nenhuma'];
 const CTRL=[['col0','vermelhos: homens por fileira',1,100,1,1],['fil0','vermelhos: fileiras',1,12,1,1],['col1','azuis: homens por fileira',1,100,1,1],['fil1','azuis: fileiras',1,12,1,1],['espaco','espaço entre homens (m)',.6,1.6,.05,1],
@@ -112,22 +112,28 @@ const CTRL=[['col0','vermelhos: homens por fileira',1,100,1,1],['fil0','vermelho
  ['folego','fôlego',.3,3,.1,0],['tempo','velocidade do tempo',.05,1,.05,0]];
 const sl=document.getElementById('sl');
 sl.innerHTML=CTRL.map(([k,l,a,b,s])=>`<label>${l}: <span id="v_${k}">${P[k]}</span><input type="range" id="s_${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></label>`).join('');
-for(const[k,,,,,re]of CTRL){const el=document.getElementById('s_'+k);el.oninput=()=>{P[k]=+el.value;document.getElementById('v_'+k).textContent=el.value;if(re)sangueLimpa();W.postMessage({P:mandar(k),reset:!!re})}}
+for(const[k,,,,,re]of CTRL){const el=document.getElementById('s_'+k);el.oninput=()=>{P[k]=+el.value;document.getElementById('v_'+k).textContent=el.value;if(re)recomeca();W.postMessage({P:mandar(k),reset:!!re})}}
 function mandar(k){if(k==='disciplina')return{disc:[P[k],P[k]]};if(/^(col|fil)[01]$/.test(k))return{colT:[P.col0,P.col1],filT:[P.fil0,P.fil1]};return{[k]:P[k]}}
 {const ini={};for(const[k]of CTRL)Object.assign(ini,mandar(k));W.postMessage({P:{...ini,arm:P.arm,arcos:P.arcos,composicao:COMPOSICAO},reset:true})}
 for(const t of[0,1]){const el=document.getElementById('a'+t);el.innerHTML=ARMS.map(k=>`<option${k===P.arm[t]?' selected':''}>${k}</option>`).join('');el.onchange=()=>{P.arm[t]=el.value;W.postMessage({P:{arm:P.arm}})}}
 document.getElementById('cArc').onchange=e=>{P.arcos=e.target.checked;W.postMessage({P:{arcos:P.arcos}})};
 let paused=false;
-document.getElementById('bRe').onclick=()=>{sangueLimpa();W.postMessage({reset:true})};
+document.getElementById('bRe').onclick=()=>{recomeca();W.postMessage({reset:true})};
 document.getElementById('bPa').onclick=e=>{paused=!paused;globalThis.visualMudou=true;idUI('pausa').textContent=paused?'Continuar':'Pausar';e.target.classList.toggle('on',paused);W.postMessage({pausa:paused})};
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(k==='q')cam.yaw-=Math.PI/8;else if(k==='e')cam.yaw+=Math.PI/8;else if(k===' ')document.getElementById('bPa').click()});
 window.medir=()=>W.postMessage({medir:1});   // no console: medir() → resultado aparece no console
 function pan(dx,dy){const k=2*cam.zoom/innerHeight,g=nrm([camF[0],0,camF[2]]);cam.x-=camR[0]*dx*k-g[0]*dy*k/Math.sin(cam.pitch);cam.z-=camR[2]*dx*k-g[2]*dy*k/Math.sin(cam.pitch)}
 let S=null,novo=false;
-</script><script src="painel.js?v=ficha1"></script><script>
+// Retratos da simulação esperam aqui até o desenho terminar o trecho anterior. Com um na espera, o worker já pode mandar outro.
+const fila=[];let deveAck=false;
+function pedeOutro(){if(deveAck&&fila.length<2){deveAck=false;W.postMessage({ack:1})}}
+function recomeca(){sangueLimpa();fila.length=0;pedeOutro()}
+</script><script src="painel.js?v=cam1"></script><script>
 'use strict';
 let inicial=true,ultimaVista='';
-W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}if(m.sg)sangueRecebe(m.sg,m.tempo,m.gotas,paused);S=m;if(inicial){inicial=false;campo()}novo=true;idUI("numero").max=m.n;exibirFicha()};
+W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}fila.push(m);deveAck=true;pedeOutro()};
+function consome(agora){if(!fila.length||S&&!paused&&trail.ate>agora)return;
+ const m=fila.shift();m.atras=fila.length>0;SG.ritmo=m.ritmo;if(m.sg)sangueRecebe(m.sg,m.tempo,m.gotas,paused);S=m;if(inicial){inicial=false;campo()}novo=true;idUI("numero").max=m.n;exibirFicha();pedeOutro()}
 // sobreposição 2D: arcos testados pelo soldado escolhido e energia das pancadas
 const ov=document.getElementById('ov'),ox2=ov.getContext('2d'),COR=['rgba(240,80,70,.7)','rgba(240,170,60,.7)','rgba(90,230,120,.8)','#ffd84a'];
 function proj(p){const v=VP,x=v[0]*p[0]+v[4]*p[1]+v[8]*p[2]+v[12],y=v[1]*p[0]+v[5]*p[1]+v[9]*p[2]+v[13];return[(x*.5+.5)*cv.width,(.5-y*.5)*cv.height]}
@@ -148,10 +154,10 @@ function overlay(){
 // o quadro usa o último retrato que chegou do processo da simulação
 function fill(){if(!S){visN=aliveVis=0;return}
  if(novo)motionFrame(S,paused,last);
- if(paused){trail.scale=trail.end=0;trail.last=null}
+ if(paused){trail.scale=trail.end=trail.ate=0;trail.last=null}
  trail.weight=trail.end>last?Math.min(1,(trail.end-last)/trail.span):0;
  if(!trail.weight&&!novo)trail.scale=0;
- if(novo){novo=false;ossosSobe(S.bones,S.visN);if(S.feridas)feridasSobe(S.feridas);inst.set(S.inst.subarray(0,S.visN*8));W.postMessage({ack:1})}
+ if(novo){novo=false;ossosSobe(S.bones,S.visN);if(S.feridas)feridasSobe(S.feridas);inst.set(S.inst.subarray(0,S.visN*8))}
  visN=S.visN;aliveVis=S.aliveVis}
 const hud=document.getElementById('hud');let last=performance.now(),fr=0,ft=0,fps=0;
 function visibilidade(){
@@ -162,11 +168,11 @@ document.addEventListener('visibilitychange',visibilidade);
 addEventListener('pageshow',()=>{globalThis.visualMudou=true});
 if(document.hidden)visibilidade();
 function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
- vista();
+ consome(now);vista();
  const chave=[cam.x,cam.z,cam.zoom,cam.yaw,cam.pitch,cv.width,cv.height].join('/');
  const mudou=chave!==ultimaVista;
  ft+=dt;
- trail.cadence=(trail.cadence||dt)*.88+dt*.12;trail.fast=trail.cadence<.025;
+ trail.cadence=(trail.cadence||dt)*.88+dt*.12;
  if(!novo&&!mudou&&!trail.weight&&!globalThis.visualMudou){requestAnimationFrame(loop);return}
  globalThis.visualMudou=false;render(1);
  if(mudou){
@@ -177,6 +183,6 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  fr++;if(ft>.5){fps=fr/ft;fr=ft=0;hud.textContent=`FPS ${fps.toFixed(0)}   ${medeTexto()}   `+(S?S.hud:'')}
  requestAnimationFrame(loop)}
 resize();cam.zoom=7;cam.x=0;cam.z=0;requestAnimationFrame(loop);
-</script><script src="jogador.js?v=4"></script><button id="ui" title="mostrar/esconder painéis">☰</button>
+</script><script src="jogador.js?v=5"></script><button id="ui" title="mostrar/esconder painéis">☰</button>
 <script>{const b=document.getElementById('ui'),t=()=>document.body.classList.toggle('oculto');b.onclick=t;document.body.classList.add('oculto')}</script>
 <script src="visual.js?v=neutro1"></script></body></html>
