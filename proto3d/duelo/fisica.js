@@ -142,7 +142,7 @@ export function criarHomemPose(M,o,pose,v=[0,0,0]){const h=criarHomem(M,{...o,ar
 export function remover(M,h){if(h.arma)M.world.removeRigidBody(h.arma.b);for(const n of NOMES)M.world.removeRigidBody(h.b[n]);
  for(const[k,e]of M.porColisor)if(e.h===h)M.porColisor.delete(k);M.homens=M.homens.filter(x=>x!==h)}
 
-function pegar(M,h,lado,y){const R=M.RAPIER,w=M.world,a=h.arma;if(!a)return;const mao=h.b['mao'+lado];
+export function pegar(M,h,lado,y){const R=M.RAPIER,w=M.world,a=h.arma;if(!a)return;const mao=h.b['mao'+lado];
  // leva a mão até o ponto da pegada antes de prender (a junta não pode nascer esticada)
  const q=q4(a.b.rotation());
  const qm=q4(mao.rotation()),rel=Q.mul(Q.conj(qm),q);if(lado==='D')a.relD=rel;   // mão → arma (para o punho saber girar a mão)
@@ -158,12 +158,12 @@ export function temMao(h,lado){return!!(h.arma&&h.arma.juntas.some(j=>j.lado===l
 // Alvo: a rotação relativa pai→filho que deixa o filho na orientação desejada no mundo, com o pai onde está.
 // Rigidez I·ω² e amortecimento I·2ζω (N·m), com I = tudo que a junta move, arma incluída; teto = torque máximo.
 const EIXOS=[3,4,5],BRACO=/^(braco|ante|mao)/;
-function musculo(h,n,qDes,dt,k=1){const s=SEG[n],j=h.j[n],p=h.b[s.pai],[tmax,w,z]=MUSC[n];
+function musculo(h,n,qDes,dt,k=1,ang=null){const s=SEG[n],j=h.j[n],p=h.b[s.pai],[tmax,w,z]=MUSC[n];
  const rel=Q.mul(Q.conj(q4(p.rotation())),qDes),e=Q.log(rel),f=forcaDe(h,n)*k,ww=w*Math.sqrt(f),I=BRACO.test(n)?inerciaJunta(h,n):1,kp=I*ww*ww,kd=I*2*z*ww;let T=tmax*f;
  // punho: força × velocidade (Hill). Girando a mão para o alvo, o torque cai com a velocidade do giro (≈ 70 rad/s é o
  // máximo de um punho); freando, vale o torque todo. Sem isso a adaga leve gira a mais de 100 rad/s.
  if(n[0]==='m'){const wr=sub(v3(h.b[n].angvel()),v3(p.angvel())),ew=Q.rot(q4(p.rotation()),e);if(dot(wr,ew)>0)T*=Math.max(.3,1-len(wr)/70)}
- if(s.dob){motor(h,n,[dot(e,s.dob)],kp,kd,T);return}
+ if(s.dob){motor(h,n,[ang??dot(e,s.dob)],kp,kd,T);return}
  // esférica: o motor do Rapier mede o erro por eixo de um jeito que erra com ângulos grandes. Então o quadro da junta no
  // filho é girado para que "erro zero" seja a pose desejada, e o alvo dos três eixos é sempre 0 (exato em qualquer ângulo)
  h.j[n].setLocalFrame2(h.anc[n],o4(Q.conj(rel)));motor(h,n,[0,0,0],kp,kd,T)}
@@ -206,7 +206,7 @@ export function controlar(M,h,dt){
  for(let i=0;i<3;i++){h.vAlvo[i]+=((mao[i]-h._m0[i])/dt-h.vAlvo[i])*k}h._m0=mao.slice();
  const va=h.vAlvo,G=mao[0]*1.1+(h.giroExtra||0),Gd=va[0]*1.1,cl=x=>Math.max(-1,Math.min(1,x));
  const pressa=Math.min(1,Math.max(0,(len(va)-1.2)/3));h.pressa=pressa;   // 0 parado … 1 golpe com tudo
- const inc=Math.max(-.25,Math.min(.4,(mao[2]-.4)*.5+(1.25-mao[1])*.25+.12*pressa));   // no golpe o peso vai à frente
+ const inc=Math.max(-.25,Math.min(.4,(mao[2]-.4)*.5+(1.25-mao[1])*.25+.12*pressa))+(h.curva||0)*(1-.6*pressa);   // curva: dor e medo dobram o tronco   // no golpe o peso vai à frente
  const qPel=Q.mul(qy,Q.axis([0,1,0],cl(G+Gd*.10)*.4));
  const qVen=Q.mul(qy,Q.mul(Q.axis([0,1,0],cl(G+Gd*.05)*.7),Q.axis([1,0,0],inc*.5)));
  const qPei=Q.mul(qy,Q.mul(Q.axis([0,1,0],cl(G)),Q.axis([1,0,0],inc)));
@@ -267,8 +267,15 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
  for(const l of['D','E']){const s=l==='D'?-1:1,ombro=add(pc,Q.rot(qpe,[s*.21,.08,0])),mao=b['mao'+l],pm=v3(mao.translation());
   let alvo=l==='D'?alvoW:temMao(h,'E')&&h.arma?add(v3(h.arma.b.translation()),Q.rot(q4(h.arma.b.rotation()),[0,h.arma.A.peg[0],0])):add(ombro,Q.rot(qpe,[s*.05,-.45,.18]));
   if(l==='E'&&h.agarra)alvo=h.agarra.pt();
-  const polo=add(Q.rot(qpe,[s*.6,-1,-.3]),[0,0,0]),r=ik2(ombro,alvo,.28,.28,polo);
-  musculo(h,'braco'+l,osso(sub(r.m,ombro),polo),dt);musculo(h,'ante'+l,osso(sub(r.fim,r.m),polo),dt);
+  // a mão livre vai à ferida (ou volta ao cabo) pela frente do corpo: atrás do peito ela ficaria presa contra as costas
+  const livre=l==='E'&&h.segura&&!temMao(h,'E'),seg=livre&&!h.segura.cabo?h.segura:null;if(livre)alvo=h.segura.pt();
+  if(seg){const loc=Q.rot(Q.conj(qpe),sub(pm,pc)),fim=Q.rot(Q.conj(qpe),sub(alvo,pc));
+   if(loc[2]>.12||len(sub(alvo,pm))<.14)h._frente=true;else if(loc[2]<.02&&len(sub(alvo,pm))>.2)h._frente=false;
+   if(!h._frente)alvo=add(pc,Q.rot(qpe,[.27,Math.min(0,fim[1]),.32]))}
+  const polo=Q.rot(qpe,seg?[s*.8,-.7,.35]:[s*.6,-1,-.3]),r=ik2(ombro,alvo,.28,.28,polo);
+  musculo(h,'braco'+l,osso(sub(r.m,ombro),polo),dt);// levando a mão ao próprio corpo o cotovelo dobra muito: o ângulo vem direto da IK, sem depender de o braço já ter girado
+  const dbr=seg?Math.acos(Math.max(-1,Math.min(1,dot(nrm(sub(r.m,ombro)),nrm(sub(r.fim,r.m)))))):null;
+  musculo(h,'ante'+l,osso(sub(r.fim,r.m),polo),dt,1,dbr);
   // duas mãos com papéis diferentes: a da frente (direita, junto à guarda) leva a arma para onde a mira manda e é o pivô; a
   // de trás (esquerda, no pomo/conto) é puxada para o ponto atrás da da frente ao longo da direção desejada da arma: as duas
   // forças fazem um binário (alavanca) e é a de trás que dá a potência do giro. O punho só acerta o fio.
@@ -277,10 +284,10 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
    const vr=sub(v3(mao.linvel()),v3(b.peito.linvel()));if(dot(F,vr)>0)F=sc(F,Math.max(0,1-len(vr)/14));
    F=clampLen(F,Fm);mao.applyImpulse(o3(sc(F,dt)),true);b.peito.applyImpulseAtPoint(o3(sc(F,-dt)),o3(ombro),true);h.folego=Math.max(0,h.folego-len(F)*dt*.00004)}
   if(l==='D'||!temMao(h,'E')){// puxão da mão: mola com força máxima do braço (≈ 260 N com duas mãos), reação no peito
-   const fB=forcaDe(h,'braco'+l),Fm=(l==='D'?240:140)*fB;let F=sub(sc(sub(alvo,pm),5000*fB),sc(sub(v3(mao.linvel()),v3(b.peito.linvel())),190*Math.sqrt(fB)));
+   const fB=forcaDe(h,'braco'+l),Fm=(l==='D'?240:seg?45:140)*fB;let F=sub(sc(sub(alvo,pm),5000*fB),sc(sub(v3(mao.linvel()),v3(b.peito.linvel())),190*Math.sqrt(fB)));
    // força × velocidade (Hill): quanto mais rápido a mão já vai, menos o músculo consegue acelerar; a ≈ 14 m/s não acelera mais
    const vMao=len(sub(v3(mao.linvel()),v3(b.peito.linvel())));if(dot(F,sub(v3(mao.linvel()),v3(b.peito.linvel())))>0)F=sc(F,Math.max(0,1-vMao/14));
-   F=clampLen(F,Fm);mao.applyImpulse(o3(sc(F,dt)),true);b.peito.applyImpulseAtPoint(o3(sc(F,-dt)),o3(ombro),true);
+   F=clampLen(F,seg?Fm*Math.max(0,1-len(sub(alvo,pm))/.3):Fm);mao.applyImpulse(o3(sc(F,dt)),true);b.peito.applyImpulseAtPoint(o3(sc(F,-dt)),o3(ombro),true);
    h.folego=Math.max(0,h.folego-len(F)*dt*.00004)}}
  // punho: músculo do punho (motor) leva a mão à orientação que deixa a arma apontada para h.mira, com o fio para h.fio
  // (ou mantém o fio onde está). Força do punho limitada: quem embala a arma é o braço e o corpo.

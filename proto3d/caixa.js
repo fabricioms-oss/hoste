@@ -2383,7 +2383,8 @@ function sentir(o,c,reg,d,E,nF){if(o.chao==='morto'||d<.03&&E<25)return;const F=
  if(D.length>5){D.sort((a,b)=>b.v-a.v);D.length=5}
  o.susto=Math.min(1,(o.susto||0)+.25+d)}
 // braço ocupado golpeando, aparando ou trocando de arma não larga nada; com inimigo ao alcance só quem tem a mão sobrando
-function maosLivres(m){if(m.fis||m.jog||m.resgata||m.mata||m.arq&&m.arqFase==='atira'&&!m.down)return[];
+function maosLivres(m){if(m.fis)return m.jog||m.down||m.fis.caido>0?[]:m.fis.ia.st!=='guarda'&&m.fis.ia.st!=='volta'?[]:!m.tgt||m.tgt.down||m.flee||hyp(m.tgt.x-m.x,m.tgt.z-m.z)>(m.sa&&m.sa.tipo==='adaga'?1.7:3)||m.susto>.45&&m.sa&&m.sa.tipo==='adaga'?[1]:[];
+ if(m.jog||m.resgata||m.mata||m.arq&&m.arqFase==='atira'&&!m.down)return[];
  if(m.down)return m.chao==='consciente'?[1,-1]:[];
  const o=m.tgt&&!m.tgt.down?m.tgt:null,dist=o?hyp(o.x-m.x,o.z-m.z):9,sa=m.sa;
  if(m.ajoelha||m.pega&&m.pega.mao)return[];
@@ -2393,7 +2394,7 @@ function maosLivres(m){if(m.fis||m.jog||m.resgata||m.mata||m.arq&&m.arqFase==='a
   return dist>3||m.flee?[1]:[]}
  return(m.st==='marcha'||m.st==='guarda')&&(dist>4||m.flee)?[1]:[]}
 // lugar da pele mais perto da dor que a mão deste lado alcança na pose atual
-function ondeSegurar(m,q,lado){const M=m._M;if(!M||!M[q.b])return null;if(lado<0?q.b===4||q.b===5||q.b===15:q.b===6||q.b===7||q.b===16)return null;
+function ondeSegurar(m,q,lado){const M=m.fis&&m.fisM||m._M;if(!M||!M[q.b])return null;if(lado<0?q.b===4||q.b===5||q.b===15:q.b===6||q.b===7||q.b===16)return null;
  const S=M4.p(M[13],[lado*.2,.23,0]),IT=M4.inv(M[13]),alvo=M4.p(M[q.b],q.p),max=LA+LB-.015;let me=null,mv=.34;
  const ossos=GRUPO[q.b]>2?(GRUPO[q.b]===3?[8,9]:[10,11]):q.b===3||q.b===14?[3,14]:q.b===13||q.b===2||q.b===1?[13,2,1]:q.b<6||q.b===15?[4,5]:[6,7];
  const testa=k=>{const P_=M4.p(M[k.b],k.p),e=len(sub(P_,alvo));if(e>=mv)return;const N=M4.v(M[k.b],k.n),T=add(P_,sc(N,.035)),v=sub(S,T),l=len(v);if(l>max||l<ROM.elbowMin)return;
@@ -2460,3 +2461,8 @@ function poseDor(m,p){const G=m.dg,s=m.encolhe||0,v=simT*(.9+.2*m.temp)+(m.idx||
 function manca(m,i){const G=m.dg;if(!G)return 1;return(1-.32*G[i?4:5])*(1+.22*G[i?5:4])}   // passo curto sobre a perna ferida, lento com ela
 function forcaDor(m){return 1-.28*(m.sofre||0)}
 function hesita(m){const s=(m.sofre||0)*.7+.3*(m.encolhe||0);if(s<.15||m.encurr||Math.random()>s*.55)return false;m.cool=.2+Math.random()*.7*s;stats.hesitou=(stats.hesitou||0)+1;return true}
+// usados pelo corpo físico (duelo/ponte.js): ponto da mão na pele e braço dobrado até ele, com o cotovelo para fora do corpo
+function toqueDe(M,t){return add(M4.p(M[t.b],t.p),sc(M4.v(M[t.b],t.n),.035))}
+function bracoAte(M,S,E,T,u){const fora=M4.v(M[13],[.75,-.65,.25]),polo=add(sc(nrm(sub(E,S)),1-u),sc(fora,u)),[E2,H]=ik2(S,T,polo,LA,LB,ROM.elbowMin);
+ const y=nrm(sub(S,E2)),w=nrm(sub(E2,H)),pz=sc(polo,-1),z=ortho(pz,y,M[6].slice(8,11)),v=ortho(pz,w,M[7].slice(8,11));
+ return[M4.B(crs(y,z),y,z,S),M4.B(crs(w,v),w,v,E2)]}
