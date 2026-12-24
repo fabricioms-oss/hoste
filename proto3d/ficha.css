@@ -1,0 +1,53 @@
+#ficha{
+ --ouro:#f2ce8b;--linha:#514738;--suave:#cfc3ae;
+ position:fixed;left:8px;bottom:68px;z-index:6;
+ width:min(388px,100vw - 16px);max-height:min(55dvh,100dvh - 176px);
+ box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
+ background:linear-gradient(135deg,#302921,#1c1b19 54%);color:#fff7e8;
+ border:1px solid #907750;border-radius:14px;box-shadow:0 6px 26px #0007;
+ font:14px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+ scrollbar-width:thin;scrollbar-color:#786346 transparent
+}
+#ficha header{display:flex;gap:10px;align-items:center;padding:13px 12px 9px}
+#ficha .identidade{flex:1;min-width:0;overflow-wrap:anywhere}
+#origem{font-size:11px;letter-spacing:1.3px;text-transform:uppercase;font-weight:700;color:var(--ouro)}
+#pessoa{font:22px/1.12 Georgia,serif;margin:3px 0 0;text-wrap:balance}
+#brasao{width:31px;height:37px;flex:none;filter:drop-shadow(0 2px 2px #0006)}
+#ficha.franca .ingles,#ficha:not(.franca) .frances{display:none}
+#ficha button{font:600 13px system-ui;min-height:38px;margin:0;border-radius:8px}
+#ficha #seguir{color:var(--ouro);background:#433727;border-color:#796142}
+#ficha #seguir[aria-pressed=true]{background:var(--ouro);color:#211c15}
+#ficha #fechar{border:0;background:none;font:24px system-ui;padding:0;width:32px;color:var(--suave)}
+#ficha .acoes{display:flex;align-items:center;gap:2px}
+#funcao,#situacao{margin:0 15px 6px;overflow-wrap:anywhere}
+#funcao{color:var(--suave);font-size:13px}
+#situacao{font-weight:550}
+#situacao::first-letter,#funcao::first-letter{text-transform:uppercase}
+#aviso{color:#ffab99;font-weight:700}
+#ficha nav{display:flex;position:sticky;top:0;background:#26221d;border-bottom:1px solid var(--linha);z-index:1}
+#ficha nav button{flex:1;background:none;border:0;border-radius:0;color:var(--suave);padding:0 3px}
+#ficha nav [aria-pressed=true]{color:var(--ouro);box-shadow:inset 0 -2px var(--ouro);background:#f4d79909}
+#dados{padding:13px 15px 15px}
+#dados .grade{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+#dados .medida{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;gap:4px;color:#e2d8c8;flex-wrap:wrap}
+#dados strong{font-size:14px;color:#fff8ec}
+#dados .trilho{height:5px;border-radius:4px;background:#514b42;margin-top:5px;overflow:hidden}
+#dados .trilho i{background:var(--tom,#e4bb76);height:100%;display:block;border-radius:inherit}
+#dados .sangue{grid-column:1/-1;--tom:#e98772}
+#dados .folego{--tom:#92c7ae}
+#dados .nota{font-size:13px;color:var(--suave);border-top:1px solid var(--linha);margin-top:12px;padding-top:10px}
+#dados .lesao{color:#ffb19d}
+#dados ol{padding:0;margin:6px 0 0;list-style:none}
+#dados li{display:flex;gap:12px;border-top:1px solid var(--linha);padding:9px 0;font-size:13px}
+#dados time{color:var(--ouro);min-width:44px}
+@media(max-width:370px){
+ #ficha header{gap:6px;padding:10px}
+ #brasao{width:23px}
+ #pessoa{font-size:19px}
+ #dados .grade{column-gap:10px}
+}
+@media(max-height:500px){#ficha{max-height:calc(100dvh - 82px);width:min(330px,54vw);left:auto;right:8px;z-index:12}}
+@media(max-width:370px){
+ #dados{padding:11px}
+ #dados .medida,#dados strong{font-size:12px}
+}

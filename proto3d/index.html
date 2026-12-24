@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Hoste — caixa de areia 3D</title>
+<meta name="claude:search" content="Caixa de areia 3D em pixel art para testar física de combate: duas linhas de homens de armas com achas que precisam de espaço para golpear, travam em vizinhos, em armas e no chão, e podem acertar amigos. Controles deslizantes para força, espaço, coragem, fôlego e câmera lenta. Inclui link para o teste de massa com 20 mil soldados.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#111;overflow:hidden;font:12px monospace;color:#ddd}
+canvas{display:block;image-rendering:pixelated;cursor:grab}
+#hud{position:fixed;left:8px;top:8px;background:rgba(0,0,0,.65);padding:6px 8px;white-space:pre;pointer-events:none;line-height:1.4}
+#pan{position:fixed;right:8px;top:8px;max-height:calc(100% - 16px);overflow:auto;background:rgba(0,0,0,.7);padding:8px 10px;width:230px;line-height:1.5}
+#pan label{display:block;margin-top:4px}#pan input{width:100%}
+button{font:12px monospace;background:#2a2a2a;color:#ddd;border:1px solid #555;padding:5px 9px;cursor:pointer;margin:4px 4px 0 0}
+button.on{background:#6a5428}a{color:#d9b870}
+#ui{position:fixed;right:8px;bottom:8px;z-index:9;width:44px;height:44px;border-radius:22px;font:20px monospace;background:rgba(40,40,40,.85);color:#eee;border:1px solid #777;padding:0;margin:0}
+body.oculto #hud,body.oculto #pan,body.oculto #ov{display:none}
+@media (max-width:700px){#pan{width:calc(100% - 32px);max-height:45%;font-size:11px}#hud{max-width:calc(100% - 24px);font-size:10px;white-space:pre-wrap}}
+#c{touch-action:none}#ov{width:100vw;height:100vh}
+body.oculto #ov{display:block}
+#barra,#busca{position:fixed;background:#1e1b17eb;color:#f5e9cf;border:1px solid #857352;border-radius:12px;padding:8px;font:14px/1.5 system-ui}
+#barra{bottom:8px;left:8px;padding:4px}
+#busca{left:8px;top:8px}
+#barra button,#busca button{font:14px system-ui;margin:0;border-radius:7px;min-height:39px}
+#numero{width:62px;font:16px system-ui;background:#39342e;color:white;border:0;padding:8px;border-radius:6px}
+#resumo{display:block;color:#f0cf95}
+body:not(.oculto) #busca{display:none}
+#equip{font:14px/1.4 system-ui;margin:8px 0}
+#equip summary{cursor:pointer;color:#ffdc96;padding:6px 0}
+#equip fieldset{border:1px solid #85745a;border-radius:8px;margin:6px 0;padding:8px}
+#equip .cotas{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#equip input,#equip select,#equip button{box-sizing:border-box;width:100%;font-size:16px;min-height:36px;border-radius:6px}
+#equip button{margin-top:6px}#equip output{display:block;margin-top:4px}
+#equip output.erro{color:#ffaf98}
+</style><link rel="stylesheet" href="ficha.css?v=1"></head><body>
+<canvas id="c"></canvas><canvas id="ov" style="position:fixed;left:0;top:0;pointer-events:none"></canvas><div id="hud"></div>
+<div id="pan"><b>Caixa de areia</b>
+<details id="equip"><summary>Armas por exército</summary>
+<div id="grupos"></div>
+<button id="copiar">Copiar vermelhos para azuis</button>
+<p>Some 100% por lado. A composição fixa desativa arqueiros, flechas e trocas de tipo.</p>
+<button id="aplicar">Aplicar e reiniciar</button>
+<button id="padrao">Restaurar padrão e reiniciar</button>
+<output id="situacao" aria-live="polite">Padrão ativo</output>
+</details>
+<label><input id="espacoPessoal" type="checkbox" style="width:auto"> Distância e esquiva</label>
+<label><input id="apoios" type="checkbox" style="width:auto"> Peso por pé (experimental, reinicia)</label><div id="sl"></div><label>armadura vermelhos <select id="a0"></select></label><label>armadura azuis <select id="a1"></select></label><label><input type="checkbox" id="cArc" style="width:auto"> mostrar arcos testados</label>
+<a href="tecnicas.html" style="display:block;margin:4px 0">ver cada técnica de perto →</a><button id="bRe">reiniciar</button><button id="bPa">pausa</button>
+<div style="margin-top:8px;opacity:.8">clique num soldado para ver os arcos que ele testa (verde = livre até o alvo, laranja = chega sem espaço para acelerar, vermelho = travado, amarelo = escolhido); as pancadas perto dele aparecem com a energia<br>arrastar: mover · roda: zoom · Q/E: girar<br><a href="exercitos.html">Exércitos · zoom e fichas</a><br><a href="massa.html">teste de massa (20 mil)</a></div></div>
+<form id="busca"><span id="resumo">Hoste · Preparando batalha</span>
+<input id="numero" type="number" min="1" required aria-label="Número do soldado" placeholder="Nº"><button>Localizar</button></form>
+<article id="ficha" hidden aria-labelledby="pessoa">
+ <header>
+  <svg id="brasao" viewBox="0 0 32 38" aria-hidden="true">
+   <path d="M1 2H31V16Q31 29 16 37Q1 29 1 16Z" fill="#f2e7c9" stroke="#e5bb74"/>
+   <path class="ingles" d="M13 2H19V13H31V19H19V35L16 37L13 35V19H1V13H13Z" fill="#ab3b34"/>
+   <g class="frances"><path d="M1 2H31V16Q31 29 16 37Q1 29 1 16Z" fill="#204479" stroke="#e5bb74"/>
+   <path fill="#ffd487" d="M16 5Q9 13 15 20H13C11 7 1 14 7 20Q8 15 11 20H10V22H14L11 26L15 25L16 30L17 25L21 26L18 22H22V20H21Q24 15 25 20C31 14 21 7 19 20H17Q23 13 16 5Z"/></g>
+  </svg>
+  <div class="identidade"><div id="origem"></div><h2 id="pessoa"></h2></div>
+  <div class="acoes"><button id="seguir">Seguir</button><button id="controlar" aria-pressed="false" title="Assumir este soldado (T)">Controlar</button><button id="fechar" aria-label="Fechar ficha">×</button></div>
+ </header>
+ <div id="funcao"></div>
+ <div id="situacao"><span id="atividade"></span><span id="aviso"></span></div>
+ <nav aria-label="Seções da ficha"><button>Condição</button><button>Perfil</button><button>Diário</button></nav>
+ <div id="dados"></div>
+</article>
+<nav id="barra"><button id="campo">Campo</button> <button id="menos">−</button> <button id="mais">＋</button> <button id="pausa">Pausar</button></nav>
+<div id="avisoGrafico" hidden role="alert" style="position:fixed;z-index:20;top:38%;left:50%;transform:translateX(-50%);width:min(310px,80vw);background:#211e19;color:#fff1d9;border:1px solid #b89c64;padding:18px;border-radius:12px;font:15px/1.5 system-ui">
+ <span></span> <a id="tentarGrafico">Abrir em modo leve</a>
+</div>
+<script>
+const rotaGrafica=new URL(location.href),modoLeve=rotaGrafica.searchParams.get('leve')==='1';
+rotaGrafica.searchParams.set('leve','1');
+const avisoGrafico=document.getElementById('avisoGrafico');
+const tentarGrafico=document.getElementById('tentarGrafico');
+tentarGrafico.href=rotaGrafica.href;
+if(modoLeve)tentarGrafico.textContent='Recarregar batalha';
+function avisarFalha(msg){
+ if(!avisoGrafico.hidden)return;
+ avisoGrafico.querySelector('span').textContent=msg;
+ avisoGrafico.hidden=false;
+}
+window.addEventListener('error',e=>{
+ if(e.target instanceof HTMLScriptElement)avisarFalha('Um arquivo do jogo não carregou.');
+ else if(e.message)avisarFalha('O jogo encontrou um erro durante a execução.');
+},true);
+document.getElementById('c').addEventListener('webglcontextlost',e=>{
+ e.preventDefault();avisarFalha('O navegador interrompeu os gráficos 3D.');
+});
+</script>
+<script src="corpo.js?v=fio1"></script>
+<script src="malha.js"></script>
+<script src="render.js?v=tela1"></script>
+<script>
+'use strict';
+// A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
+const W=new Worker('caixa-worker.js?v=fio1');
+W.addEventListener('error',()=>avisarFalha('A simulação foi interrompida.'));
+// padrão escolhido pelo Fabricio (18/12): vermelhos só adaga, azuis só espada, sem armadura
+const P={porFileira:22,fileiras:5,col0:22,col1:22,fil0:5,fil1:5,espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disciplina:.65,empurra:1,lama:.25,flechas:0,arqueiros:0};
+const COMPOSICAO=[[0,0,100,0],[0,100,0,0]];   // acha, espada, adaga, malho (%)
+const espacoPessoal=document.getElementById('espacoPessoal');
+espacoPessoal.checked=new URLSearchParams(location.search).get('distancia')!=='0';
+espacoPessoal.onchange=()=>W.postMessage({P:{espacoPessoal:espacoPessoal.checked}});
+if(espacoPessoal.checked)espacoPessoal.onchange();
+const apoios=document.getElementById('apoios');
+apoios.checked=new URLSearchParams(location.search).get('apoios')==='1';
+apoios.onchange=()=>{sangueLimpa();W.postMessage({P:{apoios:apoios.checked},reset:true})};
+if(apoios.checked)W.postMessage({P:{apoios:true},reset:true});
+const ARMS=['placa','malha','gambeson','nenhuma'];
+const CTRL=[['col0','vermelhos: homens por fileira',1,100,1,1],['fil0','vermelhos: fileiras',1,12,1,1],['col1','azuis: homens por fileira',1,100,1,1],['fil1','azuis: fileiras',1,12,1,1],['espaco','espaço entre homens (m)',.6,1.6,.05,1],
+ ['forca','força do corpo no golpe (N·m)',80,450,10,0],['massa','peso da cabeça da acha (kg)',1,5,.25,0],['coragem','coragem',0,1,.05,0],['pressao','pressão das fileiras de trás',0,1,.05,0],
+ ['disciplina','disciplina (fica no lugar, troca de fileira)',0,1,.05,1],['empurra','fileiras de trás encostam e empurram',0,1,.05,0],['lama','lama no campo',0,1,.05,0],['flechas','flechas nos flancos (acertos/homem/s)',0,.2,.01,0],['arqueiros','arqueiros por flanco (atiram, depois entram com malho)',0,40,1,1],
+ ['folego','fôlego',.3,3,.1,0],['tempo','velocidade do tempo',.05,1,.05,0]];
+const sl=document.getElementById('sl');
+sl.innerHTML=CTRL.map(([k,l,a,b,s])=>`<label>${l}: <span id="v_${k}">${P[k]}</span><input type="range" id="s_${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></label>`).join('');
+for(const[k,,,,,re]of CTRL){const el=document.getElementById('s_'+k);el.oninput=()=>{P[k]=+el.value;document.getElementById('v_'+k).textContent=el.value;if(re)sangueLimpa();W.postMessage({P:mandar(k),reset:!!re})}}
+function mandar(k){if(k==='disciplina')return{disc:[P[k],P[k]]};if(/^(col|fil)[01]$/.test(k))return{colT:[P.col0,P.col1],filT:[P.fil0,P.fil1]};return{[k]:P[k]}}
+{const ini={};for(const[k]of CTRL)Object.assign(ini,mandar(k));W.postMessage({P:{...ini,arm:P.arm,arcos:P.arcos,composicao:COMPOSICAO},reset:true})}
+for(const t of[0,1]){const el=document.getElementById('a'+t);el.innerHTML=ARMS.map(k=>`<option${k===P.arm[t]?' selected':''}>${k}</option>`).join('');el.onchange=()=>{P.arm[t]=el.value;W.postMessage({P:{arm:P.arm}})}}
+document.getElementById('cArc').onchange=e=>{P.arcos=e.target.checked;W.postMessage({P:{arcos:P.arcos}})};
+let paused=false;
+document.getElementById('bRe').onclick=()=>{sangueLimpa();W.postMessage({reset:true})};
+document.getElementById('bPa').onclick=e=>{paused=!paused;globalThis.visualMudou=true;idUI('pausa').textContent=paused?'Continuar':'Pausar';e.target.classList.toggle('on',paused);W.postMessage({pausa:paused})};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(k==='q')cam.yaw-=Math.PI/8;else if(k==='e')cam.yaw+=Math.PI/8;else if(k===' ')document.getElementById('bPa').click()});
+window.medir=()=>W.postMessage({medir:1});   // no console: medir() → resultado aparece no console
+function pan(dx,dy){const k=2*cam.zoom/innerHeight,g=nrm([camF[0],0,camF[2]]);cam.x-=camR[0]*dx*k-g[0]*dy*k/Math.sin(cam.pitch);cam.z-=camR[2]*dx*k-g[2]*dy*k/Math.sin(cam.pitch)}
+let S=null,novo=false;
+</script><script src="painel.js?v=ficha1"></script><script>
+'use strict';
+let inicial=true,ultimaVista='';
+W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}if(m.sg)sangueRecebe(m.sg);S=m;if(inicial){inicial=false;campo()}novo=true;idUI("numero").max=m.n;exibirFicha()};
+// sobreposição 2D: arcos testados pelo soldado escolhido e energia das pancadas
+const ov=document.getElementById('ov'),ox2=ov.getContext('2d'),COR=['rgba(240,80,70,.7)','rgba(240,170,60,.7)','rgba(90,230,120,.8)','#ffd84a'];
+function proj(p){const v=VP,x=v[0]*p[0]+v[4]*p[1]+v[8]*p[2]+v[12],y=v[1]*p[0]+v[5]*p[1]+v[9]*p[2]+v[13];return[(x*.5+.5)*cv.width,(.5-y*.5)*cv.height]}
+let marcou=false;
+function overlay(){
+ if(!S?.selInfo){
+  if(marcou)ox2.clearRect(0,0,ov.width,ov.height);
+  marcou=false;
+  return
+ }
+ marcou=true;
+ if(ov.width!==cv.width||ov.height!==cv.height){ov.width=cv.width;ov.height=cv.height}ox2.clearRect(0,0,ov.width,ov.height);
+ ox2.font='12px monospace';const q=proj([S.selInfo[0],0,S.selInfo[1]]);ox2.strokeStyle='#fff';ox2.lineWidth=2;ox2.beginPath();ox2.ellipse(q[0],q[1],14,7,0,0,7);ox2.stroke();
+ for(const a of S.arcos){ox2.strokeStyle=COR[a.k];ox2.lineWidth=a.k===3?3:1.5;ox2.beginPath();a.pts.forEach((p,i)=>{const s=proj(p);i?ox2.lineTo(s[0],s[1]):ox2.moveTo(s[0],s[1])});ox2.stroke();
+  if(a.txt){const s=proj(a.pts[a.pts.length-1]);ox2.fillStyle=COR[a.k];ox2.fillText(a.txt,s[0]+4,s[1])}}
+ for(const e of S.evs){const s=proj(e.p);ox2.globalAlpha=Math.max(0,1-e.t/3);ox2.fillStyle='#000';ox2.fillText(e.txt,s[0]+1,s[1]-e.t*12+1);ox2.fillStyle=e.cor;ox2.fillText(e.txt,s[0],s[1]-e.t*12)}
+ ox2.globalAlpha=1}
+// o quadro usa o último retrato que chegou do processo da simulação
+function fill(){if(!S){visN=aliveVis=0;return}
+ if(novo)motionFrame(S,paused,last);
+ if(paused){trail.scale=trail.end=0;trail.last=null}
+ trail.weight=trail.end>last?Math.min(1,(trail.end-last)/trail.span):0;
+ if(!trail.weight&&!novo)trail.scale=0;
+ if(novo){novo=false;ossosSobe(S.bones,S.visN);inst.set(S.inst.subarray(0,S.visN*8));W.postMessage({ack:1})}
+ visN=S.visN;aliveVis=S.aliveVis}
+const hud=document.getElementById('hud');let last=performance.now(),fr=0,ft=0,fps=0;
+function visibilidade(){
+ W.postMessage({oculta:document.hidden});
+ if(!document.hidden){globalThis.visualMudou=true;last=performance.now();fr=ft=0}
+}
+document.addEventListener('visibilitychange',visibilidade);
+addEventListener('pageshow',()=>{globalThis.visualMudou=true});
+if(document.hidden)visibilidade();
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+ vista();
+ const chave=[cam.x,cam.z,cam.zoom,cam.yaw,cam.pitch,cv.width,cv.height].join('/');
+ const mudou=chave!==ultimaVista;
+ ft+=dt;
+ trail.cadence=(trail.cadence||dt)*.88+dt*.12;trail.fast=trail.cadence<.025;
+ if(!novo&&!mudou&&!trail.weight&&!globalThis.visualMudou){requestAnimationFrame(loop);return}
+ globalThis.visualMudou=false;render(1);
+ if(mudou){
+  ultimaVista=chave;
+  W.postMessage({cam:{e:camE,r:camR,u:camU,hw:halfW,hh:halfH,altura:innerHeight}});
+ }
+ overlay();
+ fr++;if(ft>.5){fps=fr/ft;fr=ft=0;hud.textContent=`FPS ${fps.toFixed(0)}   ${medeTexto()}   `+(S?S.hud:'')}
+ requestAnimationFrame(loop)}
+resize();cam.zoom=7;cam.x=0;cam.z=0;requestAnimationFrame(loop);
+</script><script src="jogador.js?v=4"></script><button id="ui" title="mostrar/esconder painéis">☰</button>
+<script>{const b=document.getElementById('ui'),t=()=>document.body.classList.toggle('oculto');b.onclick=t;document.body.classList.add('oculto')}</script>
+<script src="visual.js?v=neutro1"></script></body></html>

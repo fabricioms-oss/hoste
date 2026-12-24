@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hoste · Agincourt 1415</title>
+<style>
+body{margin:0;background:#211d19;color:#f4e7cc;font:15px system-ui;overflow:hidden}
+header,nav{position:fixed;left:0;width:100%;text-align:center}
+header{top:2vh;letter-spacing:.16em;font:16px Georgia}
+nav{bottom:2vh}
+button{padding:9px 11px;background:#292621;color:inherit;border:1px solid #826f4d;border-radius:4px}
+button[aria-pressed=true]{background:#ead5a8;color:#221d17}
+aside{display:flex;justify-content:space-around;margin-top:8px;font-size:13px;letter-spacing:.1em}
+</style>
+<canvas id="c"></canvas>
+<header>AGINCOURT · 1415<aside><span>FRANÇA</span><span>INGLATERRA</span></aside></header>
+<nav><button>Frente</button> <button>Perfil</button> <button>Costas</button> <button>¾</button></nav>
+<script src="corpo.js"></script><script src="malha.js"></script><script src="render.js"></script>
+<script>
+'use strict';
+// Mesma semente para comparar a roupa sem variar o corpo ou o tipo de elmo.
+let seed=1;
+while(hsJ(seed,21)>=.33)seed++;
+const poseModelo=pose({hRb:[-.395,1.15,.31],hLb:[.34,.89,.06],gb:[-.395,.2,.31],
+ db:[0,1,0],eb:[-1,0,0],rs:-.045,ls:-.045});
+const bones=new Float32Array(NB*12);
+bake(poseModelo).mdl.forEach((m,b)=>{
+ for(let k=0;k<3;k++)bones.set([0,4,8,12].map(j=>m[j+k]),12*b+4*k);
+});
+let angle=0;
+function fill(){
+ const offset=halfW*.5;
+ inst.set([-offset,0,angle,2*seed+1,0,0,0,0,offset,0,angle,2*seed,0,0,0,0]);
+ visN=aliveVis=2;
+ ossosSobe(bones,1);
+}
+const views=[0,-Math.PI/2,Math.PI,-.63],buttons=document.querySelectorAll('button');
+function show(i){
+ angle=views[i];
+ buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));
+ Object.assign(cam,{zoom:Math.max(1.33,1.25*innerHeight/innerWidth),y:.98,yaw:0,pitch:0});
+ render(1);
+}
+buttons.forEach((b,i)=>b.onclick=()=>show(i));
+addEventListener('resize',()=>show(views.indexOf(angle)));
+resize();show(0);
+</script>
+</html>

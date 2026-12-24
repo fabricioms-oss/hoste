@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hoste · Movimento</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#241e19;color:#f3ead5;font:15px system-ui;overflow:hidden}
+header,nav{position:fixed;display:flex;align-items:center;justify-content:center;gap:6px;left:0;right:0;flex-wrap:wrap}
+header{top:10px}nav{bottom:max(10px,env(safe-area-inset-bottom))}
+strong{font:18px Georgia;letter-spacing:.17em;margin-right:8px}
+select,button{color:inherit;font:inherit;background:#28251f;border:1px solid #927e58;padding:9px;border-radius:8px}
+button{background:#ead1a0;color:#18160f;min-width:82px}
+</style>
+<canvas id="c"></canvas>
+<header><strong>HOSTE</strong><select id="mode" aria-label="Movimento">
+<option value="andar">Caminhar</option><option value="correr">Correr</option>
+<option value="quatro">Engatinhar</option><option value="brucos">Rastejar</option>
+<option value="umBraco">Arrastar com um braço</option><option value="costas">Arrastar de costas</option><option value="curva">Curvas alternadas</option><option value="frear">Correr e frear</option><option value="tropeco">Tropeço e apoio</option><option value="queda">Queda e retomada</option><option value="cansado">Queda com fadiga</option></select></header>
+<nav><select id="view" aria-label="Vista"><option value="1.57">Perfil</option><option value="0">Frente</option><option value="0.75">Diagonal</option><option value="3.14">Costas</option></select>
+<select id="speed" aria-label="Velocidade"><option value="1">Normal</option><option value=".5">½×</option><option value=".25">¼×</option></select>
+<button id="pause">Pausar</button><button id="step">+ Quadro</button></nav>
+<script src="corpo.js"></script><script src="malha.js"></script><script src="render.js"></script>
+<script src="caixa.js"></script><script src="movimento.js"></script>
+<script>
+'use strict';
+const mode=document.querySelector('#mode'),view=document.querySelector('#view'),speed=document.querySelector('#speed');
+const pauseBtn=document.querySelector('#pause'),bufPose=new Float32Array(NB*12);
+let sujeito,pausa=false,resto=0,anterior=performance.now();
+const recuperacao=()=>['tropeco','queda','cansado'].includes(mode.value);
+function iniciar(aquecer=true){
+ stats={};simT=resto=0;
+ const tipo=mode.value,down=!recuperacao()&&!['andar','correr','curva','frear'].includes(tipo);
+ sujeito=Object.assign(novo(0,0,0,0,0),{down,chao:down?'arrasta':null,arrTipo:tipo,nbw:[],queda:'frente',fall:1,cph:0});
+ if(tipo==='umBraco')sujeito.ff.bE=.8;
+ if(recuperacao()){
+  Object.assign(sujeito,{temp:1,diario:[],fall:0,stam:tipo==='cansado'?.18:1});
+  if(tipo==='cansado'){sujeito.ff.pD=.48;sujeito.fPerna=.65;sujeito.fBraco=.8}
+ }
+ if(aquecer)for(let i=0;i<60;i++)avanco();
+}
+function avanco(){
+ const m=sujeito,dt=1/60;
+ simT+=dt;
+ if(recuperacao()){
+  if(m.trans)m.trans.t+=dt;
+  if(m.down){
+   passoChao(m,dt);passoPes(m,dt);
+   if(!m.down)m.retomou=simT;
+  }else{
+   const v=m.retomou?Math.min(1.3,simT-m.retomou):m.tentou?Math.max(0,m.vz-5*dt):1.95;
+   m.vz=v;m.z+=v*dt;
+   if(!m.tentou&&simT>=1.8){
+    m.tentou=true;m.equil=.18;
+    tentarApoio(m,mode.value==='tropeco'?.12:.5);
+   }
+   passoPes(m,dt);
+   if(m.down){m.qT=1;m.qv=0}
+   if(m.retomou&&simT-m.retomou>2||mode.value==='tropeco'&&simT>3.8){iniciar(false);avanco()}
+  }
+  return;
+ }
+ if(m.down)avancarChao(m,dt/(m.arrTipo==='quatro'?1.7:2.8));
+ else{
+  const fase=simT%5;
+  let v=mode.value==='andar'?1.25:2.8;
+  if(mode.value==='frear')v=2.5*clampR(Math.min(fase/.85,(3.4-fase)/.5),0,1);
+  if(mode.value==='curva'){v=2.5;m.yaw=.85*Math.sin(simT*1.65)}
+  m.vx=v*Math.sin(m.yaw);m.vz=v*Math.cos(m.yaw);
+  m.x+=m.vx*dt;m.z+=m.vz*dt;passoPes(m,dt);
+ }
+}
+function fill(){
+ const m=sujeito,p=poseDe(m);
+ p.semAcha=true;
+ if(!m.down&&m.ciclo){
+  const g=m.ciclo,amplitude=.19+.135*g.corrida;
+  p.hRb=[-.29, .93+.115*g.corrida+.08*Math.abs(g.giro), .07+amplitude*g.giro];
+  p.hLb=[ .29, .93+.115*g.corrida+.08*Math.abs(g.giro), .07-amplitude*g.giro];
+ }
+ const M=poseVisual(m,p,bake(p),simT);
+ M.forEach((a,b)=>{for(let k=0;k<3;k++)bufPose.set([a[k],a[k+4],a[k+8],a[k+12]],12*b+4*k)});
+ inst.set([m.x,m.z,m.yaw,7,0,0,0,0]);visN=aliveVis=1;ossosSobe(bufPose,1);
+}
+function desenhar(){
+ const baixo=sujeito.down&&!recuperacao(),aspecto=innerWidth/innerHeight;
+ Object.assign(cam,{x:sujeito.x,yaw:+view.value,pitch:.115,z:sujeito.z,y:baixo?.41:.955,
+  zoom:recuperacao()?Math.max(1.54,1.28/aspecto):Math.max(baixo?.87:1.46,(baixo?1.24:.78)/aspecto)});
+ render(1);
+}
+function parar(v){pausa=v;pauseBtn.textContent=v?'Retomar':'Pausar'}
+pauseBtn.onclick=()=>parar(!pausa);
+document.querySelector('#step').onclick=()=>{parar(true);avanco();desenhar()};
+mode.onchange=()=>{iniciar();desenhar()};view.onchange=desenhar;
+addEventListener('resize',desenhar);
+function animar(now){
+ if(!pausa){
+  resto+=Math.min(.12,(now-anterior)/1000)*Number(speed.value);
+  if(resto>=1/60){while(resto>=1/60){avanco();resto-=1/60}desenhar()}
+ }
+ anterior=now;requestAnimationFrame(animar);
+}
+const teste=new URLSearchParams(location.search).get('modo');
+if(['curva','frear','tropeco','queda','cansado'].includes(teste)){mode.value=teste;view.value=teste==='curva'?'0':'1.57';speed.value='.5'}
+resize();iniciar();desenhar();requestAnimationFrame(animar);
+</script></html>
