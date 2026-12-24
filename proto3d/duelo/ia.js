@@ -1,7 +1,7 @@
 // Adversário: não tem golpe pronto nem animação. Decide só para onde a mão vai e para onde a arma aponta, e para onde
 // os pés andam (o mesmo que o mouse e o teclado fazem para o jogador). O corpo, a força, a inércia e o choque são os
 // mesmos de qualquer homem (fisica.js). Golpes do Liechtenauer/Fiore: de cima dos dois lados, de lado, de baixo, ponta.
-import {V,Q,v3,q4} from './fisica.js?v=andar2';
+import {V,Q,v3,q4} from './fisica.js?v=ordem2';
 const {add,sub,sc,dot,len,nrm}=V;
 
 // preparo (onde a mão e a lâmina ficam antes) e golpe (por onde a mão passa e para onde a lâmina vai), no espaço do rumo
@@ -33,13 +33,13 @@ function miraArco(h,g,al,mF,t){
  // plano: contém a passagem (via) e a direção do alvo vista de onde as mãos vão bater; a cabeça passa pelo alvo e segue .7 rad
  const dT=nrm(sub(al,mF));let n=V.cross(g.via,dT);if(len(n)<.1)n=V.cross(g.prep.a,dT);n=nrm(n);
  let p=sub(g.prep.a,sc(n,dot(g.prep.a,n)));p=len(p)<.1?g.via:nrm(p);
- const ang=(a,b)=>Math.atan2(dot(V.cross(a,b),n),dot(a,b)),a1=ang(p,g.via),a2=ang(g.via,dT),tot=Math.abs(a1+a2)>.2?a1+a2+.7*Math.sign(a1+a2):a1+a2;
+ const ang=(a,b)=>Math.atan2(dot(V.cross(a,b),n),dot(a,b)),a1=ang(p,g.via),a2=ang(g.via,dT),tot=Math.abs(a1+a2)>.2?a1+a2+(h.arma.tipo==='acha'?.35:.7)*Math.sign(a1+a2):a1+a2;
  const q=q4(h.arma.b.rotation()),y=Q.rot(Q.yaw(-h.yawC),Q.rot(q,[0,1,0])),yp=sub(y,sc(n,dot(y,n))),sg=Math.sign(tot)||1;
- const sw=Math.max(0,ang(p,yp)*sg),u0=Math.min(1,t/.36),u=Math.max(Math.min(1,sw/Math.abs(tot)),u0*u0*(3-2*u0));   // as mãos levam a cabeça: vão no tempo delas
+ const sw=Math.max(-1.5,ang(p,yp)*sg),u0=Math.min(1,t/.36),u=Math.max(Math.min(1,Math.max(0,sw)/Math.abs(tot)),u0*u0*(3-2*u0));   // sw < 0: a arma ficou mais atrás que a armação pedida; a mira parte de onde ela está   // as mãos levam a cabeça: vão no tempo delas
  // as mãos acompanham o arco: sobem/abrem até a passagem (braços longos = raio grande) e só então puxam para baixo
  const mv=add(sc(add(g.prep.m,mF),.5),sc(nrm(g.via),.28)),m=u<.45?add(sc(g.prep.m,1-u/.45),sc(mv,u/.45)):add(sc(mv,1-(u-.45)/.55),sc(mF,(u-.45)/.55));
  // fora do plano (o braço torce a arma para o lado): a mira corrige a mais, como o punho que endireita o golpe
- const c=rotEixo(p,n,sg*Math.min(Math.abs(tot),sw+.9));
+ const c=rotEixo(p,n,sg*Math.min(Math.abs(tot),sw+(h.arma.tipo==='acha'?1.6:.9)));
  return{mira:nrm(sub(c,sc(n,dot(y,n)))),m}}
 // acha: haste longa (mãos no meio, ~1,2 kg na ponta a 0,7 m da mão da frente): armação menos às costas, cabeça mais alta
 const ACHA={};function paraAcha(g){if(!g.via)return g;if(ACHA[g.nome])return ACHA[g.nome];const k=.5;
@@ -47,6 +47,23 @@ const ACHA={};function paraAcha(g){if(!g.via)return g;if(ACHA[g.nome])return ACH
 const guardaDe=h=>pesada(h)?{m:h.arma.A.guarda.m,a:h.arma.A.guarda.d}:GUARDA;
 export {paraAcha};
 const pesada=h=>h.arma&&(h.arma.tipo==='malho'||h.arma.tipo==='acha');
+// jeito de cada golpe: quanto arma (carga: mais caminho para acelerar, mais energia, mais tempo à mostra), quanto do corpo
+// põe atrás (peso: braço estendido, passo, punho travado; lento para voltar), se chicoteia (força tarde, pico no fim do arco)
+// ou conduz (força constante, curto), e se puxa o gume (corte de arrasto, bom contra pano e carne, inútil contra malha).
+// Sai do espaço (aperto da multidão), da distância, da armadura dele, do fôlego e do medo de cada homem.
+function jeito(h,o,dist,al,ponta){
+ const ap=h.aperto||0,med=h.medo||0,fol=h.folego??1,arm=o.armadura||'nenhuma',perto=Math.max(0,Math.min(1,(al*.85-dist)/(al*.4)));
+ let carga=(.3+.7*Math.random())*(1-.75*ap)*(1-.6*perto)*(.45+.55*fol)*(1-.5*med);
+ let peso=Math.max(0,Math.min(1,(arm==='placa'?.85:arm==='malha'?.7:.45)+.35*(Math.random()-.5)))*(1-.5*ap)*(.5+.5*fol)*(1-.3*med);
+ const puxa=ponta?0:arm==='nenhuma'?(Math.random()<.6?.5+.5*Math.random():0):arm==='malha'?0:.25*Math.random();
+ return{carga,peso,chicote:!ponta&&carga>.45,puxa,trava:peso>.65||arm==='placa'&&!puxa}}
+// placa: gume não entra, procura a ponta; de perto não há braço para armar; de longe só a ponta alcança
+function escolhe(h,o,dist,al){const G_=pesada(h)?PESADOS:GOLPES,ks=Object.keys(G_),arm=o.armadura||'nenhuma';
+ const pP=arm==='placa'?.5:dist>al*1.05?.45:arm==='malha'?.25:.12;const k=Math.random()<pP?'ponta':ks.filter(x=>x!=='ponta')[Math.random()*(ks.length-1)|0];
+ const g=G_===PESADOS&&h.arma.tipo==='acha'?paraAcha(G_[k]):G_[k];return g}
+const alcanceDe=(al,J)=>al*(.78+.22*J.peso+.12*J.carga);
+// a armação na medida da carga: entre a guarda e a armação inteira (e um pouco além quando carrega tudo)
+function armacao(h,g,J){const Gd=guardaDe(h),K=.45+.75*J.carga;return{g,m:add(Gd.m,sc(sub(g.prep.m,Gd.m),K)),a:nrm(add(Gd.a,sc(sub(g.prep.a,Gd.a),K)))}}
 
 export function novaIA(h,o,{nivel=.6}={}){return{h,o,st:'guarda',t:0,esp:.5+Math.random(),golpe:null,nivel,lado:Math.random()<.5?1:-1,reac:0}}
 
@@ -61,32 +78,46 @@ export function aparo(h,o,am){const pl=local(h,am.pt),x=Math.max(-.35,Math.min(.
  // lâmina atravessada entre a ponta dele e a minha cabeça, inclinada para cima do lado de onde vem
  return{m:[x*.6,y-.05,.38],a:nrm([x>0?-.7:.7,.65,.35])}}
 
-export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;h.fio=ia.st==='prep'&&ia.golpe&&!ia.golpe.passo?sub(ia.golpe.golpe.a,ia.golpe.prep.a):null;   // já arma com o fio virado para o lado do golpe
+export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;h.olhar=(ia.st==='prep'||ia.st==='golpe')&&ia.golpe&&o&&o.b?v3(o.b[ia.golpe.alvo].translation()):null;h.fio=ia.st==='prep'&&ia.golpe&&!ia.golpe.passo?sub(ia.golpe.golpe.a,ia.golpe.prep.a):null;if(ia.st!=='golpe'){h.empenho=1;h.punho=1;h.trava=false}   // já arma com o fio virado para o lado do golpe
  if(h.caido>0){h.quer.vx=h.quer.vz=0;return}
  if(!o||o.caido>0&&o.consc<.25){h.alvoMao=GUARDA.m;h.mira=GUARDA.a;h.quer.vx=h.quer.vz=0;return}
  const po=v3(o.b.pelve.translation()),ph=v3(h.b.pelve.translation()),d=sub(po,ph);d[1]=0;const dist=len(d),dir=nrm(d);
  h.quer.yaw=Math.atan2(dir[0],dir[2]);h.alvo=o;
  // pés: fica na distância da arma, de lado de vez em quando; avança no golpe, recua depois
- const al=(h.arma&&h.arma.A.alc)||1.55,ideal=ia.st==='golpe'?al*.7:ia.st==='prep'?al*.85:al,lado=[dir[2],0,-dir[0]];
+ const al=(h.arma&&h.arma.A.alc)||1.55,ideal=ia.st==='golpe'?al*.7:ia.st==='prep'?al*.85:ia.plano?alcanceDe(al,ia.J)*.92:al,lado=[dir[2],0,-dir[0]];
  let v=sc(dir,Math.max(-1,Math.min(1,(dist-ideal)*1.6)));
  if(ia.st==='guarda'&&dist<al+.65)v=add(v,sc(lado,.35*ia.lado*Math.sin(ia.t*.7)));
- if(ia.golpe&&ia.st==='golpe')v=add(v,sc(dir,ia.golpe.passo?.8:.5));   // todo golpe entra com o passo
+ if(ia.golpe&&ia.st==='golpe')v=add(v,sc(dir,ia.golpe.passo?.8:.2+.5*ia.J.peso));   // todo golpe entra com o passo
  h.quer.vx=v[0];h.quer.vz=v[2];
  // defesa primeiro (com o tempo de reação)
  const am=ia.st!=='golpe'?ameaca(h,o):null;
- if(am){ia.reac+=dt;if(ia.reac>.18-.08*ia.nivel){const p=aparo(h,o,am);h.alvoMao=p.m;h.mira=p.a;ia.st='apara';ia.t=0}return}else ia.reac=0;
+ if(am){ia.reac+=dt;if(ia.reac>.18-.08*ia.nivel){const p=aparo(h,o,am);h.alvoMao=p.m;h.mira=p.a;ia.st='apara';ia.t=0;ia.plano=0}return}else ia.reac=0;
  if(ia.st==='apara'&&ia.t>.35){ia.st='guarda';ia.t=0;ia.esp=.2+Math.random()*.5}
  if(ia.st==='guarda'){const Gd=guardaDe(h);h.alvoMao=Gd.m;h.mira=Gd.a;
-  if(ia.t>ia.esp&&dist<al+.35){const G_=pesada(h)?PESADOS:GOLPES,ks=Object.keys(G_),k=ks[Math.random()*ks.length|0];ia.golpe=G_===PESADOS&&h.arma.tipo==='acha'?paraAcha(G_[k]):G_[k];ia.st='prep';ia.t=0}}
- else if(ia.st==='prep'){h.alvoMao=ia.golpe.prep.m;h.mira=ia.golpe.prep.a;if(pesada(h)){// só solta quando a cabeça já está atrás (ou cansou de esperar)
-   const q=q4(h.arma.b.rotation()),y=Q.rot(Q.yaw(-h.yawC),Q.rot(q,[0,1,0]));if(ia.t>.3&&dot(y,nrm(ia.golpe.prep.a))>.8||ia.t>.75){ia.st='golpe';ia.t=0}}
-  else if(ia.t>.32){ia.st='golpe';ia.t=0}}
+  // decide o golpe antes e entra na distância dele: golpe leve e curto só de perto; pesado e carregado alcança mais
+  if(ia.t>ia.esp&&dist<al+.7){if(!ia.plano){ia.golpe=escolhe(h,o,dist,al);ia.J=jeito(h,o,dist,al,!ia.golpe.via&&ia.golpe.passo);ia.pr=armacao(h,ia.golpe,ia.J);ia.plano=1}
+   if(dist<alcanceDe(al,ia.J)+.12||ia.t>ia.esp+1.5){ia.plano=0;ia.st='prep';ia.t=0}}}
+ else if(ia.st==='prep'){if(!ia.J||!ia.pr||ia.pr.g!==ia.golpe){ia.J=ia.J&&ia.J.fixo?ia.J:jeito(h,o,dist,al,!ia.golpe.via&&ia.golpe.passo);ia.pr=armacao(h,ia.golpe,ia.J)}if(!ia.pr)ia.pr=armacao(h,ia.golpe,ia.J);const pr=ia.pr,c=ia.J.carga;h.alvoMao=pr.m;h.mira=pr.a;if(pesada(h)){// só solta quando a cabeça já está atrás (ou cansou de esperar)
+   const q=q4(h.arma.b.rotation()),y=Q.rot(Q.yaw(-h.yawC),Q.rot(q,[0,1,0]));if(ia.t>.2+.15*c&&dot(y,pr.a)>.8||ia.t>.5+.35*c){ia.st='golpe';ia.t=0}}
+  else if(ia.t>.2+.22*c){ia.st='golpe';ia.t=0}}
  else if(ia.st==='golpe'){// a mão passa pelo alvo (cabeça ou peito dele, no espaço do meu rumo) e segue além
-  const g=ia.golpe,alvoW=v3(o.b[g.alvo].translation()),al=local(h,alvoW),m=g.golpe.m.slice();
-  m[0]+=Math.max(-.2,Math.min(.2,al[0]*.3));m[1]+=Math.max(-.2,Math.min(.2,(al[1]-1.4)*.4));m[2]=Math.max(m[2],.6);   // braços estendidos para ele
+  const g=ia.golpe,J=ia.J,alvoW=v3(o.b[g.alvo].translation()),al=local(h,alvoW),m=g.golpe.m.slice();
+  m[0]+=Math.max(-.2,Math.min(.2,al[0]*.3));m[1]+=Math.max(-.2,Math.min(.2,(al[1]-1.4)*.4));m[2]=Math.max(m[2],.55+.1*J.peso);   // braços estendidos para ele
   // primeira metade: a lâmina aponta para o alvo (a mão vai até lá); depois segue a direção do golpe (passa através)
   const P_=pesada(h),tu=P_?.3:.2,u=Math.min(1,ia.t/tu),ab=nrm(sub(al,m)),mi=nrm(add(sc(ab,1-u),sc(g.golpe.a,u+.2)));
-  if(P_&&g.via){const r=miraArco(h,g,al,m,ia.t);h.alvoMao=r.m;h.mira=r.mira}else{h.alvoMao=m;h.mira=mi}if(ia.t>(P_?.55:.38)){ia.st='volta';ia.t=0}}
- else if(ia.st==='volta'){const Gd=guardaDe(h);h.alvoMao=Gd.m;h.mira=Gd.a;if(ia.t>.35){ia.st='guarda';ia.t=0;ia.esp=.4+Math.random()*(1.4-ia.nivel)}}
+  const T=P_?.48+.12*J.peso:.3+.1*J.peso,uT=Math.min(1,ia.t/T);
+  // corte de arrasto: na segunda metade as mãos recolhem para trás ao longo do gume (serra), em vez de só empurrar
+  if(J.puxa&&!P_)m[2]-=.4*J.puxa*Math.max(0,uT-.35);
+  if(P_&&g.via){const r=miraArco(h,g,al,m,ia.t);h.alvoMao=r.m;h.mira=r.mira}else{h.alvoMao=m;h.mira=mi}
+  // chicote: braço solto no começo (o corpo gira primeiro e leva), força toda no fim; conduzido: força igual do começo ao fim
+  h.empenho=(.6+.4*J.peso)*(J.chicote?(uT<.35?.55:1):.85);h.punho=J.trava?1.5:J.chicote?.7:1;h.trava=J.trava;
+  if(ia.t>T){ia.st='volta';ia.t=0}}
+ else if(ia.st==='volta'){// recuperação: a arma passou do alvo e segue no embalo; mão e lâmina voltam à guarda por um caminho
+  // suave a partir de onde estão (não um salto de mola), mais devagar com arma pesada
+  const Gd=guardaDe(h),J=ia.J||{peso:.5,carga:.5},T_=(pesada(h)?.28:.22)+.2*J.peso+.1*J.carga;   // golpe pesado e carregado: mais tempo exposto depois
+  if(ia.t<=dt*1.5||!ia.vde){const md=h.b.maoD.translation(),q=q4(h.arma?h.arma.b.rotation():h.b.maoD.rotation());
+   ia.vde={m:local(h,[md.x,md.y,md.z]),a:h.arma?Q.rot(Q.yaw(-h.yawC),Q.rot(q,[0,1,0])):Gd.a}}
+  const u=Math.min(1,ia.t/T_),w=u*u*(3-2*u);h.alvoMao=add(sc(ia.vde.m,1-w),sc(Gd.m,w));h.mira=nrm(add(sc(ia.vde.a,1-w),sc(Gd.a,w)));
+  if(ia.t>T_+.05){ia.vde=null;ia.J=null;ia.st='guarda';ia.t=0;ia.esp=.4+Math.random()*(1.4-ia.nivel)}}
 }
 export {pontaDe,velPonta,local};
