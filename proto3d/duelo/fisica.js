@@ -72,7 +72,7 @@ export const ARMAS={
  // medidas iguais às armas desenhadas no Hoste (corpo.js): osso = ponto da arma (do pomo/conto) onde fica a origem do osso
  // do desenho; alc = distância de luta; uma = só a mão direita segura
  espada:{nome:'espada longa',guarda:{m:[-.04,1.12,.36],d:[0,.75,.66]},m:1.42,L:1.085,peg:[.06,.2],cm:.3,col:[{f:['b',.012,.1,.012],y:.125},{f:['b',.1,.012,.015],y:.285,guarda:1},{f:['b',.022,.39,.004],y:.695,gume:1}],ponta:1.085,osso:.225,alc:1.5,Emax:160},
- acha:{nome:'acha de armas',guarda:{m:[-.04,1.12,.42],d:[-.26,.5,.83]},m:2.5,L:1.75,peg:[.55,1.05],cm:1.15,col:[{f:['c',.7,.018],y:.85},{f:['b',.02,.1,.06],y:1.63,gume:1,cabeca:1},{f:['b',.012,.06,.02],y:1.72,ponta:1}],ponta:1.75,osso:.13,alc:1.7,Emax:260},
+ acha:{nome:'acha de armas',guarda:{m:[-.04,1.12,.42],d:[-.26,.5,.83]},m:2.5,L:1.75,peg:[.55,1.05],cm:1.15,col:[{f:['c',.7,.018],y:.85},{f:['b',.02,.1,.06],y:1.63,gume:1,cabeca:1},{f:['b',.012,.06,.02],y:1.72,ponta:1}],ponta:1.75,osso:.13,alc:1.5,Emax:260},
  adaga:{nome:'adaga rondel',guarda:{m:[-.12,1.15,.36],d:[0,.25,.97]},m:.35,L:.44,peg:[0,.09],uma:1,cm:.16,col:[{f:['b',.012,.05,.012],y:.06},{f:['b',.035,.008,.035],y:.13,guarda:1},{f:['b',.011,.15,.004],y:.29,ponta:1}],ponta:.44,osso:.09,alc:.95,Emax:110},
  malho:{nome:'malho',guarda:{m:[-.1,1.12,.38],d:[-.2,.7,.6]},m:2.2,L:1.06,peg:[.05,.35],cm:.85,col:[{f:['c',.45,.018],y:.47},{f:['b',.05,.08,.065],y:.98,cabeca:1}],ponta:1.06,osso:0,alc:1.4,Emax:240},
 };

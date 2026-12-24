@@ -1367,7 +1367,7 @@ function fimLuta(m,dt){if(P.fimLuta===false)return false;let di=99;for(const f o
 function levantaSenta(m){m.senta=false;m.trans={from:poseDe(m),t:0,dur:.8};const a=m.armaChao;   // pega a acha de volta
  if(m.larga&&a&&m.soltouAcha&&hyp(a.x-m.x,a.z-m.z)<1.8){m.larga=false;m.armaChao=null;m.soltouAcha=false;m.st='guarda';m.az=0;m.el=OMBRO;m.ext=0;m.waz=m.wel=m.vext=0}}
 // puxar o amigo ferido para trás: às vezes, quem não está em contato agarra pela gola e arrasta de costas para longe da linha
-function procuraResgate(m,dt){if(P.resgate===false||m.fis||m.flee||m.mata||m.ajoelha||m.fear>.7||m.stam<.25||m.fBraco<.4||m.arq&&m.arqFase==='atira')return false;
+function procuraResgate(m,dt){if(P.resgate===false||m.fis&&!P.fisVisao||m.flee||m.mata||m.ajoelha||m.fear>.7||m.stam<.25||m.fBraco<.4||m.arq&&m.arqFase==='atira')return false;
  if(m.resCd>0){m.resCd-=dt;return false}const q=(m.quieto||0)>2;if(Math.random()>dt*(q?.6:.08))return false;let ini=null,di=99;
  for(const f of (m.nbi||m.nb))if(f.team!==m.team&&!f.down){const d=hyp(f.x-m.x,f.z-m.z);if(d<di){di=d;ini=f}}
  if(ini&&di<1.8)return false;
@@ -1377,7 +1377,7 @@ function procuraResgate(m,dt){if(P.resgate===false||m.fis||m.flee||m.mata||m.ajo
  if(!best)return false;m.resgata=best;best.puxadoPor=m;m.f0=[best.x,best.z];m.resT=0;m.res0=[m.x,m.z];m.resIni=ini;stats.resgates=(stats.resgates||0)+1;return true}
 function soltaResgate(m){const f=m.resgata;soltaGola(m);if(f){f.puxadoPor=null;const d=hyp(f.x-m.f0[0],f.z-m.f0[1]);if(d>1.5)stats.resgatados=(stats.resgatados||0)+1}m.resgata=null;m.resCd=10+Math.random()*10}
 function vontadeResgate(m){const f=m.resgata,ini=m.resIni;m.obj='puxa o amigo ferido para trás';
- if(m.down||m.fis||m.flee||f.chao==='morto'||f.chao==='levanta'||!f.down||f.matador||(m.pux?m.pux.t>7:m.resT>6)||hyp(m.x-m.res0[0],m.z-m.res0[1])>4.5){soltaResgate(m);return[0,0]}
+ if(m.down||m.fis&&!P.fisVisao||m.flee||f.chao==='morto'||f.chao==='levanta'||!f.down||f.matador||(m.pux?m.pux.t>7:m.resT>6)||hyp(m.x-m.res0[0],m.z-m.res0[1])>4.5){soltaResgate(m);return[0,0]}
  if(!m.pux){const h=pontoCaido(f,.8),dx=h[0]-m.x,dz=h[2]-m.z,dh=hyp(dx,dz)||1,k=Math.max(-.5,Math.min(1.2,(dh-.5)*3));return[dx/dh*k,dz/dh*k]}
  if(m.pux.u<1)return[0,0];                                                              // primeiro a mão fecha na roupa, depois puxa
  // já tem a gola: anda de costas, para longe do inimigo

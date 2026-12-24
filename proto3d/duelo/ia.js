@@ -1,7 +1,7 @@
 // Adversário: não tem golpe pronto nem animação. Decide só para onde a mão vai e para onde a arma aponta, e para onde
 // os pés andam (o mesmo que o mouse e o teclado fazem para o jogador). O corpo, a força, a inércia e o choque são os
 // mesmos de qualquer homem (fisica.js). Golpes do Liechtenauer/Fiore: de cima dos dois lados, de lado, de baixo, ponta.
-import {V,Q,v3,q4} from './fisica.js?v=ordem2';
+import {V,Q,v3,q4} from './fisica.js?v=visao2';
 const {add,sub,sc,dot,len,nrm}=V;
 
 // preparo (onde a mão e a lâmina ficam antes) e golpe (por onde a mão passa e para onde a lâmina vai), no espaço do rumo
@@ -63,7 +63,7 @@ function escolhe(h,o,dist,al){const G_=pesada(h)?PESADOS:GOLPES,ks=Object.keys(G
  const g=G_===PESADOS&&h.arma.tipo==='acha'?paraAcha(G_[k]):G_[k];return g}
 const alcanceDe=(al,J)=>al*(.78+.22*J.peso+.12*J.carga);
 // a armação na medida da carga: entre a guarda e a armação inteira (e um pouco além quando carrega tudo)
-function armacao(h,g,J){const Gd=guardaDe(h),K=.45+.75*J.carga;return{g,m:add(Gd.m,sc(sub(g.prep.m,Gd.m),K)),a:nrm(add(Gd.a,sc(sub(g.prep.a,Gd.a),K)))}}
+function armacao(h,g,J){const Gd=guardaDe(h),K=pesada(h)?.85+.35*J.carga:.45+.75*J.carga;return{g,m:add(Gd.m,sc(sub(g.prep.m,Gd.m),K)),a:nrm(add(Gd.a,sc(sub(g.prep.a,Gd.a),K)))}}   // arma pesada na ponta só embala armada às costas: a carga muda pouco a armação
 
 export function novaIA(h,o,{nivel=.6}={}){return{h,o,st:'guarda',t:0,esp:.5+Math.random(),golpe:null,nivel,lado:Math.random()<.5?1:-1,reac:0}}
 
@@ -110,7 +110,7 @@ export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;h.olhar=(ia.st==='pr
   if(J.puxa&&!P_)m[2]-=.4*J.puxa*Math.max(0,uT-.35);
   if(P_&&g.via){const r=miraArco(h,g,al,m,ia.t);h.alvoMao=r.m;h.mira=r.mira}else{h.alvoMao=m;h.mira=mi}
   // chicote: braço solto no começo (o corpo gira primeiro e leva), força toda no fim; conduzido: força igual do começo ao fim
-  h.empenho=(.6+.4*J.peso)*(J.chicote?(uT<.35?.55:1):.85);h.punho=J.trava?1.5:J.chicote?.7:1;h.trava=J.trava;
+  h.empenho=P_?(J.chicote&&uT<.25?.8:1):(.6+.4*J.peso)*(J.chicote?(uT<.35?.55:1):.85);h.punho=J.trava?1.5:J.chicote?.7:1;h.trava=J.trava;
   if(ia.t>T){ia.st='volta';ia.t=0}}
  else if(ia.st==='volta'){// recuperação: a arma passou do alvo e segue no embalo; mão e lâmina voltam à guarda por um caminho
   // suave a partir de onde estão (não um salto de mola), mais devagar com arma pesada
