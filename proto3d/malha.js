@@ -6,7 +6,7 @@
 // Camadas: 0 sempre · 1 corpo sob a armadura · 2 armadura · 3 cabelo · 7 cabelo comprido · 4 barba · 8 barba cheia
 //          6 elmo · 9 rosto (some sob o elmo fechado)
 // Materiais: 0 aço 1 ferro escuro 2 cor do lado 3 madeira 4 preto 5 2ª cor do lado 6 pele 7 cabelo 8 camisa 9 calça 10 couro
-const PAI={1:1,2:1,13:2,14:13,3:14,15:13,16:13,4:15,5:4,6:16,7:6,8:1,9:8,10:1,11:10,17:9,18:11,12:12,19:19,20:20};
+const PAI={1:1,2:1,13:2,14:13,3:14,15:13,16:13,4:15,5:4,6:16,7:6,8:1,9:8,10:1,11:10,17:9,18:11,12:12,19:19,20:20,23:23,24:24};
 const VM=[],IM=[];
 const REST=bake(pose({ls:.08,rs:-.08})).M;
 function paiDe(b,p){const q=PAI[b];if(q===b)return p;return M4.p(M4.inv(REST[q]),M4.p(REST[b],p))}
@@ -41,6 +41,7 @@ function lamina(b,an){const tri=(p,q,r,c)=>{let n=crs(sub(q,p),sub(r,p));if(len(
  const anel=([y,l,e])=>[[l,y,0],[0,y,e],[-l,y,0],[0,y,-e]];
  for(let i=0;i<an.length-1;i++){const A=anel(an[i]),B=anel(an[i+1]),c=[0,(an[i][0]+an[i+1][0])/2,0];for(let k=0;k<4;k++){const j=(k+1)%4;tri(A[k],B[k],B[j],c);tri(A[k],B[j],A[j],c)}}}
 const LAMINA={19:[[.08,.0235,.0065],[.45,.0195,.006],[.7,.0135,.005],[.79,.0085,.004],[.86,0,0]],   // espada de estocada e corte (Oakeshott XV/XVIII, c. 1400): ponta aguda
+ 23:[[2.04,.006,.008],[2.09,.024,.0075],[2.16,.021,.0065],[2.24,.012,.0045],[2.3,0,0]],                       // ponta de lança em folha, com nervura
  20:[[.05,.0115,.009],[.22,.0085,.007],[.31,.005,.0045],[.35,0,0]]};                                 // adaga rondel: quase uma sovela
 // 1) longe: as caixas de sempre (índices 0..IM_LOD)
 for(const bx of ESS)caixa(bx,0);
@@ -149,7 +150,11 @@ for(const bx of ESS.concat(DET)){
  const [b,m]=bx;
  if(b===12&&m===0&&bx[3]===1.38){
   prim(12,0,0,[[0,.023,.055,1.38],[.084,.015,.065,1.38],[.161,.009,.139,1.38],[.181,.003,.094,1.38]],'z',6);
- }else if((b===19&&bx[3]===.47)||(b===20&&bx[3]===.2))lamina(b,LAMINA[b]);   // a caixa continua só para o desenho de massa.html
+ }else if((b===19&&bx[3]===.47)||(b===20&&bx[3]===.2)||(b===23&&m===0))lamina(b,LAMINA[b]);   // a caixa continua só para o desenho de massa.html
+ else if(b===23)prim(23,m,0,m===3?[[.15,.013,.013],[1.1,.0135,.0135],[2,.011,.011]]:bx[3]<1?[[0,.001,.001],[.13,.011,.011],[.2,.016,.016]]:[[1.97,.013,.013],[2.06,.011,.011]],'y',8);
+ else if(b===24){   // tigela de madeira coberta com a cor do lado, aro largo e, por trás, a braçadeira e a alça
+  prim(24,2,0,[[-.005,.4,.4],[.03,.345,.345],[.058,.2,.2],[.066,.002,.002]],'z',28);prim(24,5,0,[[-.04,.44,.44],[-.028,.45,.45],[-.012,.44,.44],[.002,.39,.39]],'z',28);
+  prim(24,3,0,[[-.043,.43,.43],[-.038,.43,.43]],'z',28);caixa([24,10,-.02,0,-.06,.05,.16,.03],0);caixa([24,10,-.36,0,-.06,.03,.14,.025],0)}
  else if(b===12||b===19||b===20||b===21||b===22)caixa(bx,0);
 }
 }

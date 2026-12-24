@@ -11,7 +11,7 @@ Responder em português do Brasil, direto. O `CLAUDE.md` descreve o jogo 2D (`js
 - Nada sincronizado ou repetido (quedas, golpes, andar). Sangue parece sangue na terra.
 
 ## Branches
-`claude/project-thread-09bhwe` reúne todos os branches da caixa de areia 3D até 24/12/2026; os outros `claude/project-thread-*` com `proto3d/` já estão contidos nele. `main` ainda não tem a caixa de areia. Ficaram de fora os branches antigos só do jogo 2D (`7cvknt`, `05zpx5`, `uvogee`, `zs7hvq`, `ntwtvk`). Antes de mexer: `git fetch` e merge; nunca force push.
+`main` reúne todos os branches da caixa de areia 3D até 24/12/2026; os `claude/project-thread-*` com `proto3d/` dessa data já estão contidos nele. Partir de `main`. Ficaram de fora os branches antigos só do jogo 2D (`7cvknt`, `05zpx5`, `uvogee`, `zs7hvq`, `ntwtvk`). Antes de mexer: `git fetch` e merge; nunca force push.
 
 ## Rodar
 Na raiz, `python3 -m http.server 8765` e abrir `http://localhost:8765/proto3d/`. Sem compilação nem dependências.
@@ -43,6 +43,6 @@ Na raiz, `python3 -m http.server 8765` e abrir `http://localhost:8765/proto3d/`.
 ## Pendente
 - No chão, cotovelo, joelho ou pé do corpo físico às vezes salta 20 a 40 cm num passo.
 - Fabricio ainda não avaliou: golpe de corpo inteiro com espada e adaga, troca do corpo leve para o físico, quedas e levantar, olhar de quem foge, comandos de grupo.
-- Não há escudos nem lanças: Parede é ombro a ombro e Falange não supera Defender.
+- Lança e escudo (hoplita): só a ordem Falange e a composição "Lança e escudo" armam alguém com eles. A cabeça fica sem proteção e o flanco da linha é o ponto fraco. Parede continua ombro a ombro, com a arma que cada um tem.
 - Desempenho: com 500 homens a simulação é o gargalo, não a GPU. O corpo físico só cabe em parte dos homens na tela.
 - Disciplina: na bateria histórica a profundidade da formação ainda vira só reserva.

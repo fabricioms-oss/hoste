@@ -40,14 +40,19 @@ const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4){
 // ossos: 0 raiz 1 pelve 2 lombar/abdome 3 cabeça 4 braçoD 5 antebraçoD 6 braçoE 7 antebraçoE 8 coxaD 9 canelaD 10 coxaE 11 canelaE 12 acha
 //        13 tórax 14 pescoço 15 clavícula D 16 clavícula E 17 pé D 18 pé E 19 espada 20 adaga rondel
 const SGL=32;   // texels por homem na textura de feridas (6 feridas × 4 + 8 respingos)
-const NB=23, LA=0.29, LB=0.29, GRIP2=0.55, LC=0.45, LS=0.45;
+const NB=25, LA=0.29, LB=0.29, GRIP2=0.55, LC=0.45, LS=0.45;
+// lança de hoplita (osso 23, y do conto para a ponta) e áspide, o escudo redondo (osso 24: y para cima, z para fora). O escudo é preso ao
+// antebraço esquerdo: o cotovelo passa pela braçadeira do centro (porpax) e a mão segura a alça da borda (antilabe). n = para onde ele deve olhar.
+const ESC_R=.45,POLO_ESC=[.75,-.55,.55];
+function escudoNoBraco(B,n){const e=[B[4],B[5],B[6]],z=ortho(n,e,[B[8],B[9],B[10]]),x=nrm(sub(e,sc(z,dot(e,z)))),y=crs(z,x);
+ return M4.B(x,y,z,add(add([B[12],B[13],B[14]],sc(e,-.05)),sc(z,.085)))}
 const BASE={toca:null,obliquo:0,clavicula:0,cabecaLateral:0,px:0,fpR:null,fpL:null,fyR:0,fyL:0,gap:0,troca:0,pv:1,roll:0,rz:0,sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
 const GUARD={};
 const PORT={g:[-.12,.1,.22],d:nrm([.15,.95,.25]),e:[0,0,1]};
 // a pose nasce sempre com a mesma forma (mesmos campos de BASE, na mesma ordem): leitura direta, sem dicionário.
 const G_D=BASE.d,U=undefined;
 function poseNova(){return{toca:null,obliquo:0,clavicula:0,cabecaLateral:0,px:0,fpR:null,fpL:null,fyR:0,fyL:0,gap:0,troca:0,pv:1,roll:0,rz:0,sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:G_D.slice(),e:[0,0,1],
- semAcha:U,semEspada:U,semAdaga:U,temMalho:U,ombrosResp:U,naHaste:U,noChao:U,protegerTorax:U,ladoOmbro:U,reacaoOmbro:U,piso:U,ml:U,ced:U,arco:U}}
+ semAcha:U,semEspada:U,semAdaga:U,temMalho:U,ombrosResp:U,naHaste:U,noChao:U,protegerTorax:U,ladoOmbro:U,reacaoOmbro:U,piso:U,ml:U,ced:U,arco:U,lc:U,es:U}}
 function pose(o){const p=poseNova();for(const k in o)p[k]=Array.isArray(o[k])?o[k].slice():o[k];p.d=nrm(p.d);return p}
 function lerpPose(a,b,u){const o={};for(const k in a){o[k]=Array.isArray(a[k])?a[k].map((x,i)=>x+(b[k][i]-x)*u):a[k]===undefined?b[k]:a[k]+(b[k]-a[k])*u}o.d=nrm(o.d);return o}
 function sample(keys,t){let i=0;while(i<keys.length-2&&t>keys[i+1][0])i++;const[t0,a]=keys[i],[t1,b]=keys[i+1];
@@ -113,7 +118,7 @@ function cedeOssos(M,ced,P){
  const alt=[0,pos(14)[1],M4.p(M[3],[0,.2,0])[1],pos(5)[1],M4.p(M[5],[0,-LB,0])[1],pos(7)[1],M4.p(M[7],[0,-LB,0])[1],pos(9)[1],M4.p(M[9],[0,-LS,0])[1],pos(11)[1],M4.p(M[11],[0,-LS,0])[1]];
  // 11 = quanto o tronco rola no próprio eixo; as pontas dos membros voltam à altura delas logo abaixo
  if(ced[11]){const O=pos(1),e=nrm(sub(pos(14),O)),co=Math.cos(ced[11]),si=Math.sin(ced[11]),R=w=>add(add(sc(w,co),sc(crs(e,w),si)),sc(e,dot(e,w)*(1-co)));
-  for(let b=1;b<NB;b++){if(b===12||b===19&&P.sw||b===20&&P.dg||b===21&&P.ml||!M[b])continue;const B=M[b].slice(),q=add(O,R(sub(pos(b),O)));
+  for(let b=1;b<NB;b++){if(b===12||b>=23||b===19&&P.sw||b===20&&P.dg||b===21&&P.ml||!M[b])continue;const B=M[b].slice(),q=add(O,R(sub(pos(b),O)));
    for(const j of[0,4,8]){const w=R([B[j],B[j+1],B[j+2]]);B[j]=w[0];B[j+1]=w[1];B[j+2]=w[2]}B[12]=q[0];B[13]=q[1];B[14]=q[2];M[b]=B}}
  const pel=pos(1),abd=pos(2),tor=pos(13),nuca=pos(14),cab=pos(3),topo=M4.p(M[3],[0,.2,0]);
  // leva os ossos bs junto: o ponto O vai para N e a direção u vira v (mesmo comprimento). Devolve o mapa de pontos.
@@ -283,9 +288,9 @@ function bake(P){
  const um=(A,b,bain)=>{if(A){const Dd=nrm(A.d),Zz=ortho(A.e||[0,1,0],Dd,[0,0,1]);M[b]=M4.B(crs(Dd,Zz),Dd,Zz,A.g)}else M[b]=M4.mulA(pel,M4.TR(bain[0],bain[1],bain[2],M4.RX(Math.PI)))};
  // a arma vai com a mão direita: se o braço não chega ao ponto pedido, é a arma que fica na mão, nunca solta no ar
  const tq=P.troca||0;   // troca: 0 = mão direita atrás, 1 = esquerda atrás (deslizam uma pela outra)
- const mD=al=>{[M[4],M[5]]=arm(-1,al,[-.35,-.85,-.25],15)},mE=al=>{[M[6],M[7]]=arm(1,al,[.35,-.85,-.25],16)};
+ const mD=al=>{[M[4],M[5]]=arm(-1,al,[-.35,-.85,-.25],15)},mE=al=>{[M[6],M[7]]=arm(1,al,P.es&&P.es.n?POLO_ESC:[.35,-.85,-.25],16)};
  mD(P.hRb||(P.hR?M4.p(tor,P.hR):add(G,sc(D,g2*tq))));
- let naMao=null;if(P.hRb&&(P.sw||P.dg||P.ml))naMao=sub(M4.p(M[5],[0,-LB,0]),P.hRb);
+ let naMao=null;if(P.hRb&&(P.sw||P.dg||P.ml||P.lc))naMao=sub(M4.p(M[5],[0,-LB,0]),P.hRb);
  mE(P.hLb?(naMao&&P.naHaste?add(P.hLb,naMao):P.hLb):(P.hL?M4.p(tor,P.hL):add(G,sc(D,g2*(1-tq)))));
  // a esquerda não alcançou o cabo: a arma e a direita vêm até ela
  if(naMao&&P.naHaste){let falta=sub(M4.p(M[7],[0,-LB,0]),add(P.hLb,naMao));const lf=len(falta);if(lf>.015){if(lf>.15)falta=sc(falta,.15/lf);mD(add(add(P.hRb,naMao),falta));naMao=sub(M4.p(M[5],[0,-LB,0]),P.hRb);mE(add(P.hLb,naMao))}}
@@ -293,10 +298,11 @@ function bake(P){
  if(P.toca&&P.toca.some(t=>t.lado<0&&(t.b===6||t.b===7)))mD(P.hRb||(P.hR?M4.p(tor,P.hR):add(G,sc(D,g2*tq))));
  const vai=A=>A&&naMao?{g:add(A.g,naMao),d:A.d,e:A.e}:A;
  // a lâmina da espada é larga em X: o fio (e) vai no X do osso, não no Z
- const sw=vai(P.sw);um(sw&&{g:sw.g,d:sw.d,e:crs(sw.e||[0,1,0],sw.d)},19,[.24,.1,-.04]);um(vai(P.dg),20,[-.22,.07,.02]);um(vai(P.ml),21,[.05,-.3,-.2]);um(P.arco,22,[0,0,-.18]);
+ const sw=vai(P.sw);um(sw&&{g:sw.g,d:sw.d,e:crs(sw.e||[0,1,0],sw.d)},19,[.24,.1,-.04]);um(vai(P.dg),20,[-.22,.07,.02]);um(vai(P.ml),21,[.05,-.3,-.2]);um(P.arco,22,[0,0,-.18]);um(vai(P.lc),23,[0,0,-.18]);
+ M[24]=P.es?P.es.m||escudoNoBraco(M[7],P.es.n):M[7];
  if(P.ced)cedeOssos(M,P.ced,P);
  // arma que o homem não carrega: some do desenho (escala zero); a física continua sem ela
- const Z0=BAKE_Z0,esc=[];if(P.semAcha)esc[12]=1;if(!P.ml&&!P.temMalho)esc[21]=1;if(P.semEspada)esc[19]=1;if(P.semAdaga)esc[20]=1;if(!P.arco)esc[22]=1;
+ const Z0=BAKE_Z0,esc=[];if(P.semAcha)esc[12]=1;if(!P.ml&&!P.temMalho)esc[21]=1;if(P.semEspada)esc[19]=1;if(P.semAdaga)esc[20]=1;if(!P.arco)esc[22]=1;if(!P.lc)esc[23]=1;if(!P.es)esc[24]=1;
  const mdl=M.map((m,b)=>esc[b]?Z0:m);   // matrizes no espaço do homem, prontas para a GPU (sem multiplicar pela pelve lá)
  if(!P.sw&&!esc[19])mdl[19]=M4.mulA(M[1],bainhaVisual[0]);
  if(!P.dg&&!esc[20])mdl[20]=M4.mulA(M[1],bainhaVisual[1]);
@@ -325,6 +331,7 @@ const DET=[[13,2,-.23,.25,0,.16,.13,.22],[13,2,.23,.25,0,.16,.13,.22],[3,4,0,.14
  [12,1,0,1.38,-.06,.05,.06,.08],[12,0,0,1.6,0,.03,.2,.03],[12,1,0,-.13,0,.03,.07,.03],
  // espada de armar (lâmina ~0,78 m) e adaga rondel (lâmina ~0,3 m); bainhas na pelve: espada à esquerda, adaga à direita
  [19,0,0,.47,0,.045,.78,.012],[19,1,0,.06,0,.2,.025,.03],[19,4,0,-.08,0,.03,.2,.03],[19,1,0,-.2,0,.05,.045,.05],
+ [23,3,0,1.09,0,.027,1.88,.027],[23,0,0,2.16,0,.044,.28,.014],[23,1,0,.08,0,.022,.16,.022],[23,1,0,2.02,0,.034,.07,.034],[24,2,0,0,0,.8,.8,.07],
  [22,3,0,0,0,.035,1.75,.05],[22,4,0,0,-.07,.006,1.7,.006],
  [21,3,0,.5,0,.035,1.0,.035],[21,1,0,.98,0,.1,.16,.13],[21,1,0,.02,0,.045,.04,.045],
  [20,0,0,.2,0,.022,.3,.022],[20,1,0,.04,0,.07,.015,.07],[20,3,0,-.03,0,.025,.1,.025],[20,1,0,-.09,0,.06,.015,.06],

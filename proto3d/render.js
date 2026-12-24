@@ -50,7 +50,7 @@ uniform highp sampler2D uB;uniform mat4 uVP;uniform vec3 uL;uniform vec3 uMat[11
 uniform vec3 uPele[4];uniform vec3 uCab[6];uniform vec3 uCam[4];uniform vec3 uCal[6];flat out vec3 vC;out vec3 vN;flat out float vM;out vec3 vWp;out vec3 vLocal;flat out int vDesign;
 uniform highp sampler2D uOld;
 uniform vec2 uShutter;uniform float uPrev;
-out vec2 vMotion;out vec3 vR;out vec3 vB;flat out ivec4 vG;flat out vec3 vSj;uniform mat4 uRest[23];
+out vec2 vMotion;out vec3 vR;out vec3 vB;flat out ivec4 vG;flat out vec3 vSj;uniform mat4 uRest[25];
 mat4 bone(highp sampler2D uB,int f,int b){int x=b*3;return transpose(mat4(texelFetch(uB,ivec2(x,f),0),texelFetch(uB,ivec2(x+1,f),0),texelFetch(uB,ivec2(x+2,f),0),vec4(0,0,0,1)));}
 float hs(uint s,uint k){uint h=s*747796405u+k*2891336453u+12345u;h^=h>>16;h*=2246822519u;h^=h>>13;h*=3266489917u;h^=h>>16;return float(h&65535u)/65535.;}
 // forma do corpo por soldado: largura do tronco, barriga, músculo dos membros (só o desenho; a física segue as caixas)
@@ -114,14 +114,14 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  float sv=rg>=0?float((ib>>(4+3*rg))&7)/7.:0.;int pal=(ib>>22)&3;
  // sangue: a mancha é pintada por pixel, no corpo em repouso (não estica com a pose); aqui só vão o lugar e o material
  vR=(uRest[b]*vec4(aP,1.)).xyz;vB=aP;
- bool lam=(b==12&&aP.y>1.15)||b==19||b==20||(b==21&&aP.y>.85);
+ bool lam=(b==12&&aP.y>1.15)||b==19||b==20||(b==21&&aP.y>.85)||(b==23&&aP.y>2.03);
  int gr=(b==4||b==5)?1:(b==6||b==7)?2:(b==8||b==9||b==17)?3:(b==10||b==11||b==18)?4:0;
  int ma=lam?4:(b==12||b>=19)?5:(m==6||m==7)?1:(m<2&&!(ly==2&&ak>=1))?2:0;   // 0 pano 1 pele 2 aço 4 lâmina 5 cabo
  int bz=int(iB.z+.5);
  vG=ivec4(bz>>6,gr,ma,b);vSj=vec3(sv,float((bz>>1)&7)/7.,(b==5||b==7)?float((bz>>4)&3)/3.:0.);
  if(m==6&&pal>0)col=mix(col,vec3(.78,.77,.76),.16*float(pal));                                  // palidez de quem perdeu sangue
- bool aco=m==0&&(b==19||b==20);   // lâmina de espada e adaga: aço polido
- if(aco)vDesign=b==19?6:7;
+ bool aco=m==0&&(b==19||b==20||b==23);   // lâmina de espada e adaga: aço polido
+ if(aco)vDesign=b==19?6:b==20?7:8;
  if((ib&1)!=0&&!aco)col*=.72;vC=col;vN=n;vM=((m==0||disco)&&ly!=1)?1.:0.;}`;
 const pMan=prog(VS_MAN,
 // luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
@@ -206,7 +206,7 @@ void main(){vec3 normal=normalize(vN);float l=dot(normal,uL);
  }
  if(vDesign>=6){
    // aço polido: reflete o céu, o chão e o sol; a lâmina não é um espelho perfeito, então o reflexo ondula ao longo dela
-   float y=vLocal.y,meia=vDesign==6?mix(.0235,.0135,smoothstep(.08,.7,y))*(1.-smoothstep(.7,.86,y)):.0115*(1.-smoothstep(.05,.35,y));
+   float y=vLocal.y,meia=vDesign==6?mix(.0235,.0135,smoothstep(.08,.7,y))*(1.-smoothstep(.7,.86,y)):vDesign==8?.024*(1.-smoothstep(2.12,2.3,y)):.0115*(1.-smoothstep(.05,.35,y));
    vec3 r=normalize(reflect(-uView,normal)+.13*vec3(sin(y*11.+.7),sin(y*17.),cos(y*13.)));
    float claro=l>0.?sol:1.;
    vec3 aco=mix(vec3(.2,.18,.16),vec3(.66,.72,.79),smoothstep(-.25,.45,r.y))+vec3(.3,.31,.32)*exp(-r.y*r.y*22.);
@@ -217,7 +217,7 @@ void main(){vec3 normal=normalize(vN);float l=dot(normal,uL);
  // ---- sangue ----
  vec3 sg=vec3(0.);float terra=0.;int mat=vG.z;
  if(mat==4){ // lâmina: junta perto da ponta, escorre para o cabo em filetes e falha onde raspou
-  if(vSj.y>0.){float b0=vG.w==12?1.15:vG.w==21?.85:vG.w==19?.1:.06,b1=vG.w==12?1.6:vG.w==21?1.2:vG.w==19?.95:.36,y=clamp((vB.y-b0)/(b1-b0),0.,1.);
+  if(vSj.y>0.){float b0=vG.w==12?1.15:vG.w==21?.85:vG.w==19?.1:vG.w==23?1.95:.06,b1=vG.w==12?1.6:vG.w==21?1.2:vG.w==19?.95:vG.w==23?2.3:.36,y=clamp((vB.y-b0)/(b1-b0),0.,1.);
    if(vB.y>b0){float n=.6*n3(vec3(vB.x*70.,vB.y*9.,vB.z*70.)+float(vG.x))+.4*n3(vB*vec3(160.,38.,160.));
     float q=vSj.y*(.3+.34*smoothstep(0.,.55,y))-n;sg=vec3(smoothstep(0.,.2,q+.1)*(.45+.45*n3(vB*vec3(90.,14.,90.)+5.)),.75,0.);}}
  }else if(mat!=5){

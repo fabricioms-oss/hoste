@@ -157,7 +157,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012)
 
 // O rascunho só chega à simulação ao aplicar os dois lados.
 {
- const tipos=['Acha','Espada','Faca (adaga)','Malho'];
+ const tipos=['Acha','Espada','Faca (adaga)','Malho','Lança e escudo'];
  const grupos=['Vermelhos','Azuis'].map((lado,t)=>{
   const bloco=document.createElement('fieldset');
   bloco.innerHTML=`<legend>${lado}</legend><select aria-label="Modelo dos ${lado}">
@@ -177,14 +177,14 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012)
    return ok;
   }
   function definir(valores){
-   campos.forEach((c,i)=>c.value=valores[i]);
-   seletor.value=valores.every(v=>v===25)?'mix':valores.includes(100)&&valores.filter(Boolean).length===1?String(valores.indexOf(100)):'';
+   campos.forEach((c,i)=>c.value=valores[i]||0);
+   seletor.value=tipos.every((_,i)=>valores[i]===(i<4?25:0))?'mix':valores.includes(100)&&valores.filter(Boolean).length===1?String(valores.indexOf(100)):'';
    validar();
   }
   for(const campo of campos)campo.oninput=()=>{seletor.value='';validar()};
   seletor.onchange=()=>{
    const v=seletor.value;
-   if(v!=='')definir(tipos.map((_,i)=>v==='mix'?25:i===Number(v)?100:0));
+   if(v!=='')definir(tipos.map((_,i)=>v==='mix'?(i<4?25:0):i===Number(v)?100:0));
   };
   definir(COMPOSICAO[t]);
   return {ler,definir,validar};
@@ -199,6 +199,6 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012)
   if(grupos.every(g=>g.validar()))aplicar(grupos.map(g=>g.ler()));
   else idUI('situacao').textContent='Confira os totais. A batalha continua sem alterações.';
  };
- idUI('padrao').onclick=()=>{grupos.forEach(g=>g.definir([100,0,0,0]));aplicar(null)};
+ idUI('padrao').onclick=()=>{grupos.forEach(g=>g.definir([100,0,0,0,0]));aplicar(null)};
  for(const k of ['arqueiros','flechas'])idUI('s_'+k).disabled=true;idUI('situacao').textContent='Composição fixa ativa';
 }
