@@ -52,6 +52,7 @@ export async function criarPonte(RAPIER,api){
   return pose}
 
  function entrar(m){const pose=poseSegmentos(m),h=F.criarHomemPose(M,{x:m.x,z:m.z,yaw:m.yaw,time:m.team,arma:tipoArma(m)},pose,[m.vx||0,0,m.vz||0]);
+  m.qvx=m.vx||0;m.qvz=m.vz||0;m.qyaw=m.yaw;   // quem entra já fugindo precisa do rumo neste mesmo passo (sem isto: NaN)
   h.m=m;h.t0=M.t;h.armaTipo=tipoArma(m);h.ia=IA.novaIA(h,null,{nivel:.6});h.armadura=api.armDe(m);fis.set(m,h);m.fis=h}
  function sair(m){const h=fis.get(m);if(!h)return;F.remover(M,h);fis.delete(m);m.fis=null;if(m.fisM)m.fisSai={M:m.fisM,t:api.simT()};m.fisM=null;m._cbF=null;m.seg=null}
  function poeCaixas(s,m){const B=api.bake(api.poseDe(m)).M;api.CBOX.forEach((k,i)=>{const b=B[k.b],c=k.c,p=[0,1,2].map(j=>b[j]*c[0]+b[4+j]*c[1]+b[8+j]*c[2]+b[12+j]),q=quatDe(b);

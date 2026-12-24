@@ -2332,8 +2332,10 @@ function passoMao(m,sa,ht,vT,o,dt){// o: F força da mão, mMao massa que ela le
  return c}
 function giraTronco(sa,tw,tp,cheio,dt){const k=(cheio?10:5.5)*(sa.rit||1);sa.tw+=(tw-sa.tw)*Math.min(1,dt*k);sa.tpp+=(tp-sa.tpp)*Math.min(1,dt*k)}
 function forcaMao(m){return m.fBraco*forcaDor(m)*(.4+.6*m.stam)*(1-.35*Math.min(1,m.dor||0))}
-function acerta(m,sa,c,E,T,nome){const o=c.o;sa.acertou=true;const costas=!c.caido&&Math.cos(wrap(Math.atan2(m.x-o.x,m.z-o.z)-o.yaw))<-.3;
- const res=ferir(o,m,c,sa.tg,E,costas,c.caido?(c.b===3||c.b===14?'cabeca':'tronco'):undefined);abala(o,m,c,c.J,E);if(T&&T.efeito==='equil')o.equil-=.6;
+function acerta(m,sa,c,E,T,nome){const o=c.o;let tg=sa.tg;
+ if(tg==='furo'&&m.seg&&len(sub(m.seg[1],c.p))>.12){tg=sa.tipo==='espada'?'corte':'impacto';E*=.35}   // encostou de lado, longe da ponta: raspa, não perfura
+ sa.acertou=true;const costas=!c.caido&&Math.cos(wrap(Math.atan2(m.x-o.x,m.z-o.z)-o.yaw))<-.3;
+ const res=ferir(o,m,c,tg,E,costas,c.caido?(c.b===3||c.b===14?'cabeca':'tronco'):undefined);abala(o,m,c,c.J,E);if(T&&T.efeito==='equil')o.equil-=.6;
  if(o.team===m.team)stats.amigos++;else stats.acertos++;evento(c.p,`${nome}: ${E|0} J → ${res}`,'#fd6')}
 function batida(m,sa,c,dt){// arma contra arma no golpe: conta aparo e quem aparou pode responder na hora
  const o=c.arma;if(c.vn>2){stats.aparos++;if(o.sa&&o.sa.st==='apara'&&!o.jog){o.sa.apDe=null;o.sa.st='guarda';o.sa.t=0;o.cool=Math.random()<.45+.35*(o.experiencia||0)?0:.2+Math.random()*.4;stats.respostas=(stats.respostas||0)+(o.cool===0?1:0)}}}
@@ -2367,7 +2369,8 @@ function passoEspada(m,dt){const sa=m.sa,W=WEAP[sa.tipo],D=W.D,TT=W.T;sa.t+=dt;i
   if(sa.st==='arma'){// arma tanto quanto a intenção pede: toque sai quase da guarda, golpe cheio vem de trás
    const a=sa.tipo==='malho'&&sa.peg!=='curta'?Math.max(.85,Math.min(1,sa.amp)):Math.min(1,sa.amp);   // malho: o peso na ponta só embala com a cabeça bem atrás
    ht=add(sc(G.h,1-a),sc(T.h,a));vT=nrm(add(sc(nrm(G.v),(1-a)*.7),nrm(T.v)));twT=T.tw[0]*a;tpT=T.tp[0]*a;kg=150*sa.rit;kp=170*sa.rit;
-   const ang=Math.acos(Math.max(-1,Math.min(1,dot(sa.v,vT))));if(sa.t>.14/sa.rit&&ang<.4||sa.t>.62/sa.rit){sa.st='golpe';sa.t=0;sa.w0=sa.v;sa.arc=null}}
+   if(T.tg==='furo')vT=nrm(sub(pb,sa.g));   // estocada: só sai com a ponta apontada
+    const ang=Math.acos(Math.max(-1,Math.min(1,dot(sa.v,vT))));if(sa.t>.14/sa.rit&&ang<(T.tg==='furo'?.17:.4)||sa.t>.62/sa.rit){sa.st='golpe';sa.t=0;sa.w0=sa.v;sa.arc=null}}
   else{twT=T.tw[1]*(.5+.6*sa.k);tpT=T.tp[1]*sa.k;cheio=true;kp=450;forca=.45+.62*sa.k;avancaCorpo(m,sa,T,P_,dt);
    let fim=false;
    if(!T.reto&&(T.tg==='corte'||T.tg==='impacto'&&!T.cabo)){// corte: sai da armação, passa pelo alvo e segue no embalo
