@@ -7,8 +7,8 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=nucleos1';
-import * as IA from './ia.js?v=nucleos1';
+import * as F from './fisica.js?v=corpo1';
+import * as IA from './ia.js?v=corpo1';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
 const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombra: só quem um corpo físico alcança (braço + arma mais longa ≈ 2,4 m)   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
@@ -88,7 +88,9 @@ export async function criarPonte(RAPIER,api){
  function entrar(m){const pose=poseSegmentos(m),h=F.criarHomemPose(M,{x:m.x,z:m.z,yaw:m.yaw,time:m.team,arma:tipoArma(m)},pose,[m.vx||0,0,m.vz||0]);
   m.qvx=m.vx||0;m.qvz=m.vz||0;m.qyaw=m.yaw;   // quem entra já fugindo precisa do rumo neste mesmo passo (sem isto: NaN)
   h.m=m;h.t0=M.t;h.armaTipo=tipoArma(m);caixasNoCorpo(h);h.ia=IA.novaIA(h,null,{nivel:.6});herda(m,h,pose);h.armadura=api.armDe(m);fis.set(m,h);m.fis=h}
- function sair(m){const h=fis.get(m);if(!h)return;for(const c of h.caixas||[])M.porColisor.delete(c);F.remover(M,h);fis.delete(m);m.fis=null;if(api.saiDaFisica)api.saiDaFisica(m);m.fisM=null;m._cbF=null;m.seg=null}
+ function sair(m){const h=fis.get(m);if(!h)return;
+  {const p=v3(h.b.pelve.translation()),v=v3(h.b.pelve.linvel());if(p.every(Number.isFinite)&&v.every(Number.isFinite)){m.x=p[0];m.z=p[2];m.vx=v[0];m.vz=v[2]}}   // fica onde a física o deixou, sem o empurrão que a caixa deu neste passo
+  for(const c of h.caixas||[])M.porColisor.delete(c);F.remover(M,h);fis.delete(m);m.fis=null;if(api.saiDaFisica)api.saiDaFisica(m);m.fisM=null;m._cbF=null;m.seg=null}
  function poeCaixas(s,m){const B=api.bake(api.poseDe(m)).M;api.CBOX.forEach((k,i)=>{const b=B[k.b],c=k.c,p=[0,1,2].map(j=>b[j]*c[0]+b[4+j]*c[1]+b[8+j]*c[2]+b[12+j]),q=quatDe(b);
   if(!p.every(Number.isFinite)||!q.every(Number.isFinite))return;s.cols[i].setTranslationWrtParent({x:p[0],y:p[1],z:p[2]});s.cols[i].setRotationWrtParent({x:q[0],y:q[1],z:q[2],w:q[3]})})}
  // arma entalada entre corpos esticaria a pegada (a espada "voa" e volta para a mão): se a mão começa a se separar do punho,
@@ -130,7 +132,7 @@ export async function criarPonte(RAPIER,api){
   if(len(sub(v3(h.b.maoE.translation()),pega()))<.05){F.pegar(M,h,'E',a.A.peg[0]);h.segura=null;h.volta=false}}
  function controle(m,h,dt){const J=m.J;maoNaDor(m,h);
   {const G=m.dg||[0,0,0,0,0,0],cb=1-.85*(m.colado||0),s=m.jog?0:1;h.curva=s*Math.min(.6,(.3*(m.encolhe||0)*cb+(.4*G[1]+.18*G[0]+.12*Math.max(G[2],G[3],G[4],G[5]))*(.45+.55*cb)));h.agacha=s*(.07*(m.encolhe||0)+.04*Math.max(G[1],G[4],G[5]))}
-  h.consc=m.down?0:Math.max(.3,1-(m.stun>0?.35:0)-(m.ko>0?1:0));h.folego=Math.max(0,Math.min(1,m.stam??1));h.aperto=Math.min(1,m.press||0);h.medo=Math.min(1,m.fear||0);
+  h.foge=!m.jog&&m.flee;h.viraCab=m.viraCab||0;h.consc=m.down?0:Math.max(.3,1-(m.stun>0?.35:0)-(m.ko>0?1:0));h.folego=Math.max(0,Math.min(1,m.stam??1));h.aperto=Math.min(1,m.press||0);h.medo=Math.min(1,m.fear||0);
   const f=m.ff||{};h.vida={cabeca:Math.min(.9,(f.cab||0)/1.8),tronco:Math.min(.9,f.tro||0),bracoD:Math.min(.9,f.bD||0),bracoE:Math.min(.9,f.bE||0),pernaD:Math.min(.9,f.pD||0),pernaE:Math.min(.9,f.pE||0)};
   const t=tipoArma(m);if(t!==h.armaTipo){h.armaTipo=t;if(t)F.darArma(M,h,t);else if(h.arma){M.world.removeRigidBody(h.arma.b);h.arma=null;h._m=0}}
   const o=inimigoPerto(m,m.jog?5:3);h.alvo=alvoDe(o);
@@ -143,6 +145,9 @@ export async function criarPonte(RAPIER,api){
   // IA: perto de um inimigo, luta (o duelo); senão segue o que a caixa quer (formação, avanço, fuga) com a arma em guarda
   mudaGuarda(h,!!o,dt);h.ia.o=h.alvo;if(h.ia.st==='guarda')h.ia.t-=dt*.5*(m.sofre||0);   // com dor, demora mais a atacar
   IA.passoIA(h.ia,dt);
+  if(!m.flee){if(h.ia.st==='guarda'&&api.emRiste(m)){if(!(h.arma&&h.arma.A.guarda&&h.armaTipo==='acha'))h.alvoMao=[-.04,1.24,.5];h.mira=[0,.09,.996]}   // falange: ponta para a frente
+   // segura o posto: a mais de meio passo do lugar, volta em vez de seguir o adversário
+   const p=o&&api.posto(m);if(p){const dx=p[0]-m.x,dz=p[1]-m.z,d=Math.hypot(dx,dz);if(d>.45){const fora=h.quer.vx*dx+h.quer.vz*dz<0?0:1,k=Math.min(1,(d-.45)*2);h.quer.vx=h.quer.vx*fora+dx/d*k;h.quer.vz=h.quer.vz*fora+dz/d*k}}}
   if(!o||m.flee){h.quer.vx=m.qvx??m.vx;h.quer.vz=m.qvz??m.vz;h.quer.yaw=m.qyaw??m.yaw}}
 
  function centro(){const j=api.jogador(),s=api.sel();const c=j&&!j.down?j:s&&!s.down?s:null;return c}

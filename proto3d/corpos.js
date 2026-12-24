@@ -19,7 +19,9 @@ function criarCorpos(url,quantos,opc){
  const inimigo=(m,r)=>{for(const o of men)if(o.team!==m.team&&!o.down&&hyp(o.x-m.x,o.z-m.z)<r)return true;return false};
  const ocupado=m=>!m.jog&&!!(m.resgata||m.mata||m.ajoelha);   // arrastar ferido e acabar com caído só a caixa sabe fazer
  function entrar(m,w){m.fis={k:w.k,caido:0,ia:{st:'guarda'},t0:simT,novo:true};m.fisU=null;w.n++;fis.set(m,w)}
- function sair(m){const w=fis.get(m);if(!w)return;w.n--;w.suja=true;fis.delete(m);m.fis=null;m.fisU=null;saiDaFisica(m);m.fisM=null;m._cbF=null;m.seg=null}
+ function sair(m){const w=fis.get(m);if(!w)return;w.n--;w.suja=true;fis.delete(m);m.fis=null;
+  if(m.fisU){const u=m.fisU;m.x=u.x;m.z=u.z;m.vx=u.vx;m.vz=u.vz;m.yaw=u.yaw}   // fica onde a física o deixou: o passo da caixa já tinha empurrado este homem, e ele saía arremessado
+  m.fisU=null;saiDaFisica(m);m.fisM=null;m._cbF=null;m.seg=null}
  function limpar(){era++;quer=null;for(const m of[...fis.keys()])sair(m)}
  // processo com lugar: o que já cuida de quem está mais perto (quem luta junto fica no mesmo mundo); senão o mais vazio
  function lugar(m){let b=null,bd=1e9;for(const w of W_){if(!w.pronto||w.n>=w.teto)continue;let d=2.5+w.n*.01;
@@ -36,7 +38,7 @@ function criarCorpos(url,quantos,opc){
   for(const[p,m]of C){let w=lugar(m);if(!w&&(p<100||m.jog)&&ruins.length){sair(ruins.shift()[1]);w=lugar(m)}if(!w)break;entrar(m,w)}}
  function ficha(m,i){const o={i,x:m.x,z:m.z,yaw:m.yaw,vx:m.vx||0,vz:m.vz||0,team:m.team,down:!!m.down,flee:!!m.flee,morto:m.chao==='morto',seg:m.seg||null};return o}
  function fichaFis(m,i){const o=ficha(m,i),u=m.fisU,f=m.fis;o.eu=1;o.arma=m.sa?m.sa.tipo:null;o.larga=!!m.larga;
-  o.stun=m.stun||0;o.ko=m.ko||0;o.stam=m.stam;o.ff={...m.ff};o.sofre=m.sofre||0;o.colado=m.colado||0;o.encolhe=m.encolhe||0;o.dg=m.dg?[...m.dg]:null;o.armadura=armDe(m);
+  o.stun=m.stun||0;o.ko=m.ko||0;o.stam=m.stam;o.ff={...m.ff};o.sofre=m.sofre||0;o.colado=m.colado||0;o.encolhe=m.encolhe||0;o.viraCab=m.viraCab||0;o.dg=m.dg?[...m.dg]:null;o.armadura=armDe(m);o.riste=emRiste(m);o.posto=posto(m);
   o.dor=m.maosDor&&m.maosDor.length?m.maosDor.map(t=>({lado:t.lado,sai:!!t.sai,u:t.u,b:t.b,p:t.p,n:t.n})):null;
   if(m.jog){o.jog=1;o.J={...m.J};o.vj=vontadeJog(m);o.jr=jogRumo(m)}
   if(u){m.x=u.x+u.vx*querDt;m.z=u.z+u.vz*querDt;m.vx=u.vx;m.vz=u.vz;m.yaw=u.yaw}   // o corpo está onde a física o levou, não onde a caixa o levaria

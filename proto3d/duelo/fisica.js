@@ -213,7 +213,7 @@ export function controlar(M,h,dt){
  //    por último; quem leva o braço é o peito, e a arma vem atrás pela inércia. No fim do golpe a pelve freia antes.
  const mao=h.alvoMao;if(!h._m0)h._m0=mao.slice();const k=Math.min(1,dt*25);h.vAlvo=h.vAlvo||[0,0,0];
  for(let i=0;i<3;i++){h.vAlvo[i]+=((mao[i]-h._m0[i])/dt-h.vAlvo[i])*k}h._m0=mao.slice();
- const va=h.vAlvo,G=mao[0]*1.1+(h.giroExtra||0),Gd=va[0]*1.1,cl=x=>Math.max(-1,Math.min(1,x));
+ const va=h.vAlvo,G=mao[0]*1.1+(h.giroExtra||0)+.2*(h.viraCab||0),Gd=va[0]*1.1,cl=x=>Math.max(-1,Math.min(1,x));
  const pressa=Math.min(1,Math.max(0,(len(va)-1.2)/3));h.pressa=pressa;   // 0 parado … 1 golpe com tudo
  const inc=Math.max(-.25,Math.min(.4,(mao[2]-.4)*.5+(1.25-mao[1])*.25+.12*pressa))+(h.curva||0)*(1-.6*pressa);   // curva: dor e medo dobram o tronco   // no golpe o peso vai à frente
  const qPel=Q.mul(qy,Q.axis([0,1,0],cl(G+Gd*.10)*.55));
@@ -229,8 +229,12 @@ export function controlar(M,h,dt){
  // a cabeça olha para o alvo
  // olhos e cabeça antecipam: armando e golpeando, olham para onde o golpe vai entrar (h.olhar, posto pela IA), antes de o
  // tronco virar, e viram mais depressa (sacada)
- const alvoV=h.olhar?sub(h.olhar,v3(b.cabeca.translation())):h.alvo?sub(v3(h.alvo.b.cabeca.translation()),v3(b.cabeca.translation())):fw,yc=Math.atan2(alvoV[0],alvoV[2]);
- if(!X.cabeca)musculo(h,'cabeca',Q.mul(Q.yaw(yc),Q.axis([1,0,0],Math.max(-.4,Math.min(.5,-Math.atan2(alvoV[1],Math.hypot(alvoV[0],alvoV[2])))))),dt,h.olhar?1.6:1);
+ const alvoV=h.olhar?sub(h.olhar,v3(b.cabeca.translation())):h.alvo?sub(v3(h.alvo.b.cabeca.translation()),v3(b.cabeca.translation())):fw;
+ // a cabeça gira até ~65° para cada lado do tronco. Alvo mais para trás do que isso não prende o olhar: quem foge olha para
+ // onde corre, com olhadas rápidas por cima do ombro (h.viraCab)
+ const yT=Math.atan2(fw[0],fw[2]),aC=Math.atan2(alvoV[0],alvoV[2])-yT,rC=Math.atan2(Math.sin(aC),Math.cos(aC)),alC=h.foge?(h.viraCab||0):Math.abs(rC)>2?0:Math.max(-1.15,Math.min(1.15,rC));
+ h.cabY=(h.cabY||0)+Math.max(-7*dt,Math.min(7*dt,(alC-(h.cabY||0))*Math.min(1,dt*14)));const yc=yT+h.cabY,arf=h.foge||Math.abs(rC)>2?.05:-Math.atan2(alvoV[1],Math.hypot(alvoV[0],alvoV[2]));
+ if(!X.cabeca)musculo(h,'cabeca',Q.mul(Q.yaw(yc),Q.axis([1,0,0],Math.max(-.4,Math.min(.5,arf)))),dt,h.olhar?1.6:1);
  // 2) a pelve é segurada pelas pernas no chão: força vertical (altura), horizontal (andar) e torque (ficar em pé),
  //    com a reação aplicada nos pés de apoio. Sem pé no chão, nada disso existe e o corpo cai.
  const mT=massaTotal(h),fPer=Math.min(forcaDe(h,'coxaD'),forcaDe(h,'coxaE'))*lev;

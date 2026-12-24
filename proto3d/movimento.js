@@ -250,11 +250,11 @@ function expressaoCorporal(m,q,r){
  const inclina=.084*impulso+.036*medo;
  q.tp+=inclina;
  q.np+=.088*medo-.63*inclina;
- q.nk+=.42*s.olhar;
+ q.nk+=.42*s.olhar*(m.flee?0:1)+.8*(m.viraCab||0);   // na fuga: olhada rápida por cima do ombro (olhaTras em caixa.js)
  q.ombrosResp+=.023*tensao+.009*impulso;
  q.clavicula+=.04*impulso*passo;
  q.tr+=.036*(1-s.controle)*passo*(.45+tensao);
- q.ty+=.065*s.olhar;
+ q.ty+=.065*s.olhar+.25*(m.viraCab||0);
 }
 
 // A fase acompanha o relógio da batalha inclusive fora da câmera.
