@@ -1065,13 +1065,28 @@ function fresta(o,c,reg){const q=toB(o,c.p),ax=Math.abs(q[0]);
  if(reg==='cabeca'&&q[2]>.04&&q[1]>1.55&&q[1]<1.72)return'viseira';
  if(q[1]>1.2&&q[1]<1.42&&ax>.13&&ax<.3)return'axila';
  if(q[1]>.72&&q[1]<.92&&ax<.14&&q[2]>0)return'virilha';return null}
+// quanto a arma entra (cm) e o que acha no caminho: partes moles até o osso (couro cabeludo, parede do peito, músculo do
+// braço e da coxa); o gume para no osso se não sobrar energia para partir; a ponta passa entre as costelas ou bate nelas e,
+// passando, chega aos órgãos. Gume ≈ 5 J por cm de carne, ponta ≈ 1,8 J por cm (a força num ponto só); pancada não entra:
+// quebra o osso se sobrar energia. Osso: crânio ≈ 50 J, costela ≈ 35, úmero ≈ 60, fêmur ≈ 90 (cortes de carcaça e ensaios
+// de fratura dão essa ordem de grandeza; aqui é escala, não medida)
+const MOLE={cabeca:.6,tro:2.5,bD:3,bE:3,pD:5,pE:5},OSSO_J={cabeca:50,tro:35,bD:60,bE:60,pD:90,pE:90},FUNDO={cabeca:14,tro:24,bD:9,bE:9,pD:14,pE:14};
+function profundidade(reg,tipo,Ee){const T=MOLE[reg]??3,Ob=OSSO_J[reg]??60,F_=FUNDO[reg]??12;
+ if(tipo==='impacto')return{cm:0,osso:Ee>Ob*1.6?'partiu':null,orgao:false,fator:Ee>Ob*1.6?1.3:1};
+ const k=tipo==='furo'?1.8:5,cm0=Ee/k;if(cm0<=T)return{cm:cm0,osso:null,orgao:false,fator:1};
+ const entre=tipo==='furo'&&(reg!=='tro'||Math.random()<.55);   // a ponta escorrega entre as costelas (nos membros, ao lado do osso)
+ if(entre){const cm=Math.min(F_,cm0);return{cm,osso:null,orgao:reg==='tro'&&cm>T+1,fator:reg==='tro'&&cm>T+1?1.2:1}}
+ const Er=Ee-T*k;if(Er>Ob*(tipo==='furo'?.6:1)){const cm=Math.min(F_,T+1.5+(Er-Ob)/(k*1.6));return{cm,osso:'partiu',orgao:reg==='tro'&&cm>T+3,fator:1.15}}
+ return{cm:T,osso:'parou',orgao:false,fator:.85}}
 function ferir(o,m,c,tipo,E,costas,regForce,gapF){
  const reg=regForce||regiaoDe(o,c),f=o.ff,nF=o.feridas?o.feridas.length:0;agressor=m;
  if(o.diario)registrarPessoa(o,'Impacto em '+({cab:'cabeça',cabeca:'cabeça',tro:'tronco',bD:'braço direito',bE:'braço esquerdo',pD:'perna direita',pE:'perna esquerda'}[reg]||reg),m);
  o.ultHit={reg,yaw:o.yaw,y:c&&c.p?c.p[1]-(o.hPe||0):1.2,costas:!!costas,tipo,E,t:simT,dx:m?o.x-m.x:0,dz:m?o.z-m.z:0};let armN=armDe(o);if(reg==='cabeca'&&!o.elmo)armN='nenhuma';
  let A=ARM[armN],gap=null;const txt=[];
  if(gapF){gap=gapF;A=ARM.malha}else if(tipo==='furo'&&armN==='placa'&&!regForce){gap=fresta(o,c,reg);if(gap)A=ARM.malha}
- if(!A[tipo]||!isFinite(E))return'—';const d=Math.max(0,E*A[tipo]-12)/80*(costas?1.3:1)*(reg==='cabeca'?1.2:reg==='tronco'?1:1.4);
+ if(!A[tipo]||!isFinite(E))return'—';const rP=reg==='tronco'?'tro':reg,pr=profundidade(rP,tipo,Math.max(0,E*A[tipo]-8));
+ const d=Math.max(0,E*A[tipo]-12)/80*(costas?1.3:1)*(reg==='cabeca'?1.2:reg==='tronco'?1:1.4)*pr.fator;
+ if(pr.cm>=.5)txt.push((tipo==='furo'?'entrou ':'abriu ')+pr.cm.toFixed(pr.cm<3?1:0)+' cm');if(pr.osso==='parou')txt.push('parou no osso');else if(pr.osso==='partiu')txt.push(reg==='cabeca'?'osso do crânio partido':'osso partido');if(pr.orgao)txt.push('chegou aos órgãos');
  o.flash=.12;o.fear=Math.min(1,o.fear+d*.3+.04);let cai=null;
  if(reg==='cabeca'){const conc=(tipo==='furo'?.5:1)*E*A.conc/120;f.cab+=d;
   if(o.elmo&&tipo!=='furo'&&E>70&&Math.random()<.2){o.elmo=false;txt.push('o elmo voou')}
@@ -1088,6 +1103,8 @@ function ferir(o,m,c,tipo,E,costas,regForce,gapF){
   if(f[reg]>.6&&!o.larga){largar(o);txt.push('braço mole, largou a acha')}else if(d>.05)txt.push('braço ferido')}
  else{f[reg]+=d;novaFerida(o,c,reg,tipo,d,gap);
   if(f[reg]>.8){txt.push('a perna cedeu');cai={e:'tomba',p:'consciente',lado:reg==='pD'?-1:1}}else if(d>.05)txt.push('manca')}
+ if(o.feridas&&o.feridas.length>nF){const fe=o.feridas[o.feridas.length-1];fe.prof=pr.cm;fe.osso=pr.osso;if(pr.orgao)fe.int=(fe.int||0)+.0015;if(pr.osso==='partiu'&&tipo!=='impacto'&&fe.ext!=null)fe.ext*=1.5}
+ if(pr.osso==='partiu'){if(reg[0]==='b'&&!o.larga){f[reg]=Math.max(f[reg],.65);largar(o)}else if(reg[0]==='p')f[reg]=Math.max(f[reg],.85)}
  if(m&&m!==o&&o.feridas&&o.feridas.length&&o.feridas[o.feridas.length-1].ext>0&&o.feridas[o.feridas.length-1]._novo!==false){o.feridas[o.feridas.length-1]._novo=false;m.armaSg=Math.min(7,(m.armaSg||0)+(tipo==='corte'?2:1));if(m.sa&&m.sa.tipo==='adaga'&&m.sa.sacada!==false)m.maoSg=Math.min(3,(m.maoSg||0)+1)}
  sentir(o,c,reg,d,E,nF);atualizaFerido(o);const fx=stats.fx;fx[reg]=(fx[reg]||0)+1;for(const w of txt)fx[w]=(fx[w]||0)+1;
  if(cai&&!o.down)cair(o,cai.e,cai.p,m,cai.lado);else if(cai&&cai.p==='morto'&&o.down&&o.chao!=='morto'){o.chao='morto';registrarMorte(o,m);stats.mortos=(stats.mortos||0)+1}
