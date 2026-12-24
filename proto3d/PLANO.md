@@ -10,9 +10,9 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 
 ## M2 • Um corpo convincente
 - [x] 04. Conferir proporções e pivôs de frente, lado e costas com as referências de 1415.
-- [ ] 05. Testar limites combinados de escápula, ombro, cotovelo e punho. Detectar inversões quadro a quadro.
-- [ ] 06. Modelar força, fadiga, torque e inércia pela distribuição de massa do conjunto corpo e arma.
-- [ ] 07. Coordenar olhar, tronco, transferência de peso e recuperação da guarda.
+- [x] 05. Testar limites combinados de escápula, ombro, cotovelo e punho. Detectar inversões quadro a quadro.
+- [x] 06. Modelar força, fadiga, torque e inércia pela distribuição de massa do conjunto corpo e arma.
+- [x] 07. Coordenar olhar, tronco, transferência de peso e recuperação da guarda.
 - [ ] 08. Medir deslizamento dos pés, curvas, corrida, rastejo e mudanças de direção.
 - [ ] 09. Tratar colisões entre membros, cabo, armadura, chão e caídos. Testar degraus e perda de equilíbrio.
 - [ ] 10. Validar transições entre pegadas, defesa, golpe, reação localizada e queda em câmera lenta.
@@ -81,6 +81,20 @@ As referências frontais de Agincourt permitem estimar proporções pela altura 
 
 Repetir com node ferramentas/anatomia.cjs. O teste verifica os dois lados, segmentos, contato no chão e posição da mão na haste. A altura de 1,904 m inclui o elmo. Os limites do teste detectam regressões deste modelo e não representam limites médicos.
 
-### Retomada após 04
+## 05 a 10 • Verificação após integrar o main
 
-Seguir a primeira etapa aberta da lista acima. Para 05, medir o giro de cada articulação no referencial do segmento anterior durante os três golpes e o duelo. Registrar quadro, lado e posição nas inversões. Conferir pegada e colisões antes e depois. Deixar a etapa 16 reservada até o autor retomá-la.
+05. Limites dos alvos de ombro, cotovelo e punho. Rodar `node ferramentas/cadeia.cjs`. Nos três golpes e no duelo não houve inversão relativa acima de 120°. Saltos menores continuam possíveis. A clavícula aproxima a participação da escápula.
+
+06. A inércia usa massas e posições aproximadas dos colisores em relação à pegada. Sustentar a arma em alavanca aumenta a fadiga. Rodar `node ferramentas/rapier.cjs`. Em seis segundos com acha, o erro máximo da pegada foi 0,20 mm. Falta calibrar força por arma com dados reais.
+
+07. Olhar vertical amortecido, recuperação da guarda e carga distribuída entre os apoios. Repetir o teste Rapier e observar o [duelo lateral](duelo/?auto&semajuda&vista=lado&arma=acha&revisao). O teste mede estabilidade, sem validar fisiologia.
+
+08. O passo estabiliza o alvo após 72% do balanço. Deslizamento médio de 5,45 mm por amostra de apoio no trecho inicial do teste Rapier. Ampliar para corrida, curvas e rastejo antes de fechar.
+
+09. Proteção da pelve e do cotovelo, contato da haste com caídos pelo ponto do segmento. Repetir `node ferramentas/autocolisao.cjs N --json` para 1415 e 1 a 11. Contra 907441c, em 172800 amostras por versão, ocorrências por região passaram de 249 para 35 no tórax, 23 para 2 no abdômen, 173 para 2 na pelve e 229 para 188 na cabeça. Saltos de cotovelo acima de 20 cm passaram de 434 para 309. São ocorrências por amostra, não indivíduos. Em `FIS=1 node ferramentas/armas.cjs 9 1 4`, houve 2,03% de interseção e desvio máximo de mão de 5,4 cm. Rever cabeça, pegada sob contato, degraus e perda de equilíbrio.
+
+10. Pulsos registrados no referencial do tronco antes de largar a arma. No duelo lateral, pausar e avançar um quadro. Conferir defesa e reação localizada em mais transições. No teste Rapier isolado não houve salto acima de 20 cm, com pico de 18,75 cm.
+
+A referência Chromium da semente 1415 foi atualizada após mudar a simulação. Em 257 passos, 21 golpes, 14 acertos e 3 quedas passaram a 22, 14 e 6. Conferir com `node ferramentas/referencia.cjs`. Reprodução a 30, 60 e 120 Hz sem controle manual, ordens ou Rapier.
+
+Retomar pela validação restante de 08, 09 e 10 antes de 11. Manter 16 reservada.
