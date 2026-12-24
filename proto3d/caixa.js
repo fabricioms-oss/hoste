@@ -1952,9 +1952,23 @@ function depositaArrasto(m,p,litros,dt){
   ang,forca,raio*(.88+.12*Math.cos(fase))*(.3+.7*resta),vol*resta]);
  return true;
 }
+// O sangue molhado sente a gravidade menos a aceleração do ponto do corpo onde está: no tombo e no rolar ele muda de rumo no pano,
+// e num tranco forte (bater no chão, giro brusco) o que ainda está líquido se solta com a velocidade que tinha.
+function inerciaFerida(m,w,M,t,hb){const k=w.mk,B=M[k.b],p=toW(m,M4.p(B,w.pl));p[1]+=hb;let ax=0,ay=0,az=0;
+ if(k.pw&&t<.12){const v=sc(sub(p,k.pw),1/t),L=len(v);if(L>9){k.vw=null;k.ac=null}
+  else{if(k.vw){const a=sc(sub(v,k.vw),1/t),ac=k.ac=k.ac?add(sc(k.ac,.6),sc(a,.4)):a,al=len(ac),f=al>25?25/al:1;ax=ac[0]*f;ay=ac[1]*f;az=ac[2]*f;
+    const liq=Math.min(.003,k.vol*.08-(k.jog||0))*Math.exp(-(simT-k.t)/12);   // só o que está líquido, e uma vez só
+    if(al>(m.down?45:95)&&liq>2.5e-4&&simT>(k.solta||0)){k.solta=simT+(m.down?.7:2);k.jog=(k.jog||0)+liq;const n=3+Math.min(9,al/12|0),u=k.vw;
+     for(let i=0;i<n;i++){const q=.55+.6*Math.random(),d=.0014+.003*Math.random();lancaGota([p[0],Math.max(.04,p[1]),p[2]],[u[0]*q+(Math.random()-.5)*.9,Math.max(.2,Math.abs(u[1])*.35)+Math.random()*.8,u[2]*q+(Math.random()-.5)*.9],d,m,liq/n)}}}
+   k.vw=v}}
+ k.pw=p;const c=Math.cos(m.yaw),s=Math.sin(m.yaw),gx=-(c*ax-s*az),gy=-9.8-ay,gz=-(s*ax+c*az);
+ const g=nrm(restDir(k.b,[B[0]*gx+B[1]*gy+B[2]*gz,B[4]*gx+B[5]*gy+B[6]*gz,B[8]*gx+B[9]*gy+B[10]*gz]));if(!isFinite(g[0]))return;
+ k.g=g;if(!k.g0)k.g0=g;
+ if(dot(g,k.g0)<.6){k.g0=g;k.solto=Math.min(.012,k.vol*.15)*Math.exp(-(simT-k.t)/15)}   // virou: o que está molhado corre para o novo "baixo"
+ if(k.solto>1e-5){const q=k.solto*Math.min(1,t/1.5);k.solto-=q;escorreMarca(k,q)}}
 function emiteSangue(m,M,id){const t=m.sgT||0,v=m.sgExt||0;m.sgT=0;m.sgExt=0;if(!m.feridas||!m.feridas.length||t<=0)return;
  const hb=m.hPe||0;
- for(const w of m.feridas)if(w.mk){const B=M[w.mk.b];w.mk.g=nrm(restDir(w.mk.b,[-B[1],-B[5],-B[9]]))}   // para onde é "baixo" no corpo agora
+ for(const w of m.feridas)if(w.mk)inerciaFerida(m,w,M,t,hb);
  if(m.down){ // caído: poça embaixo da ferida que mais sangra; cresce com o volume (película de ~3 mm: 1 L ≈ 0,33 m²)
   let w=m.feridas[0];for(const q of m.feridas)if(q.ext>w.ext)w=q;const P_=toW(m,M4.p(M[w.b],w.pl));
   const litros=v*capacidadeSangue(m);
@@ -1977,7 +1991,8 @@ function emiteSangue(m,M,id){const t=m.sgT||0,v=m.sgExt||0;m.sgT=0;m.sgExt=0;if(
    for(let k=0;k<4;k++)lancaGota(P_,[N[0]*sp*(.85+.3*Math.random())+m.vx+(Math.random()-.5)*.25,.4+Math.random()*.4,N[2]*sp*(.85+.3*Math.random())+m.vz+(Math.random()-.5)*.25],.002+.0035*Math.random(),m,par/4);
    continue}
   // escorre por dentro e por fora da armadura e pinga mais abaixo
-  const desce=Math.random()*Math.min(.45,P_[1]-.15);lancaGota([P_[0]+(Math.random()-.5)*.08,P_[1]-desce,P_[2]+(Math.random()-.5)*.08],[m.vx*.9,0,m.vz*.9],.0035+.0015*Math.random(),m,par)}
+  // do furo sai um fio só, que pinga sempre do mesmo ponto; do corte, da borda toda
+  const lg=w.tipo==='furo'?.012:.1,desce=(w.tipo==='furo'?.5:Math.random())*Math.min(.45,P_[1]-.15);lancaGota([P_[0]+(Math.random()-.5)*lg,P_[1]-desce,P_[2]+(Math.random()-.5)*lg],[m.vx*.9,0,m.vz*.9],.0035+.0015*Math.random(),m,par)}
  // pingos separados, um grupinho a cada passada; menos pressão, mais longe um do outro. O que passa disso fica na roupa
  if(anda){m.pasD=(m.pasD||0)+hyp(m.vx,m.vz)*t;if(m.pasD>(m.pasL||.6)&&m.pasAc>8e-5){
    const w=m.feridas.reduce((a,b)=>b.ext>a.ext?b:a),P_=toW(m,M4.p(M[w.b],w.pl)),k=1+(Math.random()*2.4|0),l=Math.min(m.pasAc,.002)/k;
@@ -1994,10 +2009,19 @@ function lancaGota(p,v,d,dono,litros){if(GOTAS.length<3000)GOTAS.push({x:p[0],y:
 // respingo do golpe: leque estreito no rumo da ponta da arma; estocada devolve parte para trás, quando a lâmina sai
 function respinga(o,c,tipo,ext,art){const m=agressor;let v=m&&m._vPonta,L=v?len(v):0;
  if(L<1.5){const h=o.ultHit,l=hyp(h.dx,h.dz)||1;v=h.dx||h.dz?[h.dx/l,.1,h.dz/l]:[Math.random()-.5,.2,Math.random()-.5];L=len(v)}
- const u=sc(v,1/L),V=Math.min(5.5,1.4+Math.min(L,14)*.28)*(tipo==='corte'?1:.65)*(art?1.25:1),n=Math.min(20,5+ext*7000|0)+(art?8:0);
- for(let i=0;i<n;i++){const volta=Math.random()<(tipo==='corte'?.12:.45)?-.6:1,q=Math.random(),d=q<.75?.0006+.0014*q:.0025+.0025*Math.random(),a=V*(.35+.8*Math.random())*volta,b=V*.2;
-  lancaGota(c.p,[u[0]*a+(Math.random()-.5)*b,u[1]*a*.6+.5+(Math.random()-.3)*b,u[2]*a+(Math.random()-.5)*b],d,o,d*d*d*523)}}
+ const u=sc(v,1/L);
+ if(tipo!=='corte'){ // estocada: quase nada espirra; umas gotas grossas voltam pela lâmina quando ela sai. O resto pinga do furo
+  const n=2+(Math.random()*3|0)+(art?6:0);for(let i=0;i<n;i++){const a=-(.35+.7*Math.random())*(art?2.2:1),d=.002+.0028*Math.random();
+   lancaGota(c.p,[u[0]*a+(Math.random()-.5)*.25,.1+Math.random()*.4,u[2]*a+(Math.random()-.5)*.25],d,o,d*d*d*523)}return}
+ // corte: leque aberto no plano em que a lâmina varre, fino para fora dele
+ const s=m&&m.seg,fio=s?sub(s[1],s[0]):[0,1,0];let e=crs(crs(u,fio),u);e=len(e)>1e-3?nrm(e):[0,1,0];
+ const V=Math.min(5.5,1.4+Math.min(L,14)*.28)*(art?1.25:1),n=Math.min(26,8+ext*8000|0)+(art?8:0);
+ for(let i=0;i<n;i++){const volta=Math.random()<.1?-.5:1,q=Math.random(),ab=(Math.random()+Math.random()-1)*.75,d=q<.75?.0006+.0014*q:.0025+.0025*Math.random(),a=V*(.35+.8*Math.random())*volta,b=V*.09,w=a*ab;
+  lancaGota(c.p,[u[0]*a+e[0]*w+(Math.random()-.5)*b,u[1]*a*.6+e[1]*w+.5+(Math.random()-.3)*b,u[2]*a+e[2]*w+(Math.random()-.5)*b],d,o,d*d*d*523)}}
 function passoGotas(dt){if(!(dt>0))return;
+ // o pano puxa por capilaridade: a mancha avança depressa no começo e segue crescendo alguns segundos depois. No chão, pega terra
+ for(const m of men)if(m.marcas){for(const k of m.marcas)if(k.Rf>k.R)k.R+=(k.Rf-k.R)*Math.min(1,dt/3.5);
+  if(m.down&&m.fall>=1){const v=hyp(m.x-(m._tx??m.x),m.z-(m._tz??m.z));m.terra=Math.min(1,(m.terra||0)+dt*.006+v*.35)}m._tx=m.x;m._tz=m.z}
  // arma suja: a ponta rápida solta gotas na tangente do arco e vai se limpando
  for(const m of men){const s=m.down||m.fis?null:m.seg;if(!s){m._ponta=null;m._vPonta=null;continue}
   const b=s[1],a=m._ponta;m._ponta=b.slice();if(!a){m._vPonta=null;continue}const v=sc(sub(b,a),1/dt),L=len(v);m._vPonta=L<30?v:null;
@@ -2049,7 +2073,9 @@ function marcaFerida(o,w,c,d){const S=SUP[w.b]||SUP[13],real=c&&c.b!=null&&c.b>=
  if(K.length>=6){let q=K[0],m0=9;for(const k of K){const e=len(sub(k.p,P));if(e<m0){m0=e;q=k}}w.mk=q;return}   // já há seis: esta engrossa a mais próxima
  w.mk={b:w.b,p:P,ang:Math.atan2(nf[0],nf[2]),v,h,tipo:w.tipo==='corte'?1:2,gr:GRUPO[w.b]||0,vol:0,R:.004,t:simT,g:[0,-1,0],r:[]};K.push(w.mk)}
 function molhaMarca(k,litros){if(!k||!(litros>0))return;k.vol+=litros;k.t=simT;
- k.R=Math.min(.19,.006+Math.sqrt(k.vol*.55/(.9*Math.PI)));   // lã e linho seguram perto de 0,9 L/m²; o resto escorre
+ k.Rf=Math.min(.19,.006+Math.sqrt(k.vol*.55/(.9*Math.PI)));   // lã e linho seguram perto de 0,9 L/m²; o resto escorre
+ escorreMarca(k,litros)}
+function escorreMarca(k,litros){
  let r=k.r.find(q=>dot(q.d,k.g)>.75);if(!r){if(k.r.length<2)k.r.push(r={d:k.g.slice(),L:0});else r=k.r[1]}
  const dL=litros*6.3,f=dL/(r.L+dL+1e-6);r.d=nrm(add(sc(r.d,1-f),sc(k.g,f)));r.L=Math.min(k.gr===0?.95:.7,r.L+dL)}
 // linhas da textura de feridas para o quadro (a linha 0 fica vazia)
@@ -2059,7 +2085,7 @@ function linhaFeridas(m){const K=m.marcas;const G=m.pingos;if(!(K&&K.length)&&!(
  let o=FER.n*L;FER.d.fill(0,o,o+L);
  if(G)G.forEach((g,i)=>FER.d.set([g.p[0],g.p[1],g.p[2],g.gr+1+g.r],o+(24+i)*4));
  if(K)for(const k of K){const a=k.r[0],b=k.r[1],q=a?sc(a.d,a.L):[0,0,0],s=b?sc(b.d,b.L):[0,0,0];
-  FER.d.set([k.p[0],k.p[1],k.p[2],k.tipo+4*k.gr+32*Math.round(k.h/.005),q[0],q[1],q[2],k.R,s[0],s[1],s[2],Math.exp(-(simT-k.t)/80),k.v[0],k.v[1],k.v[2],k.ang],o);o+=16}
+  FER.d.set([k.p[0],k.p[1],k.p[2],k.tipo+4*k.gr+32*Math.round(k.h/.005),q[0],q[1],q[2],k.R,s[0],s[1],s[2],Math.exp(-(simT-k.t)/60)*.98+Math.round((m.terra||0)*8),k.v[0],k.v[1],k.v[2],k.ang],o);o+=16}
  return FER.n++}
 // bits do desenho: mancha de sangue por região (3 bits cada), palidez (2 bits) e sangue na arma
 function bitsSangue(m){const c=m.mancha;let v=0;if(c)for(let i=0;i<6;i++)v+=Math.min(7,Math.round(c[i]*7))*Math.pow(8,i);
