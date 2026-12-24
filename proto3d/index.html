@@ -86,13 +86,13 @@ document.getElementById('c').addEventListener('webglcontextlost',e=>{
  e.preventDefault();avisarFalha('O navegador interrompeu os gráficos 3D.');
 });
 </script>
-<script src="corpo.js?v=ponta3"></script>
-<script src="malha.js?v=ponta3"></script>
-<script src="render.js?v=ponta3"></script>
+<script src="corpo.js?v=sg6"></script>
+<script src="malha.js?v=sg6"></script>
+<script src="render.js?v=sg6"></script>
 <script>
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
-const W=new Worker('caixa-worker.js?v=ponta3');
+const W=new Worker('caixa-worker.js?v=sg6');
 W.addEventListener('error',()=>avisarFalha('A simulação foi interrompida.'));
 // padrão escolhido pelo Fabricio (18/12): vermelhos só adaga, azuis só espada, sem armadura
 const P={porFileira:22,fileiras:5,col0:22,col1:22,fil0:5,fil1:5,espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disciplina:.65,empurra:1,lama:.25,flechas:0,arqueiros:0};
