@@ -44,7 +44,8 @@ function miraArco(h,g,al,mF,t){
 // acha: haste longa (mãos no meio, ~1,2 kg na ponta a 0,7 m da mão da frente): armação menos às costas, cabeça mais alta
 const ACHA={};function paraAcha(g){if(!g.via)return g;if(ACHA[g.nome])return ACHA[g.nome];const k=.5;
  return ACHA[g.nome]={...g,prep:{m:g.prep.m,a:nrm(add(sc(nrm(g.prep.a),1-k),sc(g.via,k)))}}}
-const guardaDe=h=>pesada(h)?{m:h.arma.A.guarda.m,a:h.arma.A.guarda.d}:GUARDA;
+// guarda do próprio homem (h.gd: nasce da pose em que ele estava, ponte.js), senão a de tabela
+const guardaDe=h=>h.gd&&h.gd.tipo===(h.arma&&h.arma.tipo)?h.gd:pesada(h)?{m:h.arma.A.guarda.m,a:h.arma.A.guarda.d}:GUARDA;
 export {paraAcha};
 const pesada=h=>h.arma&&(h.arma.tipo==='malho'||h.arma.tipo==='acha');
 // jeito de cada golpe: quanto arma (carga: mais caminho para acelerar, mais energia, mais tempo à mostra), quanto do corpo
@@ -78,9 +79,14 @@ export function aparo(h,o,am){const pl=local(h,am.pt),x=Math.max(-.35,Math.min(.
  // lâmina atravessada entre a ponta dele e a minha cabeça, inclinada para cima do lado de onde vem
  return{m:[x*.6,y-.05,.38],a:nrm([x>0?-.7:.7,.65,.35])}}
 
-export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;h.olhar=(ia.st==='prep'||ia.st==='golpe')&&ia.golpe&&o&&o.b?v3(o.b[ia.golpe.alvo].translation()):null;h.fio=ia.st==='prep'&&ia.golpe&&!ia.golpe.passo?sub(ia.golpe.golpe.a,ia.golpe.prep.a):null;if(ia.st!=='golpe'){h.empenho=1;h.punho=1;h.trava=false}   // já arma com o fio virado para o lado do golpe
+// o corpo inteiro no golpe: armando, a cintura e as costas torcem para trás e os joelhos dobram (o peso vai para a perna de
+// trás); golpeando, as pernas estendem e a cintura abre primeiro. Quem move são os músculos de fisica.js (pelve, ventre, peito)
+function corpoTodo(ia,dt){const h=ia.h,g=ia.golpe,J=ia.J,f=ia.st==='prep'?-1:ia.st==='golpe'?1:0;let gx=0,ag=0;
+ if(f&&g){const lado=g.passo?1:Math.sign(g.golpe.m[0]-g.prep.m[0])||1,q=.6+.4*(J?J.peso:.5);gx=f*lado*(f<0?.3:.34)*q*(1-.5*(h.aperto||0));ag=f<0?.085*q:Math.max(0,.03-ia.t*.1)}
+ h.giroExtra=(h.giroExtra||0)+(gx-(h.giroExtra||0))*Math.min(1,dt*(f>0?16:f<0?9:5));h.carrega=(h.carrega||0)+(ag-(h.carrega||0))*Math.min(1,dt*(f>0?14:8))}
+export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;corpoTodo(ia,dt);h.olhar=(ia.st==='prep'||ia.st==='golpe')&&ia.golpe&&o&&o.b?v3(o.b[ia.golpe.alvo].translation()):null;h.fio=ia.st==='prep'&&ia.golpe&&!ia.golpe.passo?sub(ia.golpe.golpe.a,ia.golpe.prep.a):null;if(ia.st!=='golpe'){h.empenho=1;h.punho=1;h.trava=false}   // já arma com o fio virado para o lado do golpe
  if(h.caido>0){h.quer.vx=h.quer.vz=0;return}
- if(!o||o.caido>0&&o.consc<.25){h.alvoMao=GUARDA.m;h.mira=GUARDA.a;h.quer.vx=h.quer.vz=0;return}
+ if(!o||o.caido>0&&o.consc<.25){const Gd=guardaDe(h);h.alvoMao=Gd.m;h.mira=Gd.a;h.giroExtra=(h.giroExtra||0)*Math.exp(-dt*6);h.carrega=(h.carrega||0)*Math.exp(-dt*6);h.quer.vx=h.quer.vz=0;return}
  const po=v3(o.b.pelve.translation()),ph=v3(h.b.pelve.translation()),d=sub(po,ph);d[1]=0;const dist=len(d),dir=nrm(d);
  h.quer.yaw=Math.atan2(dir[0],dir[2]);h.alvo=o;
  // pés: fica na distância da arma, de lado de vez em quando; avança no golpe, recua depois

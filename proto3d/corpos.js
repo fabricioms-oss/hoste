@@ -19,7 +19,7 @@ function criarCorpos(url,quantos,opc){
  const inimigo=(m,r)=>{for(const o of men)if(o.team!==m.team&&!o.down&&hyp(o.x-m.x,o.z-m.z)<r)return true;return false};
  const ocupado=m=>!m.jog&&!!(m.resgata||m.mata||m.ajoelha);   // arrastar ferido e acabar com caído só a caixa sabe fazer
  function entrar(m,w){m.fis={k:w.k,caido:0,ia:{st:'guarda'},t0:simT,novo:true};m.fisU=null;w.n++;fis.set(m,w)}
- function sair(m){const w=fis.get(m);if(!w)return;w.n--;w.suja=true;fis.delete(m);m.fis=null;m.fisU=null;if(m.fisM)m.fisSai={M:m.fisM,t:simT};m.fisM=null;m._cbF=null;m.seg=null}
+ function sair(m){const w=fis.get(m);if(!w)return;w.n--;w.suja=true;fis.delete(m);m.fis=null;m.fisU=null;saiDaFisica(m);m.fisM=null;m._cbF=null;m.seg=null}
  function limpar(){era++;quer=null;for(const m of[...fis.keys()])sair(m)}
  // processo com lugar: o que já cuida de quem está mais perto (quem luta junto fica no mesmo mundo); senão o mais vazio
  function lugar(m){let b=null,bd=1e9;for(const w of W_){if(!w.pronto||w.n>=w.teto)continue;let d=2.5+w.n*.01;
@@ -44,7 +44,7 @@ function criarCorpos(url,quantos,opc){
  function coleta(dt){querDt=dt;escolhe();const idx=new Map(men.map((m,i)=>[m,i]));quer=new Map();for(const m of fis.keys())quer.set(m,fichaFis(m,idx.get(m)));if(!faltam)envia()}
  function envia(){const dt=querDt,idx=new Map(men.map((m,i)=>[m,i]));const por=W_.map(()=>[]);for(const[m,w]of fis)por[w.k].push(m);
   for(const w of W_){const L=por[w.k];if(!L.length&&!w.suja||!w.pronto)continue;w.suja=false;const R=[],B=[];
-   for(const m of L){const r=quer.get(m);if(m.fisU){r.x=m.fisU.x;r.z=m.fisU.z}R.push(r);if(m.fis.novo){m.fis.novo=false;R[R.length-1].b=B.length;B.push(bake(poseDe(m)).M)}}
+   for(const m of L){const r=quer.get(m);if(m.fisU){r.x=m.fisU.x;r.z=m.fisU.z}R.push(r);if(m.fis.novo){m.fis.novo=false;r.gol=golpeAtual(m);R[R.length-1].b=B.length;B.push(bake(poseDe(m)).M)}}
    if(L.length)for(const o of men){if(fis.get(o)===w)continue;let d=1e9;for(const m of L){const a=o.x-m.x,b=o.z-m.z,e=a*a+b*b;if(e<d)d=e}if(d>R_VIZ*R_VIZ)continue;
     const r=ficha(o,idx.get(o));if(!o.down&&d<R_CAIXAS*R_CAIXAS){r.b=B.length;B.push(o.fisM||ossosDe(o))}R.push(r)}
    const ossos=new Float32Array(B.length*F16);B.forEach((M,i)=>{for(let b=0;b<NB;b++)if(M[b])for(let k=0;k<16;k++)ossos[i*F16+b*16+k]=M[b][k]});

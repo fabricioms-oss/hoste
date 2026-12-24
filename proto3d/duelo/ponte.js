@@ -15,9 +15,9 @@ const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombr
 // segmento → osso do desenho (corpo.js), ponto do segmento onde fica a origem do osso, escala ao longo do osso
 // (comprimento do segmento ÷ comprimento do osso desenhado, para a malha cobrir o segmento)
 const MAPA=[['pelve',1,[0,-.04,0],1],['ventre',2,[0,-.12,0],1],['peito',13,[0,-.14,0],1],['cabeca',3,[0,-.10,0],1],
- ['bracoD',4,[0,.14,0],.28/.29],['anteD',5,[0,.12,0],.97],['bracoE',6,[0,.14,0],.28/.29],['anteE',7,[0,.12,0],.97],
- ['coxaD',8,[0,.21,0],.42/.45],['pernaD',9,[0,.205,0],.41/.45],['peD',17,[0,.045,-.05],1],
- ['coxaE',10,[0,.21,0],.42/.45],['pernaE',11,[0,.205,0],.41/.45],['peE',18,[0,.045,-.05],1]];
+ ['bracoD',4,[0,.145,0],1],['anteD',5,[0,.12,0],1],['bracoE',6,[0,.145,0],1],['anteE',7,[0,.12,0],1],
+ ['coxaD',8,[0,.225,0],1],['pernaD',9,[0,.225,0],1],['peD',17,[0,.045,-.05],1],
+ ['coxaE',10,[0,.225,0],1],['pernaE',11,[0,.225,0],1],['peE',18,[0,.045,-.05],1]];
 const OSSO_ARMA={acha:12,espada:19,adaga:20,malho:21};
 const OSSO_SEG={maoD:5,maoE:7};for(const[n,b]of MAPA)OSSO_SEG[n]=b;
 const SEG_OSSO={};for(const[n,b]of MAPA)SEG_OSSO[b]=n;
@@ -43,12 +43,15 @@ export async function criarPonte(RAPIER,api){
  // pose atual do homem da caixa (ossos do desenho) → segmentos no mundo
  function poseSegmentos(m){const B=api.bake(api.poseDe(m)).M,pose={},qy=Q.yaw(m.yaw),W=p=>api.toW(m,p);
   for(const[n,b,o]of MAPA){const q=Q.mul(qy,quatDe(B[b])),org=W([B[b][12],B[b][13],B[b][14]]);pose[n]=[sub(org,Q.rot(q,o)),q]}
-  for(const l of['D','E']){const b=l==='D'?5:7,q=Q.mul(qy,quatDe(B[b])),org=W([B[b][12],B[b][13],B[b][14]]);pose['mao'+l]=[add(org,Q.rot(q,[0,-.28,0])),q]}
+  for(const l of['D','E']){const b=l==='D'?5:7,q=Q.mul(qy,quatDe(B[b])),org=W([B[b][12],B[b][13],B[b][14]]);pose['mao'+l]=[add(org,Q.rot(q,[0,-.29,0])),q]}
   const t=tipoArma(m);if(t){const A=F.ARMAS[t],b=OSSO_ARMA[t],q=Q.mul(qy,quatDe(B[b])),org=W([B[b][12],B[b][13],B[b][14]]);
    const base=sub(org,Q.rot(q,[0,A.osso,0])),pm=add(base,Q.rot(q,[0,A.peg[1],0]));
-   if(len(sub(pm,pose.maoD[0]))<.25)pose.arma=[base,q]}   // arma na bainha ou no chão: nasce em guarda
+   if(len(sub(pm,pose.maoD[0]))<.25){pose.arma=[base,q];
+    // onde as mãos desenhadas já seguram, medido ao longo do cabo: a física prende ali, sem levar a mão a outro ponto
+    const ei=Q.rot(q,[0,1,0]),no=l=>{const d=sub(pose['mao'+l][0],base),y=V.dot(d,ei);return[y,len(sub(d,sc(ei,y)))]},[yD,fD]=no('D'),[yE,fE]=no('E');
+    if(fD<.12&&yD>0&&yD<A.L*.8)pose.peg=[fE<.12&&yE>=0&&yE<A.L*.8&&Math.abs(yE-yD)>.07?yE:null,yD]}}   // arma na bainha ou no chão: nasce em guarda
   // osso degenerado (escala zero, pose de queda no meio): esse segmento nasce na pose de pé
-  for(const k of Object.keys(pose))if(!pose[k].every(v=>v.every(Number.isFinite))){if(!poseSegmentos.aviso){poseSegmentos.aviso=1;console.warn('pose inválida em',k,m.chao,m.st)}delete pose[k]}
+  for(const k of Object.keys(pose))if(k!=='peg'&&!pose[k].every(v=>v.every(Number.isFinite))){if(!poseSegmentos.aviso){poseSegmentos.aviso=1;console.warn('pose inválida em',k,m.chao,m.st)}delete pose[k]}
   return pose}
 
  // a arma dos outros bate no corpo como ele é desenhado (as caixas da malha, presas aos segmentos e sem massa), não só nas
@@ -65,10 +68,27 @@ export async function criarPonte(RAPIER,api){
   for(const k of api.CBOX){const e=MAPA.find(e=>e[1]===k.b);if(!e)continue;const[n,,o,ky]=e;
    const c=M.world.createCollider(RAPIER.ColliderDesc.cuboid(k.h[0],k.h[1]*ky,k.h[2]).setTranslation(o[0]+k.c[0],o[1]+k.c[1]*ky,o[2]+k.c[2]).setDensity(0).setFriction(.5).setCollisionGroups((0x0010<<16)|(TODOS&~bit)),h.b[n]);
    M.porColisor.set(c.handle,{h,seg:n});(h.caixas=h.caixas||[]).push(c.handle)}}
+ // golpe da caixa em curso (r.gol: técnica, fase e tempo) → o golpe do corpo físico mais parecido, na mesma fase
+ function golpeDe(q){const G=q.tipo==='malho'?IA.PESADOS:IA.GOLPES,k=q.tg==='furo'?'ponta':q.h[1]<1.05?'baixoD':Math.abs(q.v[0])>.7?(q.h[0]<0?'ladoD':'ladoE'):q.h[0]<=.02?'cimaD':'cimaE';return G[k]}
+ // guardas de espada da luta (as da caixa): cada homem escolhe a sua quando o inimigo chega; longe, fica como estava
+ const LUTA=[{m:[-.2,1.42,.14],a:nrm([-.12,.92,-.3])},{m:[-.14,1.04,.3],a:nrm([.1,.5,.86])},{m:[-.06,1.22,.42],a:nrm([0,.6,.8])},{m:[-.16,1.4,.26],a:nrm([.15,.25,.95])},{m:[-.1,1.12,.36],a:nrm([.05,.75,.66])}];
+ // base (onde os pés ficam em volta da pelve), guarda (mão e direção da arma) e golpe em curso: tudo o que o homem já fazia
+ function herda(m,h,pose){const c=Math.cos(m.yaw),s=Math.sin(m.yaw),loc=p=>{const a=p[0]-m.x,b=p[2]-m.z;return[a*c-b*s,p[1],a*s+b*c]},pl=loc(v3(h.b.pelve.translation())),B={};
+  for(const l of['D','E']){const f=h.b['pe'+l],tz=add(v3(f.translation()),Q.rot(q4(f.rotation()),[0,.045,-.05]));h.pes[l].p=tz;const p=loc(tz),sg=l==='D'?-1:1;B[l]=[Math.max(.07,Math.min(.27,sg*(p[0]-pl[0])))*sg,Math.max(-.44,Math.min(.46,p[2]-pl[2]))];h.pes[l].p[1]=0}
+  if(Math.abs(B.D[1]-B.E[1])<.3){const f=B.D[1]>B.E[1]?-1:1;B.D[1]=-.3*f;B.E[1]=.3*f}h.base=B;
+  // encaixe do ombro onde ele está nesta pose (a clavícula já pode estar girada); fisica.js leva ao lugar aos poucos
+  {const pp=v3(h.b.peito.translation()),qi=Q.conj(q4(h.b.peito.rotation()));for(const l of['D','E']){const b=h.b['braco'+l],o=Q.rot(qi,sub(add(v3(b.translation()),Q.rot(q4(b.rotation()),[0,.145,0])),pp));
+   if(len(sub(o,[l==='D'?-.21:.21,.08,0]))<.06){(h.omb||(h.omb={}))[l]=o;(h.ombU||(h.ombU={}))[l]=o.slice();h.j['braco'+l].setAnchor1({x:o[0],y:o[1],z:o[2]})}}}
+  if(h.arma&&pose.arma){const q=q4(h.arma.b.rotation()),a=Q.rot(Q.yaw(-m.yaw),Q.rot(q,[0,1,0])),p=loc(v3(h.b.maoD.translation())),pc=loc(v3(h.b.peito.translation()));
+   h.gd={tipo:h.arma.tipo,m:[p[0]-pc[0],p[1],p[2]-pc[2]],a};h.alvoMao=h.gd.m.slice();h.mira=a.slice();h.gdL=LUTA[Math.random()*LUTA.length|0]}
+  const g=api.golpeAtual?api.golpeAtual(m):m.gol;if(g&&h.gd&&h.ia){const ia=h.ia;ia.golpe=golpeDe(g);ia.J={carga:.6,peso:.6,chicote:false,puxa:0,trava:false};ia.st=g.st;ia.t=g.st==='golpe'?Math.min(.12,g.t):Math.min(.15,g.t);
+   ia.pr={g:ia.golpe,m:h.gd.m.slice(),a:h.gd.a.slice()};const L=ia.golpe.prep;for(let i=0;i<3;i++)ia.pr.m[i]+=(L.m[i]-ia.pr.m[i])*.5;h.gd.m=h.gdL.m.slice();h.gd.a=h.gdL.a.slice()}}
+ // inimigo perto: a guarda herdada passa, em cerca de meio segundo, para a guarda de luta deste homem
+ function mudaGuarda(h,perto,dt){const g=h.gd;if(!g||!h.gdL||h.arma&&h.arma.tipo!=='espada')return;const k=perto?Math.min(1,dt*3.5):0;if(!k)return;for(let i=0;i<3;i++){g.m[i]+=(h.gdL.m[i]-g.m[i])*k;g.a[i]+=(h.gdL.a[i]-g.a[i])*k}g.a=nrm(g.a)}
  function entrar(m){const pose=poseSegmentos(m),h=F.criarHomemPose(M,{x:m.x,z:m.z,yaw:m.yaw,time:m.team,arma:tipoArma(m)},pose,[m.vx||0,0,m.vz||0]);
   m.qvx=m.vx||0;m.qvz=m.vz||0;m.qyaw=m.yaw;   // quem entra já fugindo precisa do rumo neste mesmo passo (sem isto: NaN)
-  h.m=m;h.t0=M.t;h.armaTipo=tipoArma(m);caixasNoCorpo(h);h.ia=IA.novaIA(h,null,{nivel:.6});h.armadura=api.armDe(m);fis.set(m,h);m.fis=h}
- function sair(m){const h=fis.get(m);if(!h)return;for(const c of h.caixas||[])M.porColisor.delete(c);F.remover(M,h);fis.delete(m);m.fis=null;if(m.fisM)m.fisSai={M:m.fisM,t:api.simT()};m.fisM=null;m._cbF=null;m.seg=null}
+  h.m=m;h.t0=M.t;h.armaTipo=tipoArma(m);caixasNoCorpo(h);h.ia=IA.novaIA(h,null,{nivel:.6});herda(m,h,pose);h.armadura=api.armDe(m);fis.set(m,h);m.fis=h}
+ function sair(m){const h=fis.get(m);if(!h)return;for(const c of h.caixas||[])M.porColisor.delete(c);F.remover(M,h);fis.delete(m);m.fis=null;if(api.saiDaFisica)api.saiDaFisica(m);m.fisM=null;m._cbF=null;m.seg=null}
  function poeCaixas(s,m){const B=api.bake(api.poseDe(m)).M;api.CBOX.forEach((k,i)=>{const b=B[k.b],c=k.c,p=[0,1,2].map(j=>b[j]*c[0]+b[4+j]*c[1]+b[8+j]*c[2]+b[12+j]),q=quatDe(b);
   if(!p.every(Number.isFinite)||!q.every(Number.isFinite))return;s.cols[i].setTranslationWrtParent({x:p[0],y:p[1],z:p[2]});s.cols[i].setRotationWrtParent({x:q[0],y:q[1],z:q[2],w:q[3]})})}
  // arma entalada entre corpos esticaria a pegada (a espada "voa" e volta para a mão): se a mão começa a se separar do punho,
@@ -121,7 +141,7 @@ export async function criarPonte(RAPIER,api){
    else{h.alvoMao=[-cx*.52,1.24+cy*.46,.42-.1*Math.abs(cx)];h.mira=nrm([-cx*1.1,.55+cy*1.0,.5-.2*Math.abs(cy)])}
    return}
   // IA: perto de um inimigo, luta (o duelo); senão segue o que a caixa quer (formação, avanço, fuga) com a arma em guarda
-  h.ia.o=h.alvo;if(h.ia.st==='guarda')h.ia.t-=dt*.5*(m.sofre||0);   // com dor, demora mais a atacar
+  mudaGuarda(h,!!o,dt);h.ia.o=h.alvo;if(h.ia.st==='guarda')h.ia.t-=dt*.5*(m.sofre||0);   // com dor, demora mais a atacar
   IA.passoIA(h.ia,dt);
   if(!o||m.flee){h.quer.vx=m.qvx??m.vx;h.quer.vz=m.qvz??m.vz;h.quer.yaw=m.qyaw??m.yaw}}
 
