@@ -67,7 +67,7 @@ function distribuirEquipamentos(grupo,percentuais){
   }
  });
 }
-function resetCaixa(){haLanca=false;men=[];eventos=[];stats={fx:{},golpes:0,acertos:0,amigos:0,corpo:0,arma:0,chao:0,caidos:0,fuga:0,costas:0,aparos:0,semEspaco:0,porTipo:{}};simT=0;
+function resetCaixa(){haLanca=false;frameN=0;SGQ=[];men=[];eventos=[];stats={fx:{},golpes:0,acertos:0,amigos:0,corpo:0,arma:0,chao:0,caidos:0,fuga:0,costas:0,aparos:0,semEspaco:0,porTipo:{}};simT=0;
  for(let t=0;t<2;t++)for(let r=0;r<(P.filT?P.filT[t]:P.fileiras);r++)for(let c=0;c<(P.colT?P.colT[t]:P.porFileira);c++){const nc=P.colT?P.colT[t]:P.porFileira;
   const x=(c-(nc-1)/2)*P.espaco+(Math.random()-.5)*.1,z=(t?1:-1)*((P.distancia||6)/2+r*P.espaco),m=novo(t,x,z,t?Math.PI:0,r);m.col=c;m.hx=x;temperamento(m,r);men.push(m)}
  if(P.composicao){
@@ -816,7 +816,7 @@ function contatoCaidos(){const R=.32;
  for(const c of men){if(!c.down||c.chao!=='cai'||c.fall<.3)continue;const[c0,c1]=caidoSeg(c),mid=[(c0[0]+c1[0])/2,0,(c0[2]+c1[2])/2];
   for(const m of c.nbw){if(m.down||m.mata===c)continue;const ex=c1[0]-mid[0],ez=c1[2]-mid[2],t=Math.max(0,Math.min(1,((m.x-mid[0])*ex+(m.z-mid[2])*ez)/(ex*ex+ez*ez))),dx=m.x-mid[0]-ex*t,dz=m.z-mid[2]-ez*t,d=hyp(dx,dz);
    if(d<R&&d>1e-6){const q=Math.min(R-d,.02);m.x+=dx/d*q*.6;m.z+=dz/d*q*.6;c.x-=dx/d*q*.4;c.z-=dz/d*q*.4;m.equil-=q*.5}}}}
-let decT=0,frameN=0;
+let frameN=0;
 // Vitória confirmada pelo campo inteiro, com tolerância a quedas e fugas breves.
 function verificarResultado(dt){
  if(P.fimLuta===false||stats.resultado)return;
@@ -938,17 +938,46 @@ function depoisDaBatalha(m){
  const v=(ponto?.87:Math.min(1.15,d*1.7))/(d||1);
  return [dx*v,dz*v];
 }
-function passoCaixa(dtReal){const dt=dtReal*P.tempo;if(dt<=0)return;simT+=dt;
+// A ordem das fases e a ordem dos soldados determinam o consumo de sorteios.
+function passoDecisoes(dt){
  verificarResultado(dt);
- if(!stats.resultado)for(const m of men){if(m.down)continue;m.dec+=dt;if(m.dec>=m.reac){decide(m,m.dec);m.dec=0}}
+ if(!stats.resultado)for(const m of men){
+  if(m.down)continue;
+  m.dec+=dt;
+  if(m.dec>=m.reac){decide(m,m.dec);m.dec=0}
+ }
  for(const m of men)if(m.jog&&!m.down){jogAgarra(m,dt);jogPegada(m)}   // o jogador não espera o tempo de reação da IA
+}
+function passoFormacoes(dt){
  montaPilhas(dt);
  if(stats.resultado)organizarReuniao();
  else{passoUnidades(dt);passoAmbiente(dt)}
+}
+function passoFisico(dt){
  passoCorpos(dt);
- if(!stats.resultado){const n=Math.max(1,Math.ceil(dt/(1/120)));frameN++;nSub=n;for(let k=0;k<n;k++)subpasso(dt/n,k);if(haOrdem)pontaFirme(dt)}
- for(const e of eventos)e.t+=dtReal;eventos=eventos.filter(e=>e.t<3);
- for(const m of men){if(!m.fis)passoPes(m,dt);if(m.down)continue;m.wph=(m.wph+hyp(m.vx,m.vz)*dt/1.62)%1}}
+ if(stats.resultado)return;
+ const n=Math.max(1,Math.ceil(dt/(1/120)));
+ frameN++;nSub=n;
+ for(let k=0;k<n;k++)subpasso(dt/n,k);
+ if(haOrdem)pontaFirme(dt);
+}
+function passoLocomocao(dt){
+ for(const m of men){
+  if(!m.fis)passoPes(m,dt);
+  if(!m.down)m.wph=(m.wph+hyp(m.vx,m.vz)*dt/1.62)%1;
+ }
+}
+function passoCaixa(dtReal){
+ const dt=dtReal*P.tempo;
+ if(dt<=0)return;
+ simT+=dt;
+ passoDecisoes(dt);
+ passoFormacoes(dt);
+ passoFisico(dt);
+ for(const e of eventos)e.t+=dtReal;
+ eventos=eventos.filter(e=>e.t<3);
+ passoLocomocao(dt);
+}
 
 // pose desenhada a partir do estado físico
 function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.chao!=='rendido'){

@@ -22,7 +22,9 @@ Na raiz, `python3 -m http.server 8765` e abrir `http://localhost:8765/proto3d/`.
 - `duelo/` corpo físico (Rapier): `fisica.js` músculos e juntas, `ia.js` golpes, fintas e canhotos, `ponte.js` liga à batalha, meia-espada.
 - `corpos.js` reparte os corpos físicos entre processos `corpo-worker.js`.
 - `grupo.js` barra de comandos · `jogador.js` controle de um soldado e câmera.
-- `revisao/` estudos · `ferramentas/` testes.
+- `quadro-worker.js` prepara o que vai para o desenho · `diagnostico.js` relatório e semente (`?diag=1&seed=N`).
+- `locomocao.html?lab=1` laboratório de movimento (`laboratorio.js`, `duelo.js`, `apoio-lab.js`).
+- `PLANO.md` ordem de trabalho · `revisao/` estudos · `ferramentas/` testes.
 
 ## Armadilhas
 - Campo novo em soldado, arma ou pose entra na criação (`novo()`, `sacar`, `poseNova`), senão a simulação fica lenta.
@@ -38,6 +40,7 @@ Na raiz, `python3 -m http.server 8765` e abrir `http://localhost:8765/proto3d/`.
 - `comandos.cjs [linha|igual|postura|acha]` e `ordem.cjs [0-7]` ordens de grupo.
 - `armas.cjs 25 1 22` armas dentro de corpos, fio e ponta; `FIS=1` mede o corpo físico.
 - `dor.cjs [semente]` mão na ferida · `arrasto.cjs` resgate.
+- `referencia.cjs` roda 27 testes. `reproduzir.cjs [relatório.json]` repete uma batalha com semente; com `?diag=1` o corpo físico fica desligado, porque depende da câmera e dos núcleos.
 - `autocolisao.cjs` já falhava antes na semente padrão. As medidas variam muito por batalha: comparar com 12 ou mais sementes.
 
 ## Pendente

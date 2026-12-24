@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hoste · Movimento</title>
+<title>Hoste · Laboratório de movimento</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#241e19;color:#f3ead5;font:15px system-ui;overflow:hidden}
 header,nav{position:fixed;display:flex;align-items:center;justify-content:center;gap:6px;left:0;right:0;flex-wrap:wrap}
@@ -10,26 +10,68 @@ header{top:10px}nav{bottom:max(10px,env(safe-area-inset-bottom))}
 strong{font:18px Georgia;letter-spacing:.17em;margin-right:8px}
 select,button{color:inherit;font:inherit;background:#28251f;border:1px solid #927e58;padding:9px;border-radius:8px}
 button{background:#ead1a0;color:#18160f;min-width:82px}
+#ossos{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#medidas[aria-pressed=true]{background:#85dfd7}
+#leitura{position:fixed;top:66px;left:12px;background:#1c1916eb;border:1px solid #8b7654;padding:9px 13px;border-radius:10px;font:13px/1.6 system-ui;font-variant-numeric:tabular-nums}
+#leitura div{display:grid;grid-template-columns:70px 63px 65px;column-gap:6px;text-align:right}
+#leitura span:first-child{text-align:left}
+#leitura :is(span,output):nth-child(2){color:#62e3f2}
+#leitura :is(span,output):nth-child(3){color:#ffbc63}
+@media(max-width:540px){strong{display:none}header,nav{padding:0 6px}select,button{font-size:13px;padding:9px 5px;min-width:0}#mode{max-width:55vw}#leitura{left:8px;top:55px;padding:5px 9px;font-size:12px}}
+#dueloBtns{position:fixed;right:6px;top:56px;display:grid;gap:5px}
+#dueloBtns[hidden]{display:none}
+#dueloBtns button{font-size:12px;min-width:0;padding:8px 5px}
+#placar{display:block;color:#ffca87}
+@media(max-width:380px){#leitura div{grid-template-columns:63px 60px 58px}}
 </style>
 <canvas id="c"></canvas>
+<canvas id="ossos" hidden></canvas>
+<aside id="leitura" hidden><small id="placar"></small><div><output></output><span>Direita</span><span>Esquerda</span></div>
+<div><span>Cotovelo</span><output></output><output></output></div>
+<div><span>Joelho</span><output></output><output></output></div>
+<div><span>Pé</span><output></output><output></output></div>
+<section hidden><div><span>Antes · cm</span><output></output><output></output></div>
+<div><span>Após · cm</span><output></output><output></output></div>
+<small>Distância da mão ao eixo do cabo</small></section>
+<small style="color:#92ffc1">● Centro de massa estimado</small><br><small id="basePes"></small></aside>
+<aside id="dueloBtns" hidden><button id="lado">Inglês</button><button id="repetir">Reiniciar</button></aside>
 <header><strong>HOSTE</strong><select id="mode" aria-label="Movimento">
-<option value="andar">Caminhar</option><option value="correr">Correr</option>
+<option value="ingles">Inspeção · inglês</option><option value="frances">Inspeção · francês</option><option value="duelo">Duelo · achas</option><option selected value="andar">Caminhar</option><option value="correr">Correr</option>
 <option value="quatro">Engatinhar</option><option value="brucos">Rastejar</option>
-<option value="umBraco">Arrastar com um braço</option><option value="costas">Arrastar de costas</option><option value="curva">Curvas alternadas</option><option value="frear">Correr e frear</option><option value="tropeco">Tropeço e apoio</option><option value="queda">Queda e retomada</option><option value="cansado">Queda com fadiga</option></select></header>
-<nav><select id="view" aria-label="Vista"><option value="1.57">Perfil</option><option value="0">Frente</option><option value="0.75">Diagonal</option><option value="3.14">Costas</option></select>
+<option value="umBraco">Arrastar com um braço</option><option value="costas">Arrastar de costas</option><option value="curva">Curvas alternadas</option><option value="frear">Correr e frear</option><option value="tropeco">Tropeço e apoio</option><option value="queda">Queda e retomada</option><option value="cansado">Queda com fadiga</option><option value="over">Acha · de cima</option><option value="side">Acha · lateral</option><option value="rise">Acha · ascendente</option></select><button id="medidas">Esqueleto</button></header>
+<nav><select id="view" aria-label="Vista"><option value="1.57">Perfil</option><option value="0">Frente</option><option value="0.75">Diagonal</option><option value="topo">Superior</option><option value="3.14">Costas</option></select>
 <select id="speed" aria-label="Velocidade"><option value="1">Normal</option><option value=".5">½×</option><option value=".25">¼×</option></select>
 <button id="pause">Pausar</button><button id="step">+ Quadro</button></nav>
-<script src="corpo.js"></script><script src="malha.js"></script><script src="render.js"></script>
-<script src="caixa.js"></script><script src="movimento.js"></script>
+<script src="corpo.js?v=haste4"></script><script src="malha.js?v=haste4"></script><script src="render.js?v=haste4"></script>
+<script src="caixa.js?v=haste4"></script><script src="movimento.js?v=haste4"></script>
+<script src="../js/nomes.js"></script><script src="fichas.js?v=haste4"></script>
+<script src="apoio-lab.js?v=haste4"></script><script src="duelo.js?v=haste4"></script><script src="laboratorio.js?v=haste4"></script>
 <script>
 'use strict';
 const mode=document.querySelector('#mode'),view=document.querySelector('#view'),speed=document.querySelector('#speed');
 const pauseBtn=document.querySelector('#pause'),bufPose=new Float32Array(NB*12);
+const inspecao=()=>['ingles','frances'].includes(mode.value);
+const emDuelo=()=>mode.value==='duelo',duasPoses=new Float32Array(NB*24);
+const trocar=document.querySelector('#lado'),placar=document.querySelector('#placar');
+let par,foco=0,configOriginal;
+trocar.onclick=()=>{foco=1-foco;trocar.textContent=foco?'Francês':'Inglês';desenhar()};
+document.querySelector('#repetir').onclick=()=>{iniciar();desenhar()};
 let sujeito,pausa=false,resto=0,anterior=performance.now();
+const armado=()=>['over','side','rise'].includes(mode.value);
 const recuperacao=()=>['tropeco','queda','cansado'].includes(mode.value);
 function iniciar(aquecer=true){
- stats={};simT=resto=0;
- const tipo=mode.value,down=!recuperacao()&&!['andar','correr','curva','frear'].includes(tipo);
+ for(const id of ['speed','pause','step'])document.getElementById(id).hidden=inspecao();
+ document.querySelector('#dueloBtns').hidden=!emDuelo();
+ placar.textContent='';
+ resto=0;
+ if(emDuelo()){if(!par)configOriginal={...P};par=dueloLab.iniciar();return}
+ if(par){for(const k of Object.keys(P))if(!(k in configOriginal))delete P[k];Object.assign(P,configOriginal);par=null;men=[]}
+ stats={};simT=0;
+ if(inspecao()){
+  sujeito={x:0,z:0,yaw:0,team:mode.value==='frances'?1:0};
+  return;
+ }
+ const tipo=mode.value,down=!armado()&&!recuperacao()&&!['andar','correr','curva','frear'].includes(tipo);
  sujeito=Object.assign(novo(0,0,0,0,0),{down,chao:down?'arrasta':null,arrTipo:tipo,nbw:[],queda:'frente',fall:1,cph:0});
  if(tipo==='umBraco')sujeito.ff.bE=.8;
  if(recuperacao()){
@@ -39,8 +81,11 @@ function iniciar(aquecer=true){
  if(aquecer)for(let i=0;i<60;i++)avanco();
 }
 function avanco(){
+ if(inspecao())return;
+ if(emDuelo()){par=dueloLab.avancar();return}
  const m=sujeito,dt=1/60;
  simT+=dt;
+ if(armado())return;
  if(recuperacao()){
   if(m.trans)m.trans.t+=dt;
   if(m.down){
@@ -69,22 +114,55 @@ function avanco(){
   m.x+=m.vx*dt;m.z+=m.vz*dt;passoPes(m,dt);
  }
 }
+function preencherDuelo(){
+ const ordem=par[0].m.down?[1,0]:[0,1];
+ aliveVis=0;visN=2;
+ for(const [i,id] of ordem.entries()){
+  const {m,M,bruta}=par[id];
+  if(!m.down)aliveVis++;
+  M.forEach((a,b)=>{for(let k=0;k<3;k++)duasPoses.set([a[k],a[k+4],a[k+8],a[k+12]],12*(i*NB+b)+4*k)});
+  inst.set([m.x,m.z,m.yaw,m.team+2*id,i,id,0,0],8*i);
+  if(id===foco){
+   placar.textContent=stats.golpes+(stats.golpes===1?' golpe':' golpes')+' · '+stats.acertos+(stats.acertos===1?' contato':' contatos');
+   laboratorio(m,M,simT,bruta);
+  }
+ }
+ ossosSobe(duasPoses,2);
+}
 function fill(){
- const m=sujeito,p=poseDe(m);
+ if(emDuelo())return preencherDuelo();
+ const m=sujeito,p=inspecao()?poseInspecao():armado()?sample(CLIPS[mode.value],(simT%2)/2):poseDe(m);
+ if(!armado()&&!inspecao()){
  p.semAcha=true;
  if(!m.down&&m.ciclo){
   const g=m.ciclo,amplitude=.19+.135*g.corrida;
   p.hRb=[-.29, .93+.115*g.corrida+.08*Math.abs(g.giro), .07+amplitude*g.giro];
   p.hLb=[ .29, .93+.115*g.corrida+.08*Math.abs(g.giro), .07-amplitude*g.giro];
  }
- const M=poseVisual(m,p,bake(p),simT);
+ }
+ const r=bake(p),M=inspecao()?r.mdl:poseVisual(m,p,r,simT);
+ laboratorio(m,M,simT,armado()?r.M:null);
  M.forEach((a,b)=>{for(let k=0;k<3;k++)bufPose.set([a[k],a[k+4],a[k+8],a[k+12]],12*b+4*k)});
- inst.set([m.x,m.z,m.yaw,7,0,0,0,0]);visN=aliveVis=1;ossosSobe(bufPose,1);
+ inst.set([m.x,m.z,m.yaw,inspecao()?4+m.team:7,0,0,0,0]);visN=aliveVis=1;ossosSobe(bufPose,1);
 }
 function desenhar(){
+ if(inspecao()){
+  const zoom=Math.max(1.35,.7*innerHeight/innerWidth);
+  const painel=innerWidth<700&&document.querySelector('#medidas').getAttribute('aria-pressed')==='true';
+  Object.assign(cam,{x:0,z:0,y:painel?1.35:.95,zoom:painel?Math.max(1.8,zoom):zoom,
+   pitch:view.value==='topo'?1.54:0,yaw:+view.value||0});
+  render(1);return;
+ }
+ if(emDuelo()){
+  const [a,b]=men,dist=Math.hypot(a.x-b.x,a.z-b.z);
+  const zoom=Math.max(2.1,(dist*.5+.85)/(innerWidth/innerHeight));
+  Object.assign(cam,{x:(a.x+b.x)/2,z:(a.z+b.z)/2,y:1+zoom*Math.min(.31,140/innerHeight),
+   pitch:view.value==='topo'?1.54:.14,yaw:+view.value||0,zoom});
+  render(1);return;
+ }
  const baixo=sujeito.down&&!recuperacao(),aspecto=innerWidth/innerHeight;
- Object.assign(cam,{x:sujeito.x,yaw:+view.value,pitch:.115,z:sujeito.z,y:baixo?.41:.955,
-  zoom:recuperacao()?Math.max(1.54,1.28/aspecto):Math.max(baixo?.87:1.46,(baixo?1.24:.78)/aspecto)});
+ Object.assign(cam,{x:sujeito.x,yaw:+view.value||0,pitch:view.value==="topo"?1.54:.115,z:sujeito.z,y:armado()?1.1+Math.max(2.55,2.45/aspecto)*Math.min(.32,155/innerHeight):baixo?.41:.955,
+  zoom:armado()?Math.max(2.55,2.45/aspecto):recuperacao()?Math.max(1.54,1.28/aspecto):Math.max(baixo?.87:1.46,(baixo?1.24:.78)/aspecto)});
  render(1);
 }
 function parar(v){pausa=v;pauseBtn.textContent=v?'Retomar':'Pausar'}
@@ -93,13 +171,15 @@ document.querySelector('#step').onclick=()=>{parar(true);avanco();desenhar()};
 mode.onchange=()=>{iniciar();desenhar()};view.onchange=desenhar;
 addEventListener('resize',desenhar);
 function animar(now){
- if(!pausa){
+ if(!pausa&&!inspecao()){
   resto+=Math.min(.12,(now-anterior)/1000)*Number(speed.value);
-  if(resto>=1/60){while(resto>=1/60){avanco();resto-=1/60}desenhar()}
+  const passo=emDuelo()?1/30:1/60;
+  if(resto>=passo){while(resto>=passo){avanco();resto-=passo}desenhar()}
  }
  anterior=now;requestAnimationFrame(animar);
 }
 const teste=new URLSearchParams(location.search).get('modo');
-if(['curva','frear','tropeco','queda','cansado'].includes(teste)){mode.value=teste;view.value=teste==='curva'?'0':'1.57';speed.value='.5'}
+if(['duelo','curva','frear','tropeco','queda','cansado'].includes(teste)){mode.value=teste;view.value=teste==='curva'?'0':'1.57';speed.value='.5'}
+if(teste==="ingles"||teste==="frances"){mode.value=teste;view.value="0"}
 resize();iniciar();desenhar();requestAnimationFrame(animar);
 </script></html>

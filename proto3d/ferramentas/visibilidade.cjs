@@ -3,11 +3,11 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const assert=require('node:assert/strict');
 let agora=0,proximo=null,quadro;
 const ctx=vm.createContext({
- onmessage:null,performance:{now:()=>agora},
+ navigator:{hardwareConcurrency:4},console:{log(){},warn(){},error(){}},onmessage:null,performance:{now:()=>agora},
  setTimeout(fn){assert.equal(proximo,null);proximo=fn;return fn},
  clearTimeout(fn){assert.equal(fn,proximo);proximo=null},
  postMessage(m){quadro=m},
- importScripts(...files){for(const f of files)vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),ctx,{filename:f})}
+ importScripts(...files){for(const f of files)vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f.split('?')[0]),'utf8'),ctx,{filename:f})}
 });
 ctx.importScripts('caixa-worker.js');
 function mensagem(data){ctx.onmessage({data})}

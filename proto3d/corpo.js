@@ -150,6 +150,20 @@ function cedeOssos(M,ced,P){
   const[e,h]=ik2(S,T,sub(E,sc(add(S,H),.5)),LA,LB,ROM.elbowMin);
   vira([r.a],S,S,sub(E,S),sub(e,S));vira([r.b],E,e,sub(H,E),sub(h,e))}
 }
+function ajustarHaste(M,p){
+ if(p.toca||p.semAcha||p.hR||p.hL||p.hRb||p.hLb)return;
+ const A=M[12],d=A.slice(4,7),o=A.slice(12,15);
+ const a=M4.p(M[5],[0,-LB,0]),b=M4.p(M[7],[0,-LB,0]);
+ const v=sub(b,a),dist=len(v);
+ if(dist<.001)return;
+ // Ao trocar as mãos, a direção entre elas deixa de determinar o eixo.
+ const separacao=dot(v,d),peso=clampR((Math.abs(1-2*(p.troca||0))*.3-.03)/.12,0,1);
+ const eixo=sc(v,(separacao<0?-1:1)/dist);
+ const y=nrm(add(sc(d,1-peso),sc(eixo,peso)));
+ const z=ortho(A.slice(8,11),y,A.slice(0,3));
+ const centro=sc(add(a,b),.5),offset=clampR(dot(sub(centro,o),d),-.1+dist/2,1.52-dist/2);
+ M[12]=M4.B(crs(y,z),y,z,sub(centro,sc(y,offset)));
+}
 function bake(P){
  const {pel,abd,tor}=colunaPose(P);
  const neck=M4.mulA(tor,M4.TR(0,.28,0,M4.mulA(M4.RY(clampR(P.nk||0,-ROM.nYaw,ROM.nYaw)),M4.RX(clampR((P.np||0),ROM.nExt,ROM.nFlex)*.5))));
@@ -163,7 +177,7 @@ function bake(P){
    const y1=nrm(sub(Hp,K)),z1=ortho(fwd,y1,[0,0,1]),y2=nrm(sub(K,A)),z2=ortho(fwd,y2,[0,0,1]);
    return[M4.B(crs(y1,z1),y1,z1,Hp),M4.B(crs(y2,z2),y2,z2,K),A]}
   s=clampR(s,ROM.hipMin,ROM.hipMax);k=clampR(k,0,ROM.kneeMax);
-  const th=M4.mulA(pel,M4.TR(sx,-.02,0,M4.RX(-s))),sh=M4.mulA(th,M4.TR(0,-.45,0,M4.RX(k)));const A=M4.p(sh,[0,-LS,0]);
+  const th=M4.mulA(pel,M4.TR(sx,-.02,0,M4.RX(-s))),sh=M4.mulA(th,M4.TR(0,-LC,0,M4.RX(k)));const A=M4.p(sh,[0,-LS,0]);
   if(P.piso!=null&&A[1]<P.piso+.07){
    A[1]=P.piso+.07;
    const [K,H]=ik2(Hp,A,fwd,LC,LS,minPerna);
@@ -300,6 +314,8 @@ function bake(P){
  // a lâmina da espada é larga em X: o fio (e) vai no X do osso, não no Z
  const sw=vai(P.sw);um(sw&&{g:sw.g,d:sw.d,e:crs(sw.e||[0,1,0],sw.d)},19,[.24,.1,-.04]);um(vai(P.dg),20,[-.22,.07,.02]);um(vai(P.ml),21,[.05,-.3,-.2]);um(P.arco,22,[0,0,-.18]);um(vai(P.lc),23,[0,0,-.18]);
  M[24]=P.es?P.es.m||escudoNoBraco(M[7],P.es.n):M[7];
+ // A haste rígida acompanha os punhos alcançáveis após os limites de ombro e cotovelo.
+ if(haste&&!P.semAcha)ajustarHaste(M,P);
  if(P.ced)cedeOssos(M,P.ced,P);
  // arma que o homem não carrega: some do desenho (escala zero); a física continua sem ela
  const Z0=BAKE_Z0,esc=[];if(P.semAcha)esc[12]=1;if(!P.ml&&!P.temMalho)esc[21]=1;if(P.semEspada)esc[19]=1;if(P.semAdaga)esc[20]=1;if(!P.arco)esc[22]=1;if(!P.lc)esc[23]=1;if(!P.es)esc[24]=1;
