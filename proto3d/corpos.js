@@ -31,8 +31,8 @@ function criarCorpos(url,quantos,opc){
   if(!ve&&!j)return;
   let C=men.filter(m=>!m.fis&&!m.down&&!ocupado(m)&&(ve?ve(m,.4):hyp(m.x-j.x,m.z-j.z)<3.5&&(m.jog||!m.flee&&inimigo(m,3))));if(!C.length)return;
   C=C.map(m=>[pr(m),m]).sort((a,b)=>a[0]-b[0]);if(!ve)C=C.slice(0,Math.max(0,6-fis.size));
-  // sem lugar: quem caiu há 3 s, ou ficou sem luta, cede a vez a quem está lutando
-  const ruins=[...fis.keys()].map(m=>[pr(m),m]).filter(([p,m])=>p>=100&&(!m.down||simT-(m.fis.tQueda??=simT)>3)).sort((a,b)=>b[0]-a[0]);
+  // sem lugar: quem caiu há 3 s, ou saiu da tela sem luta, cede a vez a quem está lutando
+  const ruins=[...fis.keys()].map(m=>[pr(m),m]).filter(([p,m])=>p>=100&&(m.down?simT-(m.fis.tQueda??=simT)>3:!ve||!ve(m,0))).sort((a,b)=>b[0]-a[0]);
   for(const[p,m]of C){let w=lugar(m);if(!w&&(p<100||m.jog)&&ruins.length){sair(ruins.shift()[1]);w=lugar(m)}if(!w)break;entrar(m,w)}}
  function ficha(m,i){const o={i,x:m.x,z:m.z,yaw:m.yaw,vx:m.vx||0,vz:m.vz||0,team:m.team,down:!!m.down,flee:!!m.flee,morto:m.chao==='morto',seg:m.seg||null};return o}
  function fichaFis(m,i){const o=ficha(m,i),u=m.fisU,f=m.fis;o.eu=1;o.arma=m.sa?m.sa.tipo:null;o.larga=!!m.larga;
@@ -51,9 +51,10 @@ function criarCorpos(url,quantos,opc){
    w.ocupado=true;faltam++;w.w.postMessage({era,seq:++seq,dt,R,ossos},[ossos.buffer])}
   quer=null}
  function recebe(w,q){
-  // quantos homens este núcleo aguenta sem passar do tempo de um passo (33 ms)
-  w.carga+=(q.ms-w.carga)*.2;if(++w.desde>=10&&w.n){if(w.carga>28){w.teto=Math.max(1,Math.min(w.teto,w.n)-Math.ceil((w.carga-26)/3));w.desde=-40}
-   else if(w.carga<22&&w.n>=w.teto){w.teto+=Math.max(1,Math.floor((24-w.carga)/5));w.desde=0}}
+  // quantos homens este núcleo aguenta sem passar do tempo de um passo (33 ms). Quem está na tela trocar de corpo aparece:
+  // perto do limite só para de entrar gente; alguém só sai se o passo estourar
+  w.carga+=(q.ms-w.carga)*.2;if(++w.desde>=10&&w.n){if(w.carga>33){w.teto=Math.max(1,Math.min(w.teto,w.n)-1);w.desde=-10}else if(w.carga>28)w.teto=Math.min(w.teto,w.n)
+   else if(w.carga<22&&w.n>=w.teto){w.teto++;w.desde=0}}
   q.H.forEach((r,i)=>{const m=men[r.i];if(!m||fis.get(m)!==w)return;if(r.fora){m.fisM=null;sair(m);return}
    m.x=r.x;m.z=r.z;m.vx=r.vx;m.vz=r.vz;m.yaw=r.yaw;m.fisU={x:r.x,z:r.z,vx:r.vx,vz:r.vz,yaw:r.yaw};m.fis.caido=r.caido;m.fis.ia.st=r.st;m.seg=r.seg;
    const M=bake(poseDe(m)).mdl.slice(),o=i*F16,pega=b=>Array.from(q.ossos.subarray(o+b*16,o+b*16+16));for(const b of OSSOS)M[b]=pega(b);if(r.bArma)M[r.bArma]=pega(r.bArma);m.fisM=M});
