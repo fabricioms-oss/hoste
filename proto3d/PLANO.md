@@ -6,7 +6,7 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 - [x] 00. Preservar a revisão e reunir os 24 testes em um comando.
 - [ ] 01. Registrar semente, entradas e tempos por sistema. Separar erro HTTP 503 de falha WebGL e tela preta.
 - [ ] 02. Separar estado, decisão, física e desenho. Garantir passo fixo e reprodução do mesmo duelo com FPS diferentes.
-- [ ] 03. Laboratório. Esqueleto e ângulos disponíveis. Próximo passo é mostrar centro de massa estimado, apoio dos pés, trajetória da ponta e distância das mãos ao cabo.
+- [ ] 03. Laboratório. Esqueleto e ângulos disponíveis. Centro de massa corporal estimado, contato da sola, trajetória da ponta e desvio das mãos disponíveis. Validar em duelos. Os três golpes usam CLIPS em ciclos de 2 s, sem oponente. O traço laranja mostra os últimos 0,42 s. Antes e após comparam o esqueleto original e a pose visual final.
 
 ## M2 • Um corpo convincente
 - [ ] 04. Conferir proporções e pivôs de frente, lado e costas com as referências de 1415.
