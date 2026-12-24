@@ -1,7 +1,7 @@
 // Adversário: não tem golpe pronto nem animação. Decide só para onde a mão vai e para onde a arma aponta, e para onde
 // os pés andam (o mesmo que o mouse e o teclado fazem para o jogador). O corpo, a força, a inércia e o choque são os
 // mesmos de qualquer homem (fisica.js). Golpes do Liechtenauer/Fiore: de cima dos dois lados, de lado, de baixo, ponta.
-import {V,Q,v3,q4} from './fisica.js?v=3';
+import {V,Q,v3,q4} from './fisica.js?v=4';
 const {add,sub,sc,dot,len,nrm}=V;
 
 // preparo (onde a mão e a lâmina ficam antes) e golpe (por onde a mão passa e para onde a lâmina vai), no espaço do rumo
@@ -35,10 +35,10 @@ export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;h.fio=ia.st==='prep'
  const po=v3(o.b.pelve.translation()),ph=v3(h.b.pelve.translation()),d=sub(po,ph);d[1]=0;const dist=len(d),dir=nrm(d);
  h.quer.yaw=Math.atan2(dir[0],dir[2]);h.alvo=o;
  // pés: fica na distância da arma, de lado de vez em quando; avança no golpe, recua depois
- const al=(h.arma&&h.arma.A.alc)||1.55,ideal=ia.st==='golpe'?al*.74:al,lado=[dir[2],0,-dir[0]];
+ const al=(h.arma&&h.arma.A.alc)||1.55,ideal=ia.st==='golpe'?al*.7:ia.st==='prep'?al*.85:al,lado=[dir[2],0,-dir[0]];
  let v=sc(dir,Math.max(-1,Math.min(1,(dist-ideal)*1.6)));
  if(ia.st==='guarda'&&dist<al+.65)v=add(v,sc(lado,.35*ia.lado*Math.sin(ia.t*.7)));
- if(ia.golpe&&ia.golpe.passo&&ia.st==='golpe')v=add(v,sc(dir,.8));
+ if(ia.golpe&&ia.st==='golpe')v=add(v,sc(dir,ia.golpe.passo?.8:.5));   // todo golpe entra com o passo
  h.quer.vx=v[0];h.quer.vz=v[2];
  // defesa primeiro (com o tempo de reação)
  const am=ia.st!=='golpe'?ameaca(h,o):null;
@@ -49,8 +49,10 @@ export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;h.fio=ia.st==='prep'
  else if(ia.st==='prep'){h.alvoMao=ia.golpe.prep.m;h.mira=ia.golpe.prep.a;if(ia.t>.32){ia.st='golpe';ia.t=0}}
  else if(ia.st==='golpe'){// a mão passa pelo alvo (cabeça ou peito dele, no espaço do meu rumo) e segue além
   const g=ia.golpe,alvoW=v3(o.b[g.alvo].translation()),al=local(h,alvoW),m=g.golpe.m.slice();
-  m[0]+=Math.max(-.2,Math.min(.2,al[0]*.3));m[1]+=Math.max(-.2,Math.min(.2,(al[1]-1.4)*.4));
-  h.alvoMao=m;h.mira=g.golpe.a;if(ia.t>.38){ia.st='volta';ia.t=0}}
+  m[0]+=Math.max(-.2,Math.min(.2,al[0]*.3));m[1]+=Math.max(-.2,Math.min(.2,(al[1]-1.4)*.4));m[2]=Math.max(m[2],.6);   // braços estendidos para ele
+  // primeira metade: a lâmina aponta para o alvo (a mão vai até lá); depois segue a direção do golpe (passa através)
+  const u=Math.min(1,ia.t/.2),ab=nrm(sub(al,m)),mi=nrm(add(sc(ab,1-u),sc(g.golpe.a,u+.2)));
+  h.alvoMao=m;h.mira=mi;if(ia.t>.38){ia.st='volta';ia.t=0}}
  else if(ia.st==='volta'){h.alvoMao=GUARDA.m;h.mira=GUARDA.a;if(ia.t>.35){ia.st='guarda';ia.t=0;ia.esp=.4+Math.random()*(1.4-ia.nivel)}}
 }
 export {pontaDe,velPonta,local};

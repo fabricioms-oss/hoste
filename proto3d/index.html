@@ -86,13 +86,13 @@ document.getElementById('c').addEventListener('webglcontextlost',e=>{
  e.preventDefault();avisarFalha('O navegador interrompeu os gráficos 3D.');
 });
 </script>
-<script src="corpo.js?v=fio1"></script>
-<script src="malha.js"></script>
-<script src="render.js?v=tela1"></script>
+<script src="corpo.js?v=ponta1"></script>
+<script src="malha.js?v=ponta1"></script>
+<script src="render.js?v=ponta1"></script>
 <script>
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
-const W=new Worker('caixa-worker.js?v=fio1');
+const W=new Worker('caixa-worker.js?v=ponta1');
 W.addEventListener('error',()=>avisarFalha('A simulação foi interrompida.'));
 // padrão escolhido pelo Fabricio (18/12): vermelhos só adaga, azuis só espada, sem armadura
 const P={porFileira:22,fileiras:5,col0:22,col1:22,fil0:5,fil1:5,espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disciplina:.65,empurra:1,lama:.25,flechas:0,arqueiros:0};
@@ -127,7 +127,7 @@ let S=null,novo=false;
 </script><script src="painel.js?v=ficha1"></script><script>
 'use strict';
 let inicial=true,ultimaVista='';
-W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}if(m.sg)sangueRecebe(m.sg);S=m;if(inicial){inicial=false;campo()}novo=true;idUI("numero").max=m.n;exibirFicha()};
+W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}if(m.sg)sangueRecebe(m.sg,m.tempo,m.gotas,paused);S=m;if(inicial){inicial=false;campo()}novo=true;idUI("numero").max=m.n;exibirFicha()};
 // sobreposição 2D: arcos testados pelo soldado escolhido e energia das pancadas
 const ov=document.getElementById('ov'),ox2=ov.getContext('2d'),COR=['rgba(240,80,70,.7)','rgba(240,170,60,.7)','rgba(90,230,120,.8)','#ffd84a'];
 function proj(p){const v=VP,x=v[0]*p[0]+v[4]*p[1]+v[8]*p[2]+v[12],y=v[1]*p[0]+v[5]*p[1]+v[9]*p[2]+v[13];return[(x*.5+.5)*cv.width,(.5-y*.5)*cv.height]}
@@ -151,7 +151,7 @@ function fill(){if(!S){visN=aliveVis=0;return}
  if(paused){trail.scale=trail.end=0;trail.last=null}
  trail.weight=trail.end>last?Math.min(1,(trail.end-last)/trail.span):0;
  if(!trail.weight&&!novo)trail.scale=0;
- if(novo){novo=false;ossosSobe(S.bones,S.visN);inst.set(S.inst.subarray(0,S.visN*8));W.postMessage({ack:1})}
+ if(novo){novo=false;ossosSobe(S.bones,S.visN);if(S.feridas)feridasSobe(S.feridas);inst.set(S.inst.subarray(0,S.visN*8));W.postMessage({ack:1})}
  visN=S.visN;aliveVis=S.aliveVis}
 const hud=document.getElementById('hud');let last=performance.now(),fr=0,ft=0,fps=0;
 function visibilidade(){

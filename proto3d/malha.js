@@ -25,7 +25,8 @@ function prim(b,mat,cam,an,eixo,N){N=N||((b>=4&&b<=11)||b===17||b===18||b===14?6
  const mid=sc(P.reduce((u,p)=>add(u,p),[0,0,0]),1/P.length);
  for(const t of T){const[a,b2,c]=t.map(i=>P[i]);let n=crs(sub(b2,a),sub(c,a));const ctr=sc(add(add(a,b2),c),1/3);
   if(dot(n,sub(ctr,mid))<0){[t[1],t[2]]=[t[2],t[1]];n=sc(n,-1)}
-  for(const i of t)for(let j=0;j<3;j++)nor[i][j]+=n[j]}
+  // a tampa não puxa a normal do anel: senão a borda da cintura e das juntas acende em triângulos
+  const tampa=t.some(i=>i>=R*N);for(const i of t)if(!tampa||i>=R*N)for(let j=0;j<3;j++)nor[i][j]+=n[j]}
  P.forEach((p,i)=>{const ring=Math.min(R-1,Math.floor(i/N)),w=i<R*N?(an[ring][5]||0):(i===P.length-1?(an[R-1][5]||0):(an[0][5]||0));
   const q=w>0?paiDe(b,p):p,n=nrm(nor[i]);VM.push(p[0],p[1],p[2],n[0],n[1],n[2],b,mat,q[0],q[1],q[2],PAI[b],w,cam)});
  for(const t of T)IM.push(base+t[0],base+t[1],base+t[2])}
