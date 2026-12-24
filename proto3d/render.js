@@ -120,7 +120,9 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
  int bz=int(iB.z+.5);
  vG=ivec4(bz>>6,gr,ma,b);vSj=vec3(sv,float((bz>>1)&7)/7.,(b==5||b==7)?float((bz>>4)&3)/3.:0.);
  if(m==6&&pal>0)col=mix(col,vec3(.78,.77,.76),.16*float(pal));                                  // palidez de quem perdeu sangue
- if((ib&1)!=0)col*=.72;vC=col;vN=n;vM=((m==0||disco)&&ly!=1)?1.:0.;}`;
+ bool aco=m==0&&(b==19||b==20);   // lâmina de espada e adaga: aço polido
+ if(aco)vDesign=b==19?6:7;
+ if((ib&1)!=0&&!aco)col*=.72;vC=col;vN=n;vM=((m==0||disco)&&ly!=1)?1.:0.;}`;
 const pMan=prog(VS_MAN,
 // luz por pixel com normal suave e três faixas: as facetas da malha não aparecem, só as zonas de luz e sombra
 `in vec2 vMotion;in vec3 vLocal;flat in int vDesign;uniform sampler2D uCloth;uniform vec3 uView;uniform float uMetal;
@@ -201,6 +203,16 @@ void main(){vec3 normal=normalize(vN);float l=dot(normal,uL);
    float fade=1.-smoothstep(.25,.9,length(fwidth(st)));
    st.x+=.5*mod(floor(st.y),2.);
    color*=vec3(.24,.235,.22)+fade*.24*smoothstep(.19,.39,length(fract(st)-.5));
+ }
+ if(vDesign>=6){
+   // aço polido: reflete o céu, o chão e o sol; a lâmina não é um espelho perfeito, então o reflexo ondula ao longo dela
+   float y=vLocal.y,meia=vDesign==6?mix(.0235,.0135,smoothstep(.08,.7,y))*(1.-smoothstep(.7,.86,y)):.0115*(1.-smoothstep(.05,.35,y));
+   vec3 r=normalize(reflect(-uView,normal)+.13*vec3(sin(y*11.+.7),sin(y*17.),cos(y*13.)));
+   float claro=l>0.?sol:1.;
+   vec3 aco=mix(vec3(.2,.18,.16),vec3(.66,.72,.79),smoothstep(-.25,.45,r.y))+vec3(.3,.31,.32)*exp(-r.y*r.y*22.);
+   aco=aco*mix(.62,1.,claro)+vec3(1.,.95,.84)*uMetal*sol*(1.1*pow(max(0.,dot(r,uL)),40.)+.22*max(0.,l));
+   aco+=.2*smoothstep(.62,.8,abs(vLocal.x)/max(meia,.001))*mix(.5,1.,claro);   // fio amolado, mais claro
+   color=min(aco,vec3(1.))/lv;   // o sangue entra por cima, com a luz de sempre
  }
  // ---- sangue ----
  vec3 sg=vec3(0.);float terra=0.;int mat=vG.z;
