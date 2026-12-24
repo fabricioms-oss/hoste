@@ -2,10 +2,10 @@
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no repositório fica em js/; no artefato publicado, ao lado
-importScripts('fichas.js?v=gv1','corpo.js?v=gv1','caixa.js?v=gv1','medir.js','movimento.js?v=gv1');
+importScripts('fichas.js?v=visao1','corpo.js?v=visao1','caixa.js?v=visao1','medir.js','movimento.js?v=visao1');
 // corpo físico (duelo/ponte.js): quem está perto do soldado controlado ou do escolhido vira 15 segmentos com juntas e músculos
 let ponte=null;
-import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=gv1').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
+import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=visao1').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
  simT:()=>simT,CBOX,bake,poseDe,toW,ferir,evento,armDe,vontadeJog,jogRumo,toque:toqueDe,braco:bracoAte,grupo:()=>P.fisGrupo|0,visao:visaoFisica}))).then(p=>{ponte=p}).catch(e=>{console.error('corpo físico indisponível',e);postMessage({aviso:'corpo físico indisponível: '+(e&&e.message)})});
 // corpo físico pela câmera: até ZOOM_FIS metros de meia altura de tela, quem aparece nela (homem de 1,8 m, com folga em metros)
 const ZOOM_FIS=5;
@@ -27,6 +27,7 @@ onmessage=e=>{const q=e.data;
  if(q.jog!==undefined){atualizar=true;const n=q.jog.i>=0?men[q.jog.i]:null;
   if(jogador&&jogador!==n){jogador.jog=false;jogador.J=null;jogador.st='guarda';if(jogador.sa&&jogador.sa.st==='jog')jogador.sa.st='guarda'}
   if(n){if(!n.jog){n.st='guarda';n.plan=null;n.calmo=false}n.jog=true;n.J=q.jog.J;jogador=n;sel=n}else jogador=null}
+ if(q.ordem){atualizar=true;ordenar(q.ordem.ids,q.ordem.x,q.ordem.z)}
  if(q.ack)livre=true;if(q.sel!==undefined)sel=q.sel>=0?men[q.sel]:null;if(q.medir)postMessage({medido:medir()})};
 function hudTexto(){const S=stats;let fo=0,me=0,n=0;const pe=[0,0];for(const m of men)if(!m.down){fo+=m.stam;me+=m.fear;n++;if(!m.flee)pe[m.team]++}
  const lista=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ');
@@ -95,7 +96,10 @@ function enviar(){
  const fim=stats.resultado;
  const feridas=FER.d.slice(0,FER.n*SGL*4);
  const gotas=retratoGotas();
- postMessage({ritmo,feridas,gotas,resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1,jogIdx:jogador&&men.includes(jogador)?men.indexOf(jogador):-1,fisIdx:ponte?[...ponte.fis.keys()].map(m=>men.indexOf(m)):[]},[bones.buffer,inst.buffer,pos.buffer,feridas.buffer,gotas.buffer])}
+ // grupo de cada homem (par = vermelho, ímpar = azul) e as marchas em curso: [grupo, centro x, z, destino x, z, chegou]
+ const grupo=new Int32Array(n);for(let i=0;i<n;i++)grupo[i]=men[i].team;const ordens=[];
+ UNI.forEach((U,u)=>{const g=2*(u+1)+U.team;for(const m of U.ms)grupo[m.idx]=g;if(U.ordenada&&!fim)ordens.push([g,...centroOrdem(U),...U.destino,U.chegou?1:0])});
+ postMessage({grupo,ordens,ritmo,feridas,gotas,resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1,jogIdx:jogador&&men.includes(jogador)?men.indexOf(jogador):-1,fisIdx:ponte?[...ponte.fis.keys()].map(m=>men.indexOf(m)):[]},[bones.buffer,inst.buffer,pos.buffer,feridas.buffer,gotas.buffer])}
 let saldo=0;
 function reiniciar(){
  if(ponte)ponte.limpar();resetCaixa();sel=null;prepararFichas();saldo=0;drenaSangue();GOTAS=[];
