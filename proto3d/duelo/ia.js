@@ -1,7 +1,7 @@
 // Adversário: não tem golpe pronto nem animação. Decide só para onde a mão vai e para onde a arma aponta, e para onde
 // os pés andam (o mesmo que o mouse e o teclado fazem para o jogador). O corpo, a força, a inércia e o choque são os
 // mesmos de qualquer homem (fisica.js). Golpes do Liechtenauer/Fiore: de cima dos dois lados, de lado, de baixo, ponta.
-import {V,Q,v3,q4} from './fisica.js?v=ml4';
+import {V,Q,v3,q4} from './fisica.js?v=ml5';
 const {add,sub,sc,dot,len,nrm}=V;
 
 // preparo (onde a mão e a lâmina ficam antes) e golpe (por onde a mão passa e para onde a lâmina vai), no espaço do rumo
@@ -61,7 +61,7 @@ export function aparo(h,o,am){const pl=local(h,am.pt),x=Math.max(-.35,Math.min(.
  // lâmina atravessada entre a ponta dele e a minha cabeça, inclinada para cima do lado de onde vem
  return{m:[x*.6,y-.05,.38],a:nrm([x>0?-.7:.7,.65,.35])}}
 
-export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;h.fio=ia.st==='prep'&&ia.golpe&&!ia.golpe.passo?sub(ia.golpe.golpe.a,ia.golpe.prep.a):null;   // já arma com o fio virado para o lado do golpe
+export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;h.olhar=(ia.st==='prep'||ia.st==='golpe')&&ia.golpe&&o&&o.b?v3(o.b[ia.golpe.alvo].translation()):null;h.fio=ia.st==='prep'&&ia.golpe&&!ia.golpe.passo?sub(ia.golpe.golpe.a,ia.golpe.prep.a):null;   // já arma com o fio virado para o lado do golpe
  if(h.caido>0){h.quer.vx=h.quer.vz=0;return}
  if(!o||o.caido>0&&o.consc<.25){h.alvoMao=GUARDA.m;h.mira=GUARDA.a;h.quer.vx=h.quer.vz=0;return}
  const po=v3(o.b.pelve.translation()),ph=v3(h.b.pelve.translation()),d=sub(po,ph);d[1]=0;const dist=len(d),dir=nrm(d);
@@ -87,6 +87,11 @@ export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;h.fio=ia.st==='prep'
   // primeira metade: a lâmina aponta para o alvo (a mão vai até lá); depois segue a direção do golpe (passa através)
   const P_=pesada(h),tu=P_?.3:.2,u=Math.min(1,ia.t/tu),ab=nrm(sub(al,m)),mi=nrm(add(sc(ab,1-u),sc(g.golpe.a,u+.2)));
   if(P_&&g.via){const r=miraArco(h,g,al,m,ia.t);h.alvoMao=r.m;h.mira=r.mira}else{h.alvoMao=m;h.mira=mi}if(ia.t>(P_?.55:.38)){ia.st='volta';ia.t=0}}
- else if(ia.st==='volta'){const Gd=guardaDe(h);h.alvoMao=Gd.m;h.mira=Gd.a;if(ia.t>.35){ia.st='guarda';ia.t=0;ia.esp=.4+Math.random()*(1.4-ia.nivel)}}
+ else if(ia.st==='volta'){// recuperação: a arma passou do alvo e segue no embalo; mão e lâmina voltam à guarda por um caminho
+  // suave a partir de onde estão (não um salto de mola), mais devagar com arma pesada
+  const Gd=guardaDe(h),T_=pesada(h)?.4:.35;if(ia.t<=dt*1.5||!ia.vde){const md=h.b.maoD.translation(),q=q4(h.arma?h.arma.b.rotation():h.b.maoD.rotation());
+   ia.vde={m:local(h,[md.x,md.y,md.z]),a:h.arma?Q.rot(Q.yaw(-h.yawC),Q.rot(q,[0,1,0])):Gd.a}}
+  const u=Math.min(1,ia.t/T_),w=u*u*(3-2*u);h.alvoMao=add(sc(ia.vde.m,1-w),sc(Gd.m,w));h.mira=nrm(add(sc(ia.vde.a,1-w),sc(Gd.a,w)));
+  if(ia.t>T_+.05){ia.vde=null;ia.st='guarda';ia.t=0;ia.esp=.4+Math.random()*(1.4-ia.nivel)}}
 }
 export {pontaDe,velPonta,local};
