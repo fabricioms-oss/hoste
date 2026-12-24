@@ -43,5 +43,8 @@ const assert=require('node:assert/strict');
  }
  console.log({saltos,pico,erro,apoios,deslizeMedio:deslize/apoios});
  assert(h.caido>0&&apoios>0);
+ assert(pico<.2,"Salto de 20 cm no ensaio físico");
+ assert(erro<.005,"Desvio de pegada acima de 5 mm");
+ assert(deslize/apoios<.008,"Deslize médio acima de 8 mm por quadro");
  M.fila.free();M.world.free();
 })().catch(e=>{console.error(e);process.exitCode=1});

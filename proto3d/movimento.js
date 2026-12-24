@@ -39,6 +39,11 @@ function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
  function avaliar(e){
   let soma=0;
   for(const [c,r] of volumes)soma+=invasao(S,e,c,r)+invasao(e,H,c,r);
+  // Penalizar mais a invasão profunda da couraça que um toque superficial.
+  if(soma>.0001){
+   const [peito,r]=volumes[1];
+   soma+=8*(invasao(S,e,peito,r-.014)+invasao(e,H,peito,r-.014));
+  }
   if(anterior){
    const d=len(sub(e,anterior));
    soma+=.025*Math.max(0,d-3.6*dt)**2+.45*Math.max(0,d-5*dt)**2;
@@ -74,8 +79,8 @@ function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
  // Se a mão cruzou a linha do peito, procurar uma saída no círculo
  // do cotovelo. A haste fica presa às duas mãos durante a correção.
  if(valor>.00012&&dt>0&&anterior){
-  for(const delta of [-.9,-.65,.65,.9]){
-   const a=clampR(delta,-26*dt,26*dt)-ang;
+  for(const delta of [-1.2,-.9,-.65,.65,.9,1.2]){
+   const a=clampR(delta,-34*dt,34*dt)-ang;
    const v=custo(a)+.00008*delta**2;
    if(v<valor){valor=v;melhor=a}
   }

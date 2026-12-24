@@ -1186,7 +1186,12 @@ function cair(o,estilo,depois,m,lado){if(o.down)return;
  registrarPessoa(o,'Caiu',m);
  if(m&&m.diario&&m!==o){m.quedasFeitas++;registrarPessoa(m,'Derrubou',o)}
  o.autorQueda=depois==='morto'?m:null;
- o.senta=false;o.firme=null;if(o.mata){o.mata.matador=null;o.mata=null}o.ajoelha=false;if(o.sa&&o.sa.tipo==='lanca')largaLanca(o);if(o.esc)largaEscudo(o);o.sa=null;const tr={from:poseDe(o),t:0,dur:.2};if(!o.larga)largar(o);
+ // Guardar os pulsos antes de largar arma ou escudo. As poses de queda
+ // usam o referencial do tórax, enquanto a guarda pode vir da haste.
+ const antes=poseDe(o),ossos=bake(antes).M,local=M4.inv(ossos[13]);
+ const tr={from:{...antes,hR:M4.p(local,M4.p(ossos[5],[0,-LB,0])),
+  hL:M4.p(local,M4.p(ossos[7],[0,-LB,0])),hRb:null,hLb:null},t:0,dur:.24};
+ o.senta=false;o.firme=null;if(o.mata){o.mata.matador=null;o.mata=null}o.ajoelha=false;if(o.sa&&o.sa.tipo==='lanca')largaLanca(o);if(o.esc)largaEscudo(o);o.sa=null;if(!o.larga)largar(o);
  const sp=hyp(o.vx,o.vz);o.fd=lado?o.yaw+lado*Math.PI/2:sp>.25?Math.atan2(o.vx,o.vz):m?Math.atan2(o.x-m.x,o.z-m.z):o.yaw+Math.PI;
  o.recupera=null;o.tropeco=0;o.velQueda=sp;
  if(P.apoios)o.hBase=o.hPe||0;   // cai da altura em que estava

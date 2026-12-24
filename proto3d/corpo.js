@@ -274,7 +274,7 @@ function bake(P){
   }
   // No chão o piso pode devolver a mão para dentro do tórax.
   // Corrige no plano horizontal para preservar a altura do apoio.
-  if(P.noChao&&P.protegerTorax&&!(tq&&tq.u>.5)){
+  if(P.noChao&&!(tq&&tq.u>.5)){
    const centro=M4.p(tor,[0,.13,0]),v=sub(T,centro);
    const raio=.214,livre=raio*raio-v[1]*v[1];
    if(livre>0&&v[0]*v[0]+v[2]*v[2]<livre){
@@ -290,8 +290,8 @@ function bake(P){
    const local=M4.p(M4.inv(pel),T);
    const margem=.235*clampR((.32-Math.abs(local[2]))/.12,0,1)*clampR((.42-local[1])/.2,0,1);
    if(margem>0&&local[0]*side<margem){
-    const k=(margem-local[0]*side)*side/(pel[0]**2+pel[2]**2+.01);
-    T=[T[0]+k*pel[0],T[1],T[2]+k*pel[2]];
+    const k=(margem-local[0]*side)*side/Math.max(.25,pel[0]**2+pel[2]**2);
+    T=[T[0]+k*pel[0],T[1]+Math.max(0,k*pel[1]),T[2]+k*pel[2]];
    }
   }
   const axis=nrm(sub(T,S));

@@ -8,6 +8,9 @@ canvas{display:block;width:100%;height:100%}
 #ajuda b{color:#ffd58a}#ajuda.some{opacity:0;pointer-events:none}
 #log{position:fixed;right:16px;bottom:16px;max-width:420px;font-size:12px;line-height:1.35;background:rgba(16,18,22,.7);padding:8px 10px;border-radius:6px;display:none;white-space:pre-line}
 #carrega{position:fixed;inset:0;display:grid;place-items:center;font-size:16px}
+#revisao{position:fixed;top:10px;left:50%;transform:translateX(-50%);padding:6px;background:#16191de6;border-radius:10px;white-space:nowrap}
+#revisao button,#revisao select{color:#ffe3af;background:#292c30;border:1px solid #8a7a62;border-radius:7px;font:14px system-ui;padding:9px}
+#revisao output{font-variant-numeric:tabular-nums;padding:0 6px}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head><body>
@@ -22,11 +25,14 @@ Clique na tela para prender o mouse. Nada é animação: os músculos têm forç
 <b>1</b> espada · <b>2</b> acha · <b>R</b> recomeça · <b>H</b> esconde esta ajuda e mostra o registro · <b>Esc</b> solta o mouse
 </div>
 <div id="log"></div>
+<nav id="revisao" hidden><output></output>
+<select aria-label="Velocidade"><option value="1">1×</option><option value=".5">½×</option><option value=".25" selected>¼×</option></select>
+<button>Pausar</button> <button>+ Quadro</button></nav>
 <script type="module">
 import * as THREE from 'three';
 import RAPIER from './vendor/rapier.mjs';
-import * as F from './fisica.js?v=lanca3';
-import * as IA from './ia.js?v=lanca3';
+import * as F from './fisica.js?v=mov10a';
+import * as IA from './ia.js?v=mov10a';
 const qs=new URLSearchParams(location.search);
 try{await RAPIER.init()}catch(e){document.getElementById('carrega').textContent='A física (WebAssembly) não abriu neste navegador: '+e.message;throw e}
 document.getElementById('carrega').remove();
@@ -127,7 +133,20 @@ function desenha(){const w=innerWidth,h=innerHeight;if(cv.width!==Math.round(w*r
  if(primeiro){cam.position.copy(pos);primeiro=false}else cam.position.lerp(pos,.25);cam.lookAt(alvo);sol.position.set(pc.x-fw[0]*6+rt[0]*4,11,pc.z-fw[2]*6+rt[2]*4);sol.target.position.set(pc.x,0,pc.z);
  ren.render(cena,cam);
  if(log.style.display==='block')log.textContent=M.eventos.slice(-12).map(e=>`${e.h?'vermelho':'você'}: ${e.txt}`).join('\n')}
-function laco(t){const dt=Math.min(.05,(t-ult)/1000);ult=t;if(!parado){acum+=dt;while(acum>=1/60){quadro(1/60);acum-=1/60}}desenha();requestAnimationFrame(laco)}
+const barra=document.querySelector('#revisao'),revisao=qs.has('revisao');
+const [pausa,passo]=barra.querySelectorAll('button'),tempo=barra.querySelector('output');
+let velocidade=1;
+if(revisao){
+ barra.hidden=false;
+ const seletor=barra.querySelector('select');
+ seletor.onchange=()=>{velocidade=+seletor.value};
+ seletor.onchange();
+ const parar=v=>{parado=v;pausa.textContent=v?'Retomar':'Pausar';acum=0;ult=performance.now()};
+ parar(parado);
+ pausa.onclick=()=>parar(!parado);
+ passo.onclick=()=>{parar(true);quadro(1/60);desenha();tempo.value=M.t.toFixed(2)+' s'};
+}
+function laco(t){const dt=Math.min(.05,(t-ult)/1000);ult=t;if(!parado){acum+=dt*velocidade;while(acum>=1/60){quadro(1/60);acum-=1/60 }desenha();if(revisao)tempo.value=M.t.toFixed(2)+" s"}requestAnimationFrame(laco)}
 await comecar();setTimeout(()=>{if(!ajuda.classList.contains('some'))ajuda.classList.add('some')},14000);
-if(!parado)requestAnimationFrame(laco);else desenha();
+if(parado)desenha();if(!parado||revisao)requestAnimationFrame(laco);
 </script></body></html>
