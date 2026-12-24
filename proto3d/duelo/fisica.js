@@ -309,7 +309,9 @@ export function passo(M,dtQuadro,sub=6){const dt=dtQuadro/sub;M.world.timestep=d
  for(let i=0;i<sub;i++){
   for(const h of M.homens)controlar(M,h,dt);
   // velocidades antes do passo: o golpe é medido pelo que vinha, não pelo que sobrou depois do choque
-  for(const h of M.homens){h.vAntes=new Map();for(const n of NOMES)h.vAntes.set(n,[v3(h.b[n].linvel()),v3(h.b[n].angvel()),v3(h.b[n].worldCom())]);if(h.arma)h.vAntes.set('arma',[v3(h.arma.b.linvel()),v3(h.arma.b.angvel()),v3(h.arma.b.worldCom())])}
+  // (só da arma: o segmento atingido é lido depois do passo, quando houver contato; num passo de 1/360 s ele quase não muda
+  // de velocidade, e ler os 16 segmentos de cada homem a cada subpasso custava um terço da física)
+  for(const h of M.homens){if(!h.vAntes)h.vAntes=new Map();if(h.arma)h.vAntes.set('arma',[v3(h.arma.b.linvel()),v3(h.arma.b.angvel()),v3(h.arma.b.worldCom())])}
   M.world.step(M.fila);M.t+=dt;
   M.fila.drainCollisionEvents((h1,h2,comecou)=>{if(!comecou)return;contato(M,h1,h2)});
  }}
@@ -320,7 +322,7 @@ function contato(M,c1,c2){let A=M.porColisor.get(c1),B=M.porColisor.get(c2);if(!
  const ha=A.h,hb=B.h,col1=M.world.getCollider(c1),col2=M.world.getCollider(c2);let p=null,nrmL=null;
  M.world.contactPair(col1,col2,(man,flip)=>{if(man.numSolverContacts()>0){p=v3(man.solverContactPoint(0))}nrmL=v3(man.normal?man.normal():man.localNormal1())});
  if(!p)p=v3(col2.translation());
- const va=velPonto(ha.vAntes.get('arma'),p),vb=velPonto(hb.vAntes.get(B.seg),p),vr=sub(va,vb),v=len(vr);if(v<1.5||v>35)return;   // > 35 m/s não é golpe, é encaixe
+ const bs=hb.b&&hb.b[B.seg],va=velPonto(ha.vAntes.get('arma'),p),vb=velPonto(hb.sombra||!bs?hb.vAntes.get(B.seg):[v3(bs.linvel()),v3(bs.angvel()),v3(bs.worldCom())],p),vr=sub(va,vb),v=len(vr);if(v<1.5||v>35)return;   // > 35 m/s não é golpe, é encaixe
  const a=ha.arma,qa=q4(a.b.rotation()),eixo=Q.rot(qa,[0,1,0]),fio=Q.rot(qa,a.tipo==='acha'?[0,0,1]:[1,0,0]),dv=nrm(vr);
  const aoLongo=Math.abs(dot(dv,eixo)),deFio=Math.abs(dot(dv,fio));
  const rel=dot(sub(p,v3(a.b.translation())),eixo);   // onde na arma bateu (do pomo)

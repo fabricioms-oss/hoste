@@ -660,7 +660,7 @@ function regulaEspaco(m,vx,vz){
 // Desvio de terreno por sondagem local. A pressão ainda pode deslocar o corpo.
 function evitaPilha(m,vx,vz){
  const v=hyp(vx,vz);
- if(!ALT.size||v<.08||m.resgata||m.mata||m.recupera||m.ajoelha)return [vx,vz];
+ if(!temPilha()||v<.08||m.resgata||m.mata||m.recupera||m.ajoelha)return [vx,vz];
  const x=vx/v,z=vz/v,base=m.hPe||0;
  const bloqueio=(a,b)=>Math.max(altura(m.x+a*.36,m.z+b*.36),altura(m.x+a*.7,m.z+b*.7))>base+.12;
  if(!bloqueio(x,z))return [vx,vz];
@@ -727,7 +727,8 @@ function passoCorpos(dt){
   corpoAtivo(m,dt);if(m.down)continue;alvoAngulos(m);
   const fw=m.team?-1:1;if(m.resgata)arrastaAmigo(m,dt);let[dvx,dvz]=stats.resultado?depoisDaBatalha(m):vontade(m,fw);if(!stats.resultado&&P.autopreserva!==false&&!m.jog){const r=autopreserva(m,dvx,dvz,dt);dvx=r[0];dvz=r[1]}
   if(!m.flee){dvx*=m.h.vel;dvz*=m.h.vel}dvx*=m.fPerna;dvz*=m.fPerna;{const l=lamaEm(m.x,m.z);if(l>0){dvx*=1-.45*l;dvz*=1-.45*l;m.stam=Math.max(0,m.stam-dt*hyp(m.vx,m.vz)*.012*l/P.folego)}}
-  {const hh=m.hPe||0;if(hh>.05){const k=Math.max(.3,1-hh*1.3);dvx*=k;dvz*=k}   // pisa em corpos: devagar, procurando apoio
+  {const hh=m.hPe||0;if(hh>.05){const k=Math.max(.3,1-hh*1.3);dvx*=k;dvz*=k}
+  if(PILHA&&m.pes){const sobe=Math.max(m.pes[0].ar?m.pes[0].h1||0:m.pes[0].solo||0,m.pes[1].ar?m.pes[1].h1||0:m.pes[1].solo||0)-hh;if(sobe>.04){const k=Math.max(.45,1-sobe*2);dvx*=k;dvz*=k}}   // espera a perna erguer o corpo   // pisa em corpos: devagar, procurando apoio
    const sp=hyp(m.vx,m.vz);if(sp>.5){const sb=altura(m.x+m.vx*.35,m.z+m.vz*.35)-hh;if(!m.recupera&&!(m.tropeco>0)&&sb>.15&&Math.random()<dt*sp*sb*(m.flee?1.2:.5)){stats.tropecoCorpo=(stats.tropecoCorpo||0)+1;tentarApoio(m,sb)}}}if(m.congela>0){dvx*=.1;dvz*=.1}
   if(m.recupera){dvx*=.25;dvz*=.25}
   if(m.aperto>0)m.aperto-=dt;
@@ -742,11 +743,11 @@ function passoCorpos(dt){
   if(P.espacoPessoal&&!stats.resultado&&!m.jog){
    [dvx,dvz]=regulaEspaco(m,dvx,dvz);
    [dvx,dvz]=folgaColetiva(m,dvx,dvz);
-   if(ALT.size)[dvx,dvz]=evitaPilha(m,dvx,dvz);
+   if(temPilha())[dvx,dvz]=evitaPilha(m,dvx,dvz);
   }
   if(stats.resultado){
    if(!aptoReuniao(m)&&!m.resgata)dvx=dvz=0;
-   else if(!m.destino&&ALT.size&&clareira(m.x,m.z)){
+   else if(!m.destino&&temPilha()&&clareira(m.x,m.z)){
     const v=evitaPilha(m,dvx,dvz);
     if(v[0]||v[1]){dvx=v[0];dvz=v[1]}
    }
@@ -802,7 +803,7 @@ function aptoReuniao(m){
   m.sangue>.72&&m.wounds<.55&&m.fPerna>.55&&!(m.stun>0||m.tropeco>0||m.vento>0);
 }
 function clareira(x,z){
- if(!ALT.size)return true;
+ if(!temPilha())return true;
  for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)
   if(altura(x+i*.2,z+j*.2)>.04)return false;
  return true;
@@ -863,7 +864,7 @@ function rotaReuniao(m,destino){
  return rota;
 }
 function proximoTrecho(m,a){
- if(!ALT.size||!clareira(m.x,m.z))return null;
+ if(!temPilha()||!clareira(m.x,m.z))return null;
  const dx=a.x-m.x,dz=a.z-m.z,d=hyp(dx,dz);
  if(d<.38)return null;
  if(a.rota?.length){
@@ -928,6 +929,7 @@ function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.ch
  if(m.down){p.noChao=true;p.protegerTorax=P.espacoPessoal}
  if(m.down&&(m.chao==='levanta'||m.queda==='frente'&&(m.chao==='consciente'||m.chao==='cai'&&m.depois==='consciente')))p.piso=m.hBase||0;
  if(m.resgata&&!m.down){const h=toB(m,pontoCaido(m.resgata,.8));h[1]=Math.max(.32,h[1]+.18);p.hLb=h;p.hL=null;p.tp=(p.tp||0)+.5;p.py=(p.py||0)-.12}   // curvado, a mão esquerda na gola do amigo
+ if(m.down&&P.apoios&&!m._nu&&m.apC?.D&&m.apC.tq===m.tq&&m.chao!=='rendido')p.ced=m.apC.D;
  if(m.equipamento){
   p.semAcha=m.equipamento!=='acha';p.semEspada=m.equipamento!=='espada';
   p.semAdaga=m.equipamento!=='adaga';p.temMalho=m.equipamento==='malho';
@@ -1014,9 +1016,10 @@ function poseDePe(m){
  if(m.pes){const[fR,fL]=pesCorpo(m),[a,b]=m.pes;
   py=k>.5?m.pyW:Math.min(py*(1-2*k)+m.pyW*2*k,m.pyW);
   // pé apoiado nunca fica fora do alcance: se o corpo se afastou, o quadril baixa já neste quadro
-  for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=hyp(q[0]-hx-px,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07);if(need<py)py=need}
+  m.qx=px;m.qz=pz;
+  if(!PILHA)for(const[q,f,hx]of[[fR,a,-.1],[fL,b,.1]]){if(f.ar)continue;const d=hyp(q[0]-hx-px,q[2]-pz),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07);if(need<py)py=need}
   // pelve gira com a perna da frente; tronco e cabeça compensam; inclina um pouco com a velocidade
-  const r=Object.assign(pose({}),comum,{py:Math.max(-.22,py-(ajuste?.flexao||0)),pz,px,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
+  const r=Object.assign(pose({}),comum,{py:Math.max(PILHA?-.5:-.22,py-(ajuste?.flexao||0)),pz,px,fR,fL,fpR:a.fp,fpL:b.fp,fyR:wrap(a.yaw-m.yaw),fyL:wrap(b.yaw-m.yaw)});
   return cadeiaPasso(m,r)}
  const pf=.3+.35*m.passo;
  return Object.assign(pose({}),comum,{py,pz,fL:[.14,.07,pf],fR:[-.16,.07,-.36-.08*Math.max(0,-m.peso)]})}
@@ -1089,6 +1092,7 @@ function cair(o,estilo,depois,m,lado){if(o.down)return;
  o.senta=false;o.firme=null;if(o.mata){o.mata.matador=null;o.mata=null}o.ajoelha=false;o.sa=null;const tr={from:poseDe(o),t:0,dur:.2};if(!o.larga)largar(o);
  const sp=hyp(o.vx,o.vz);o.fd=lado?o.yaw+lado*Math.PI/2:sp>.25?Math.atan2(o.vx,o.vz):m?Math.atan2(o.x-m.x,o.z-m.z):o.yaw+Math.PI;
  o.recupera=null;o.tropeco=0;o.velQueda=sp;
+ if(P.apoios)o.hBase=o.hPe||0;   // cai da altura em que estava
  o.giroSolo=0;o.rastro=null;o.down=true;o.fall=0;o.chao='cai';o.roll0=0;o.estilo=estilo;o.depois=depois;o.queda=tipoQueda(o,estilo,lado);o.ladoQ=lado||(wrap(o.fd-o.yaw)>0?1:-1);
  {const q=o.queda;if(q==='nuca'||q==='arqueia')o.fd=o.yaw+(Math.random()-.5)*.6;else if(q==='rigido'||q==='peito')o.fd=o.yaw+Math.PI+(Math.random()-.5)*.6;else if(q==='barriga')o.fd=o.yaw+o.ladoQ*(Math.PI/2+(Math.random()-.5)*.8)}
  o.qv=Math.random()*1000;o.qT=.8+Math.random()*.5;   // cada queda é de um jeito: semente das variações e ritmo próprio
@@ -1470,22 +1474,79 @@ function poseQueda(m,f){const q=m.queda||'costas',HP=Math.PI/2,ss=x=>x*x*(3-2*x)
 // (os montes de Azincourt). Quem está de pé pisa por cima, anda mais devagar e pode tropeçar.
 const HC=.2,ESP=.26;let ALT=new Map();
 const hk=(x,z)=>(Math.floor(x/HC)+50000)*100003+Math.floor(z/HC)+50000;
-function altura(x,z){return ALT.get(hk(x,z))||0}
-function alturaPelve(m){
- if(!m.pes)return altura(m.x,m.z);
- const [a,b]=m.pes;
- if(a.ar)return b.solo||0;
- if(b.ar)return a.solo||0;
- return ((a.solo||0)+(b.solo||0))*.5;
-}
-function montaPilhas(dt){ALT=new Map();const L=[];for(const m of men)if(m.down&&m.fall>.55&&m.chao!=='rendido')L.push(m);L.sort((a,b)=>a.tq-b.tq);
+function altura(x,z){return PILHA?superficie(x,z):ALT.get(hk(x,z))||0}
+const temPilha=()=>PILHA?PILHA.size>0:ALT.size>0;
+// ---- peso por pé: a superfície é o próprio corpo deitado (cápsulas presas aos ossos da pose), sem degrau ----
+// Pontos: os 11 que cedem (ver cedeOssos) e mais ombros e quadris, que acompanham o tronco.
+const CEL=.3,NC=11,RP=[.11,.12,.1,.045,.04,.045,.04,.065,.05,.065,.05,.05,.05,.075,.075];
+const SEG_C=[[0,1,.12],[1,2,.1],[11,3,.05],[3,4,.042],[12,5,.05],[5,6,.042],[13,7,.078],[7,8,.055],[14,9,.078],[9,10,.055]];
+const DONO=[0,1,2,3,4,5,6,7,8,9,10,1,1,0,0],PAI_C=[-1,-1,1,1,3,1,5,0,7,0,9];
+const PESO_C=[.27,.31,.08,.04,.02,.04,.02,.08,.03,.08,.03];   // parte do peso do corpo em cada ponto (Winter, SEG)
+const K_C=[22e3,13e3,22e3,3e4,3e4,3e4,3e4,3e4,3e4,3e4,3e4],AFUNDA=[.045,.065,.03,.012,.01,.012,.01,.02,.012,.02,.012];   // N/m e limite: o tórax é o que mais cede
+let PILHA=null,_cs=null,_ct=0;
+const kc=(i,j)=>(i+50000)*100003+j+50000;
+// altura do corpo mais alto sob o ponto; guarda qual cápsula (_cs) e onde nela (_ct), para receber a carga
+function superficie(x,z){_cs=null;const L=PILHA.get(kc(Math.floor(x/CEL),Math.floor(z/CEL)));if(!L)return 0;let h=0;
+ for(const c of L){const t=c.q>1e-6?clampR(((x-c.x)*c.dx+(z-c.z)*c.dz)/c.q,0,1):0,ex=x-c.x-c.dx*t,ez=z-c.z-c.dz*t,q=(ex*ex+ez*ez)/(c.R*c.R);if(q>=1)continue;
+  const y=(c.y+c.dy*t)*(1-q*q);if(y>h){h=y;_cs=c;_ct=t}}
+ return h}
+function poeCarga(c,t,N,x,z){const S=c.m.apC,K=S.carga;K[c.a]+=N*(1-t);K[c.b]+=N*t;
+ // peso fora do eixo do tronco também o faz rolar (momento em torno da linha quadril–pescoço)
+ if(x!=null&&c.a===0){const A=S.p[0],B=S.p[1],ux=B[0]-A[0],uz=B[2]-A[2],l=hyp(ux,uz);if(l>.1)S.mom+=N*((z-c.m.z-A[2])*ux-(x-c.m.x-A[0])*uz)/l}}
+function nosCorpo(m,S){m._nu=true;const M=bake(poseDe(m)).M;m._nu=false;
+ const p=b=>[M[b][12],M[b][13],M[b][14]],c=Math.cos(m.yaw),s=Math.sin(m.yaw),hb=m.hBase||0;
+ S.p=[p(1),p(14),M4.p(M[3],[0,.2,0]),p(5),M4.p(M[5],[0,-LB,0]),p(7),M4.p(M[7],[0,-LB,0]),p(9),M4.p(M[9],[0,-LS,0]),p(11),M4.p(M[11],[0,-LS,0]),p(4),p(6),p(8),p(10)]
+  .map(q=>[c*q[0]+s*q[2],q[1]-hb,c*q[2]-s*q[0]])}
+// Cada ponto do corpo caído é uma massa com mola: apoia no que houver embaixo dele, pende até onde a junta deixa
+// e cede com a carga de quem pisa ou deita em cima. Morto e desmaiado não têm tônus; acordado resiste.
+function montaCorpos(dt){PILHA=new Map();const L=[];for(const m of men)if(m.down&&m.fall>.55&&m.chao!=='rendido'&&!m.fis)L.push(m);L.sort((a,b)=>a.tq-b.tq);
+ const alvo=new Array(NC);
+ for(const m of L){let S=m.apC;
+  if(!S||S.tq!==m.tq){const h=m.hBase||0;S=m.apC={tq:m.tq,L:new Array(NC).fill(h),V:new Array(NC).fill(0),carga:new Array(NC).fill(0),mom:0,rol:0,vr:0,p:null,n:0,D:null}}
+  const mole=m.chao==='morto'||m.chao==='ko',parado=mole&&!(m.trans&&m.trans.t<m.trans.dur)&&!m.puxadoPor&&!m.aperta;
+  if(!S.p||!parado||S.parado!==parado||++S.n>9){nosCorpo(m,S);S.n=0}S.parado=parado;
+  const p=S.p,C=S.carga,kg=75*(m.massa||1)*9.81,pend=mole?.4:.12,kj=mole?1100:4200;
+  const precisa=(x,y,z,r)=>superficie(m.x+x,m.z+z)+r*.85-y;
+  for(let i=0;i<NC;i++){const q=p[i],n=precisa(q[0],q[1],q[2],RP[i]);alvo[i]=_cs?Math.max(0,n):0;
+   if(_cs&&S.L[i]<n+.03)poeCarga(_cs,_ct,PESO_C[i]*kg+.9*C[i])}
+  // o meio de cada osso também apoia
+  for(const[a,b,r]of SEG_C){const A=p[a],B=p[b],n=precisa((A[0]+B[0])/2,(A[1]+B[1])/2,(A[2]+B[2])/2,r);if(!_cs||n<=0)continue;
+   const i=DONO[a],j=DONO[b];alvo[i]=Math.max(alvo[i],n);alvo[j]=Math.max(alvo[j],n*.6)}
+  alvo[0]=Math.max(alvo[0],alvo[1]-.28);alvo[1]=Math.max(alvo[1],alvo[0]-.28);
+  // o que não tem apoio pende da junta de cima; braço em cima do próprio tronco vai com ele
+  for(let i=2;i<NC;i++){const q=p[i],base=alvo[PAI_C[i]];let livre=0;
+   if(i>6||hyp(q[0]-p[1][0]*.6-p[0][0]*.4,q[2]-p[1][2]*.6-p[0][2]*.4)>.26)livre=Math.min(pend,Math.max(0,q[1]+base-RP[i]-superficie(m.x+q[0],m.z+q[2])));
+   alvo[i]=Math.max(alvo[i],base-livre)}
+  // carga: a carne afunda e a junta sem apoio dobra até encostar
+  const tronco=C[0]+C[1];
+  for(let i=0;i<NC;i++){const N=C[i];C[i]=0;if(N<5)continue;const q=p[i],vao=Math.max(0,q[1]+alvo[i]-RP[i]-superficie(m.x+q[0],m.z+q[2]));
+   alvo[i]-=Math.min(AFUNDA[i],N/K_C[i])+Math.min(vao,N/kj)}
+  // acordado: encolhe-se sob o peso no tronco
+  if(!mole&&m.chao==='consciente'&&tronco>150){const k=Math.min(1,tronco/800);alvo[2]+=.09*k;alvo[7]+=.13*k;alvo[9]+=.09*k}
+  // para levantar o corpo volta à própria pose
+  if(m.chao==='levanta'){const k=Math.min(1,m.tc/(.4*(m.levDur||2))),h=(alvo[0]+alvo[1])/2;for(let i=0;i<NC;i++)alvo[i]+=(h-alvo[i])*k}
+  const w=mole?13:15,z=mole?.75:.95;
+  for(let i=0;i<NC;i++){S.V[i]=clampR((S.V[i]+dt*w*w*(alvo[i]-S.L[i]))/(1+2*z*w*dt+w*w*dt*dt),-1.3,1.1);S.L[i]+=S.V[i]*dt}
+  {const g=m.chao==='levanta'?0:clampR(S.mom/(mole?300:560),-.3,.3);S.mom=0;S.vr=(S.vr+dt*100*(g-S.rol))/(1+2*.7*10*dt+100*dt*dt);S.rol+=S.vr*dt}
+  const h=m.hBase=Math.max(0,(S.L[0]+S.L[1])/2);let tem=Math.abs(S.rol)>.002;const D=S.L.map(v=>{const d=v-h;if(Math.abs(d)>.002)tem=true;return d});D.push(S.rol);S.D=tem?D:null;
+  // entra na superfície para quem está por cima. Joelho ou braço erguido não vira degrau
+  const teto=h+.3;
+  for(const[a,b,r]of SEG_C){const A=p[a],B=p[b],i=DONO[a],j=DONO[b],x=m.x+A[0],zz=m.z+A[2],dx=B[0]-A[0],dz=B[2]-A[2],R=r+.085;
+   const y=Math.max(0,Math.min(teto,A[1]+S.L[i]+r)),y1=Math.max(0,Math.min(teto,B[1]+S.L[j]+r));
+   const c={m,a:i,b:j,x,z:zz,dx,dz,q:dx*dx+dz*dz,y,dy:y1-y,R};
+   const i0=Math.floor((Math.min(x,x+dx)-R)/CEL),i1=Math.floor((Math.max(x,x+dx)+R)/CEL),j0=Math.floor((Math.min(zz,zz+dz)-R)/CEL),j1=Math.floor((Math.max(zz,zz+dz)+R)/CEL);
+   for(let u=i0;u<=i1;u++)for(let v=j0;v<=j1;v++){const k=kc(u,v),l=PILHA.get(k);if(l)l.push(c);else PILHA.set(k,[c])}}}
+ // altura do chão para o corpo de pé: a dos pés, na proporção do peso em cada um
+ for(const m of men){if(m.down){if(m.chao==='rendido')m.hPe=0;continue}
+  let h;if(m.pes){const[a,b]=m.pes,wa=a.w??.5,wb=b.w??.5,s=wa+wb;h=s>.02?((a.solo||0)*wa+(b.solo||0)*wb)/s:m.hPe||0}else h=altura(m.x,m.z);
+  const w=9;m.vPe=clampR(((m.vPe||0)+dt*w*w*(h-(m.hPe||0)))/(1+2*w*dt+w*w*dt*dt),-1,.75);m.hPe=(m.hPe||0)+m.vPe*dt;if(Math.abs(m.hPe)<1e-4&&!h){m.hPe=0;m.vPe=0}}}
+function montaPilhas(dt){if(P.apoios){montaCorpos(dt);return}PILHA=null;ALT=new Map();const L=[];for(const m of men)if(m.down&&m.fall>.55&&m.chao!=='rendido')L.push(m);L.sort((a,b)=>a.tq-b.tq);
  for(const m of L){const s=Math.sin(m.fd),c=Math.cos(m.fd),px=c,pz=-s;let h=0,soma=0;const pts=[];
   for(let i=-4;i<=4;i++){const t=i*.2;for(const w of[-.12,0,.12]){const x=m.x+s*t+px*w,z=m.z+c*t+pz*w;pts.push(x,z);const a=ALT.get(hk(x,z))||0;if(a>h)h=a;soma+=a}}
-  // O apoio mais alto limita a descida, inclusive quando duas silhuetas se cruzam.
   const base=m.hBase||0;
-  m.hBase=P.apoios?Math.max(h,base-dt*1.8):base+(.55*h+.45*soma/(pts.length/2)-base)*Math.min(1,dt*6);const top=m.hBase+ESP;
+  m.hBase=base+(.55*h+.45*soma/(pts.length/2)-base)*Math.min(1,dt*6);const top=m.hBase+ESP;
   for(let i=0;i<pts.length;i+=2){const k=hk(pts[i],pts[i+1]);if(!(ALT.get(k)>=top))ALT.set(k,top)}}
- for(const m of men)if(!m.down){const h=P.apoios?alturaPelve(m):altura(m.x,m.z);m.hPe=(m.hPe||0)+(h-(m.hPe||0))*Math.min(1,dt*10)}else if(m.chao==='rendido'){m.hPe=0}}
+ for(const m of men)if(!m.down){const h=altura(m.x,m.z);m.hPe=(m.hPe||0)+(h-(m.hPe||0))*Math.min(1,dt*10)}else if(m.chao==='rendido'){m.hPe=0}}
 
 // ================= troca de pegada =================
 // As mãos deslizam pela haste (~1,2 m/s); trocar a mão de trás leva ~0,4 s; girar a haste de lâmina para martelo ~0,35 s.
@@ -1612,19 +1673,62 @@ function iniciaPes(m){m.pes=pesAlvo(m,m.x,m.z,0,0).map(p=>({p,yaw:m.yaw,ar:false
 function alturaApoio(a){return (a>0?.21:.085)*Math.sin(Math.abs(a))}
 // A sola ocupa mais de uma célula. Calcanhar, centro e ponta podem
 // tocar superfícies diferentes, mesmo com o centro da pelve no chão.
+let _solaC=null,_solaT=0;
 function pisoSola(p,yaw){
- if(!ALT.size)return 0;
+ _solaC=null;
+ if(!temPilha())return 0;
  const s=Math.sin(yaw),c=Math.cos(yaw);
  let h=0;
- for(const d of [-.075,.055,.19])for(const l of [-.048,0,.048])
-  h=Math.max(h,altura(p[0]+s*d+c*l,p[1]+c*d-s*l));
+ for(const d of [-.075,.055,.19])for(const l of [-.048,0,.048]){
+  const a=altura(p[0]+s*d+c*l,p[1]+c*d-s*l);
+  if(a>h){h=a;if(PILHA){_solaC=_cs;_solaT=_ct}}}
  return h;
 }
+// Peso por pé: o pé em balanço vai da altura de onde saiu à de onde vai pisar, passando por cima do que houver no meio.
+// Subir pede passo mais demorado. Pisando, o pé acompanha o corpo de baixo, que cede com a carga.
+function apoioCorpos(m,dt){
+ const pes=m.pes,peso=(m.cargaFisica?.total||75)*9.81;
+ for(const f of pes){
+  if(f.solo==null)f.solo=pisoSola(f.p,f.yaw);
+  let alvo;const piso=temPilha()?pisoSola(f.p,f.yaw):0;
+  if(f.ar){
+   const fim=temPilha()?pisoSola(f.para,f.yaw):0;
+   if(!f.emVoo||f.h1==null){f.h0=f.solo;f.h1=fim;if(!m.recupera)f.dur+=.7*Math.abs(fim-f.h0)}
+   f.h1+=(fim-f.h1)*Math.min(1,dt*12);
+   const u=clampR(f.t/f.dur,0,1),x=clampR(f.h1>f.h0?u/.75:(u-.25)/.75,0,1),k=x*x*(3-2*x),reta=f.h0+(f.h1-f.h0)*k;
+   const meio=temPilha()?pisoSola([(f.de[0]+f.para[0])/2,(f.de[1]+f.para[1])/2],f.yaw):0;
+   alvo=Math.max(reta,piso,reta+Math.max(0,meio-Math.max(f.h0,f.h1))*4*u*(1-u));
+  }else alvo=piso;
+  const v=clampR((alvo-f.solo)*20,f.ar?-2:-1.2,f.ar?2.2:.9);f.vs=(f.vs||0)+clampR(v-(f.vs||0),-25*dt,25*dt);f.solo+=f.vs*dt;
+  if(!f.solo&&!alvo)f.vs=0;else if(!alvo&&Math.abs(f.solo)<5e-4){f.solo=0;f.vs=0}
+  if(!f.ar&&f.emVoo){const des=Math.abs(piso-(f.saida||0));if(des>.12){const g=(m.massa||1)*Math.min(1,hyp(m.vx,m.vz)/2);m.equil=Math.max(0,m.equil-Math.min(.22,(des-.12)*g))}}
+  if(!f.ar)f.saida=piso;f.emVoo=f.ar;
+  f.w=(f.w??.5)+((f.ar?0:1)-(f.w??.5))*(1-Math.exp(-dt*(f.ar?16:9)));
+ }
+ // o peso vai para quem está embaixo de cada pé
+ const s=pes[0].w+pes[1].w;
+ if(s>.02&&temPilha())for(const f of pes){if(f.ar)continue;const h=pisoSola(f.p,f.yaw);if(h>.02&&_solaC&&f.solo<h+.04)poeCarga(_solaC,_solaT,peso*f.w/s*(1+clampR((m.aTot||0)/9.81,-.5,.8)),f.p[0],f.p[1])}
+}
+// Altura máxima do quadril para a perna i alcançar um pé em p, com o piso na altura h.
+function alcanceQuadril(m,i,p,h){const q=toB(m,[p[0],0,p[1]]),d=hyp(q[0]-(i?.1:-.1)-(m.qx||0),q[2]-(m.qz||0));return Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+h}
+// O quadril fica na altura que as duas pernas alcançam e só sobe com a força da perna que já pisou.
+// Antes de pisar mais baixo, o joelho de apoio dobra e o quadril desce junto; o pé só assenta quando a perna alcança.
+function quadrilCorpos(m,dt){
+ let t=1e9;const base=m.hPe||0;
+ m.pes.forEach((f,i)=>{if(!f.ar)t=Math.min(t,alcanceQuadril(m,i,f.p,(f.solo||0)+f.h))});
+ if(t>1e8)t=base;t=Math.min(t,base+.04);
+ m.pes.forEach((f,i)=>{if(f.ar&&f.h1!=null){const n=alcanceQuadril(m,i,f.para,f.h1)-.01;if(n<t)t+=(n-t)*clampR(f.t/f.dur*1.8-.4,0,1)}});
+ if(m.hTot==null)m.hTot=base+m.pyW;
+ const v=clampR((t-m.hTot)*(t<m.hTot?14:8),-1.2,.65),antes=m.vTot||0;m.vTot=antes+clampR(v-antes,-14*dt,9*dt);
+ m.aTot=(m.vTot-antes)/dt;m.hTot+=m.vTot*dt;m.pyW=m.hTot-base;
+}
+function esperaPouso(m,i,f){return PILHA&&!m.recupera&&f.h1!=null&&m.hTot!=null&&f.t<f.dur+.35&&m.hTot>alcanceQuadril(m,i,f.para,f.h1)+.02}
 function apoioPes(m,dt){
+ if(PILHA){apoioCorpos(m,dt);return}
  for(const f of m.pes){
   const piso=pisoSola(f.p,f.yaw);
   let alvo=piso;
-  if(f.ar&&ALT.size){
+  if(f.ar&&temPilha()){
    const u=clampR(f.t/f.dur,0,1);
    const origem=pisoSola(f.de,f.yaw),fim=pisoSola(f.para,f.yaw);
    const meio=pisoSola([(f.de[0]+f.para[0])/2,(f.de[1]+f.para[1])/2],f.yaw);
@@ -1645,7 +1749,7 @@ function apoioPes(m,dt){
   f.emVoo=f.ar;
  }
 }
-function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;return}if(!m.pes)iniciaPes(m);
+function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;m.hTot=null;m.vTot=m.vPe=0;return}if(!m.pes)iniciaPes(m);
  if(m.recupera){passoRecuperacao(m,dt);if(m.down)return}
  const sp=hyp(m.vx,m.vz),fp=Math.max(.5,m.fPerna==null?1:m.fPerna),placa=armDe(m)==='placa'?1.08:1;
  const corrida=clampR((sp-1.5)/1.25,0,1);
@@ -1668,7 +1772,7 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;return}if(!m.pes)inic
    f.fp=u<.2?f.fp0+(pico-f.fp0)*ease:pico+(-.23*amplitude-pico)*ease;
    f.h=alturaApoio(f.fp)+(.012+(.054+.058*corrida)*amplitude)*16*u*u*(1-u)*(1-u);
    f.yaw=f.yaw+wrap(m.yaw-f.yaw)*Math.min(1,dt*10);
-   if(u>=1){f.ar=false;f.p=f.para.slice();f.tc=0;stats.passos=(stats.passos||0)+1;
+   if(u>=1&&!esperaPouso(m,i,f)){f.ar=false;f.p=f.para.slice();f.tc=0;stats.passos=(stats.passos||0)+1;
     // pisou numa poça: as próximas passadas deixam pegadas de sangue cada vez mais fracas
     for(const o of m.nbw){const q=o.poca;if(!o.down||!q||q.vol<.03)continue;const r=Math.sqrt(q.vol*.001/.003/Math.PI);if(hyp(q.x-f.p[0],q.z-f.p[1])<r+.08){m.peSujo=5;break}}
     if(m.peSujo>0&&dl>.08){SGQ.push(['f',f.p[0],f.p[1],m.yaw,Math.min(1,m.peSujo/5)*.8]);m.peSujo--}}}
@@ -1694,7 +1798,8 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;return}if(!m.pes)inic
   const tras=q[2]<-.1?Math.min(.06,(-q[2]-.1)*.25):0;pyT=Math.min(pyT,Math.sqrt(Math.max(.05,.893*.893-d*d))-.86+(q[1]-.07)+tras);pxT+=q[0]}
  // Transfere o peso ao pé que fica plantado e amortece a troca de apoio.
  pxT=nA===1?clampR(pxT*.32,-.045,.045):0;
- m.pyW+=(pyT-m.pyW)*(1-Math.exp(-(pyT<m.pyW?18:10)*dt));
+ if(PILHA)quadrilCorpos(m,dt);
+ else{const antes=m.pyW;m.pyW+=(pyT-m.pyW)*(1-Math.exp(-(pyT<m.pyW?18:10)*dt));m.hTot=m.pyW;m.vTot=(m.pyW-antes)/dt;m.aTot=0}
  m.pxW+=(pxT-m.pxW)*(1-Math.exp(-11*dt))}
 // pés no referencial do corpo (para o desenho): [x, altura do tornozelo, z]
 function pesCorpo(m){return m.pes.map(f=>{const q=toB(m,[f.p[0],0,f.p[1]]);return[q[0],.07+(f.h||0)+(P.apoios?(f.solo||0)-(m.hPe||0):0),q[2]]})}

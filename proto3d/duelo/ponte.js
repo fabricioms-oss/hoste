@@ -7,11 +7,11 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=4';
-import * as IA from './ia.js?v=4';
+import * as F from './fisica.js?v=5';
+import * as IA from './ia.js?v=5';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
-const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=7,SUB=12;   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
+const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombra: só quem um corpo físico alcança (braço + arma mais longa ≈ 2,4 m)   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
 // segmento → osso do desenho (corpo.js), ponto do segmento onde fica a origem do osso, escala ao longo do osso
 // (comprimento do segmento ÷ comprimento do osso desenhado, para a malha cobrir o segmento)
 const MAPA=[['pelve',1,[0,-.04,0],1],['ventre',2,[0,-.12,0],1],['peito',13,[0,-.14,0],1],['cabeca',3,[0,-.10,0],1],
@@ -68,8 +68,9 @@ export async function criarPonte(RAPIER,api){
   // corpo contra corpo: três formas simples; arma contra corpo: as mesmas caixas que são desenhadas (para onde o corpo é visto)
   s.massa=[add_(R.ColliderDesc.capsule(.3,.17).setTranslation(0,1.12,0),{seg:'peito'},50),add_(R.ColliderDesc.ball(.11).setTranslation(0,1.65,0),{seg:'cabeca'},6),
    add_(R.ColliderDesc.capsule(.3,.09).setTranslation(0,.5,0),{seg:'coxaD'},20)];
-  for(const k of api.CBOX)s.cols.push(add_(R.ColliderDesc.cuboid(k.h[0],k.h[1],k.h[2]),{seg:SEG_OSSO[k.b]},.01,F.G_CAIXA));
-  poeCaixas(s,m);
+  // as caixas do desenho (para a arma física bater onde o corpo é visto) só nascem quando um corpo físico chega a 1,9 m:
+  // são 18 colisores por homem, e com a multidão inteira em volta eram um quarto do passo da física
+  s.criaCaixas=()=>{if(s.cols.length)return;for(const k of api.CBOX)s.cols.push(add_(R.ColliderDesc.cuboid(k.h[0],k.h[1],k.h[2]),{seg:SEG_OSSO[k.b]},.01,F.G_CAIXA));poeCaixas(s,m)};
   const hb=M.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());s.hb=hb;   // haste da arma da caixa (só apara arma contra arma)
   const hc=M.world.createCollider(R.ColliderDesc.capsule(.5,.02).setCollisionGroups(F.G_HASTE),hb);M.porColisor.set(hc.handle,{h:s,ignora:true});s.hc=hc;
   sombras.set(m,s);return s}
@@ -106,11 +107,13 @@ export async function criarPonte(RAPIER,api){
     if(c===api.jogador()&&!c.fis&&cand.includes(c)){cand.splice(cand.indexOf(c),1);cand.unshift(c)}
     for(const m of cand){if(fis.size>=MAX)break;entrar(m)}}
    // sombras dos homens da caixa por perto (corpo cinemático que anda com eles)
-   for(const m of[...sombras.keys()])if(m.fis||!men.includes(m)||m.down||!c||Math.hypot(m.x-c.x,m.z-c.z)>R_SOMBRA)tiraSombra(m);
-   if(c)for(const m of men)if(!m.fis&&!m.down&&Math.hypot(m.x-c.x,m.z-c.z)<R_SOMBRA){const s=sombra(m);
+   // distância até o corpo físico mais perto: longe disso nenhuma arma física chega, e a sombra só custaria passo de física
+   const fl=[...fis.keys()],perto=m=>{let d=1e9;for(const f of fl){const e=Math.hypot(m.x-f.x,m.z-f.z);if(e<d)d=e}return d};
+   for(const m of[...sombras.keys()])if(m.fis||!men.includes(m)||m.down||!c||perto(m)>R_SOMBRA_SAI)tiraSombra(m);
+   if(c&&fl.length)for(const m of men)if(!m.fis&&!m.down&&Math.abs(m.x-c.x)<R_SAI+R_SOMBRA&&Math.abs(m.z-c.z)<R_SAI+R_SOMBRA&&(sombras.has(m)||perto(m)<R_SOMBRA)){const s=sombra(m);
     {const p=s.b.translation(),ex=m.x-p.x,ez=m.z-p.z;if(ex*ex+ez*ez>.25)s.b.setTranslation({x:m.x,y:0,z:m.z},true);   // longe demais (a caixa empurrou forte): pula
      s.b.setRotation({x:0,y:Math.sin(m.yaw/2),z:0,w:Math.cos(m.yaw/2)},true);s.b.setLinvel({x:(m.vx||0)+ex/dt*.5,y:0,z:(m.vz||0)+ez/dt*.5},true)}
-    poeCaixas(s,m);
+    if(!s.cols.length&&perto(m)<1.9)s.criaCaixas();else if(s.cols.length)poeCaixas(s,m);
     for(const[k]of MAPA)s.vAntes.set(k,[[m.vx||0,0,m.vz||0],[0,0,0],[m.x,1,m.z]]);
     if(m.seg){const a=m.seg[0],b=m.seg[1],d=sub(b,a),L=len(d);if(L>.05){const y=sc(d,1/L),q=F.osso(sc(y,-1),[0,0,1]);
      s.hb.setNextKinematicTranslation({x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:(a[2]+b[2])/2});s.hb.setNextKinematicRotation({x:q[0],y:q[1],z:q[2],w:q[3]});s.hc.setHalfHeight(Math.max(.01,L/2-.02))}}}
