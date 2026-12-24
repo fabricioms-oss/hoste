@@ -7,7 +7,7 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=5';
+import * as F from './fisica.js?v=6';
 import * as IA from './ia.js?v=6';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
