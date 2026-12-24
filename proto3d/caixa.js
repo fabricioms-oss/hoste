@@ -928,8 +928,9 @@ function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.ch
  poseToque(m,p);
  if(m.down){p.noChao=true;p.protegerTorax=P.espacoPessoal}
  if(m.down&&(m.chao==='levanta'||m.queda==='frente'&&(m.chao==='consciente'||m.chao==='cai'&&m.depois==='consciente')))p.piso=m.hBase||0;
- if(m.resgata&&!m.down){const h=toB(m,pontoCaido(m.resgata,.8));h[1]=Math.max(.32,h[1]+.18);p.hLb=h;p.hL=null;p.tp=(p.tp||0)+.5;p.py=(p.py||0)-.12}   // curvado, a mão esquerda na gola do amigo
+ if(m.resgata&&m.pux&&!m.down)posePuxa(m,p);
  if(m.down&&P.apoios&&!m._nu&&m.apC?.D&&m.apC.tq===m.tq&&m.chao!=='rendido')p.ced=m.apC.D;
+ if(m.down&&!m._nu&&m.puxadoPor&&m.puxadoPor.pux)ergueGola(m,p);
  if(m.equipamento){
   p.semAcha=m.equipamento!=='acha';p.semEspada=m.equipamento!=='espada';
   p.semAdaga=m.equipamento!=='adaga';p.temMalho=m.equipamento==='malho';
@@ -1135,6 +1136,7 @@ function passoChao(m,dt){m.tc+=dt;separaCorpos(m,dt);
  if(m.chao==='consciente'){if(pernas&&!pis&&!cola&&!inim&&m.sangue>.65){iniciaLevanta(m);return}
   if(m.tc>2&&(inim||!pernas)){m.arrTipo=tipoArrasta(m);m.cph=0;mudaChao(m,'arrasta',.65)}return}
  if(m.chao==='arrasta'&&m.matador&&(m.matador.ajoelha||hyp(m.matador.x-m.x,m.matador.z-m.z)<1.4))return;   // preso: quem acaba com ele ajoelha em cima ou pisa/segura   // preso por quem está ajoelhado em cima
+ if(m.puxadoPor&&hyp(m.puxadoPor.x-m.x,m.puxadoPor.z-m.z)<1.8)return;   // a ajuda chegou: para de se arrastar e deixa que o segurem
  if(m.chao==='arrasta'){if(pernas&&!inim&&!pis&&!cola&&m.tc>3&&m.sangue>.65){iniciaLevanta(m);return}
   // gira o corpo devagar (pés como pivô) até a cabeça apontar para longe do inimigo / para trás da própria linha; vai de cabeça
   orientaArrasto(m,ex,ez,dt);
@@ -1342,7 +1344,7 @@ function fimLuta(m,dt){if(P.fimLuta===false)return false;let di=99;for(const f o
 function levantaSenta(m){m.senta=false;m.trans={from:poseDe(m),t:0,dur:.8};const a=m.armaChao;   // pega a acha de volta
  if(m.larga&&a&&m.soltouAcha&&hyp(a.x-m.x,a.z-m.z)<1.8){m.larga=false;m.armaChao=null;m.soltouAcha=false;m.st='guarda';m.az=0;m.el=OMBRO;m.ext=0;m.waz=m.wel=m.vext=0}}
 // puxar o amigo ferido para trás: às vezes, quem não está em contato agarra pela gola e arrasta de costas para longe da linha
-function procuraResgate(m,dt){if(P.resgate===false||m.flee||m.mata||m.ajoelha||m.fear>.7||m.stam<.25||m.fBraco<.4||m.arq&&m.arqFase==='atira')return false;
+function procuraResgate(m,dt){if(P.resgate===false||m.fis||m.flee||m.mata||m.ajoelha||m.fear>.7||m.stam<.25||m.fBraco<.4||m.arq&&m.arqFase==='atira')return false;
  if(m.resCd>0){m.resCd-=dt;return false}const q=(m.quieto||0)>2;if(Math.random()>dt*(q?.6:.08))return false;let ini=null,di=99;
  for(const f of m.nb)if(f.team!==m.team&&!f.down){const d=hyp(f.x-m.x,f.z-m.z);if(d<di){di=d;ini=f}}
  if(ini&&di<1.8)return false;
@@ -1350,19 +1352,44 @@ function procuraResgate(m,dt){if(P.resgate===false||m.flee||m.mata||m.ajoelha||m
  let best=null,bd=q?4:2.3;for(const f of m.nb){if(f.team!==m.team||!f.down||f.fall<1||f.puxadoPor||f.matador)continue;if(f.chao!=='consciente'&&f.chao!=='ko'&&f.chao!=='arrasta')continue;if(f.sangue<.4||f.ff.cab>1.2)continue;
   const d=hyp(f.x-m.x,f.z-m.z)-(f.hBase||0)*.5,df=ini?hyp(f.x-ini.x,f.z-ini.z):99;if(d<bd&&(!ini||df<di+.3)){bd=d;best=f}}
  if(!best)return false;m.resgata=best;best.puxadoPor=m;m.f0=[best.x,best.z];m.resT=0;m.res0=[m.x,m.z];m.resIni=ini;stats.resgates=(stats.resgates||0)+1;return true}
-function soltaResgate(m){const f=m.resgata;if(f){f.puxadoPor=null;const d=hyp(f.x-m.f0[0],f.z-m.f0[1]);if(d>1.5)stats.resgatados=(stats.resgatados||0)+1}m.resgata=null;m.resCd=10+Math.random()*10}
+function soltaResgate(m){const f=m.resgata;soltaGola(m);if(f){f.puxadoPor=null;const d=hyp(f.x-m.f0[0],f.z-m.f0[1]);if(d>1.5)stats.resgatados=(stats.resgatados||0)+1}m.resgata=null;m.resCd=10+Math.random()*10}
 function vontadeResgate(m){const f=m.resgata,ini=m.resIni;m.obj='puxa o amigo ferido para trás';
- if(m.down||m.flee||f.chao==='morto'||f.chao==='levanta'||!f.down||f.matador||m.resT>7||hyp(m.x-m.res0[0],m.z-m.res0[1])>4.5){soltaResgate(m);return[0,0]}
- const h=pontoCaido(f,.8),dh=hyp(h[0]-m.x,h[2]-m.z);if(dh>.75){const k=Math.min(1.2,dh*2);return[(h[0]-m.x)/dh*k,(h[2]-m.z)/dh*k]}
+ if(m.down||m.fis||m.flee||f.chao==='morto'||f.chao==='levanta'||!f.down||f.matador||(m.pux?m.pux.t>7:m.resT>6)||hyp(m.x-m.res0[0],m.z-m.res0[1])>4.5){soltaResgate(m);return[0,0]}
+ if(!m.pux){const h=pontoCaido(f,.8),dx=h[0]-m.x,dz=h[2]-m.z,dh=hyp(dx,dz)||1,k=Math.max(-.5,Math.min(1.2,(dh-.5)*3));return[dx/dh*k,dz/dh*k]}
+ if(m.pux.u<1)return[0,0];                                                              // primeiro a mão fecha na roupa, depois puxa
  // já tem a gola: anda de costas, para longe do inimigo
- if(!ini||ini.down){const fw=m.team?-1:1;if(altura(m.x,m.z)<.05&&altura(f.x,f.z)<.05&&m.resT>2.5){soltaResgate(m);return[0,0]}return[0,-fw*.75]}
+ if(!ini||ini.down){const fw=m.team?-1:1;if(altura(m.x,m.z)<.05&&altura(f.x,f.z)<.05&&m.pux.t>2){soltaResgate(m);return[0,0]}return[0,-fw*.75]}
  let bx=m.x-ini.x,bz=m.z-ini.z;const bn=hyp(bx,bz)||1;return[bx/bn*.75,bz/bn*.75]}
-// o corpo vai junto: a cabeça/ombros ficam na mão de quem puxa; o resto vem atrás
-function arrastaAmigo(m,dt){const f=m.resgata;if(!f)return;m.resT+=dt;const h=pontoCaido(f,.8),dh=hyp(h[0]-m.x,h[2]-m.z);if(dh>.8)return;
- if(f.chao==='arrasta')mudaChao(f,'consciente',.4);
- const gx=m.x+Math.sin(m.yaw)*.5,gz=m.z+Math.cos(m.yaw)*.5,fd=Math.atan2(m.x-f.x,m.z-f.z);   // o colarinho (u .8 = .51 m da pelve) fica na mão
- {const dv=Math.max(-dt*1.5,Math.min(dt*1.5,wrap(fd-f.fd)));f.fd+=dv;f.yaw+=dv}
- const nx=gx-Math.sin(f.fd)*.51,nz=gz-Math.cos(f.fd)*.51,a=Math.min(1,dt*4);f.x+=(nx-f.x)*a;f.z+=(nz-f.z)*a}
+// A mão segura um ponto da roupa do caído (m.pux: osso, ponto na pele, normal): ombro, gola ou manga, o que estiver mais à
+// mão. O corpo só anda enquanto está seguro, e anda o que a mão puxa; se ela não alcança mais, solta e pega de novo.
+// (os ossos guardados só valem se são deste passo: sem ferida ninguém os refaz)
+function ossosDe(f){const q=f.poseFisica;if(q&&f._M===q.r.M&&simT-q.t<.05)return f._M;if(f._osT!==simT||!f._os){f._osT=simT;f._os=bake(poseDe(f)).M}return f._os}
+function golaMundo(f,k,folga=.035){const M=ossosDe(f);return toW(f,add(M4.p(M[k.b],k.p),sc(M4.v(M[k.b],k.n),folga)))}
+const PEGA_ROUPA=[[13,.2],[13,.25],[15,0],[16,0],[4,-.03],[4,-.1],[6,-.03],[6,-.1]];
+function pegaGola(m,f){const M=ossosDe(f),S=[.2,.85,.32];let me=null,mv=.68;
+ for(const[b,y]of PEGA_ROUPA)for(let i=0;i<12;i++){const q=pontoPele(b,i*Math.PI/6,y),T=toB(m,golaMundo(f,q));if(T[2]<.22||T[1]<.05)continue;
+  const v=sub(S,T),l=len(v),N=sub(toB(m,golaMundo(f,q,1.035)),T);if(dot(N,v)/l<.1)continue;                          // a palma pega por cima, não por baixo do corpo
+  if(l<mv){mv=l;me=q}}
+ if(!me)return;const V=ossosDe(m);m.pux={f,b:me.b,p:me.p,n:me.n,u:0,t:0,longe:0,h0:M4.p(V[7],[0,-LB,0])}}
+function soltaGola(m){if(!m.pux)return;if(!m.down&&!m.fis)m.trans={from:poseDe(m),t:0,dur:.45};m.pux=null}
+// curva-se só o quanto falta para o ombro ficar a um braço da roupa: quadril para trás, tronco à frente, joelhos dobrados
+function curvaPuxa(p,s){return Object.assign({},p,{tp:(p.tp||0)+.95*s,pp:(p.pp||0)+.55*s,py:Math.max(-.42,(p.py||0)-.36*s),pz:(p.pz||0)-.14*s,np:(p.np||0)-.45*s})}
+function posePuxa(m,p){const k=m.pux,T=toB(m,golaMundo(k.f,k)),falta=s=>len(sub(M4.p(colunaPose(curvaPuxa(p,s)).tor,[.2,.23,0]),T))-(LA+LB-.05);
+ let a=0,b=1;if(falta(0)>0){if(falta(1)>0)a=1;else for(let i=0;i<7;i++){const c=(a+b)/2;if(falta(c)>0)a=c;else b=c}}else a=0;
+ const u=k.u*k.u*(3-2*k.u);k.falta=falta(a);Object.assign(p,curvaPuxa(p,a*u));
+ p.hLb=add(sc(k.h0,1-u),sc(T,u));p.hL=null;p.naHaste=false}
+// puxando o amigo: a arma fica ao lado do quadril com a ponta para trás, longe dele e do próprio rosto
+const GUARDA_PUXA={h:[-.38,.92,-.1],v:[-.22,-.12,-.97]};
+// o puxão ergue a base do pescoço e os ombros do chão; a cabeça pende
+function ergueGola(f,p){const k=f.puxadoPor.pux,u=k.u*k.u,D=p.ced?p.ced.slice():Array(12).fill(0);D[1]+=.13*u;D[2]+=.07*u;p.ced=D}
+function arrastaAmigo(m,dt){const f=m.resgata;if(!f)return;m.resT+=dt;
+ if(!m.pux){const h=pontoCaido(f,.8);if(!(m.trans&&m.trans.t<m.trans.dur)&&f.fall>=1&&hyp(h[0]-m.x,h[2]-m.z)<.62)pegaGola(m,f);if(!m.pux)return}
+ const k=m.pux;if(f.chao==='arrasta')mudaChao(f,'consciente',.4);
+ k.u=Math.min(1,k.u+dt/.45);k.longe=k.falta>.045?k.longe+dt:0;if(k.longe>.3){soltaGola(m);return}
+ if(k.u<1||k.longe>0)return;k.t+=dt;
+ // o caído gira em volta da mão até ficar alinhado com o puxão, e vem junto com ela
+ const G=golaMundo(f,k),v=hyp(m.vx,m.vz),fd=Math.atan2(m.x-f.x,m.z-f.z),lim=dt*Math.min(1.5,v*2.2),dv=Math.max(-lim,Math.min(lim,wrap(fd-f.fd)));f.fd+=dv;f.yaw+=dv;
+ const c=Math.cos(dv),s=Math.sin(dv),gx=G[0]-f.x,gz=G[2]-f.z,q=toW(m,[.1,0,.54]),ex=q[0]-(f.x+c*gx+s*gz),ez=q[2]-(f.z-s*gx+c*gz),e=hyp(ex,ez)||1,a=Math.min(1,dt*10,1.1*dt/e);f.x+=ex*a;f.z+=ez*a}
 // ponto do caído para mirar (pernas 0, tronco ~.55, cabeça ~.9 ao longo do corpo)
 function pontoCaido(o,u){const[c0,c1]=caidoSeg(o);return[c0[0]+(c1[0]-c0[0])*u,c0[1]+.05,c0[2]+(c1[2]-c0[2])*u]}
 // de pé sobre o caído: acha (planejador com o alvo no chão), espada ou malho (golpes de cima e ponta para baixo)
@@ -2462,7 +2489,7 @@ function passoEspada(m,dt){const sa=m.sa,W=WEAP[sa.tipo],D=W.D,TT=W.T;sa.t+=dt;i
  veGolpe(m,sa,dt);
  let ht=null,vT=null,twT=0,tpT=0,cheio=false,kg=55,kp=130,forca=1;const T=sa.tec?TT[sa.tec]:null,G=W.G[sa.peg==='duas'?sa.guarda:sa.peg]||W.G.uma;
  if(sa.st==='saca'){if(sa.t<.35){ht=PUNHO[sa.tipo]||PUNHO.espada;vT=[0,-1,0]}else{if(!sa.sacada){sa.sacada=true;sa.v=[0,1,0];sa.om=[0,0,0]}ht=G.h;vT=nrm(G.v)}if(sa.t>.7){sa.st='guarda';sa.t=0}}
- else if(sa.st==='guarda'||sa.st==='volta'){[ht,vT]=vivo(m,G.h,nrm(G.v));twT=G.tw!=null?G.tw:sa.guarda==='vomTag'?-.25:sa.guarda==='ochs'?-.2:0;
+ else if(sa.st==='guarda'||sa.st==='volta'){{const g=m.pux?GUARDA_PUXA:G;[ht,vT]=vivo(m,g.h,nrm(g.v))}twT=G.tw!=null?G.tw:sa.guarda==='vomTag'?-.25:sa.guarda==='ochs'?-.2:0;
   if(sa.peg==='duas'&&(sa.tg0-=dt)<=0){sa.guarda=escolheGuarda(m,sa);sa.tg0=.7+Math.random()*2.4}
   if(sa.preso!=null&&(sa.presoT||0)>12){sa.presoT=0;sa.guarda='porte';sa.tg0=.8}
   if(sa.inv){sa.v=sc(sa.v,-1);sa.inv=false}
@@ -2499,7 +2526,7 @@ function passoAdaga(m,dt){const sa=m.sa;sa.t+=dt;if(m.dor>0)m.dor=Math.max(0,m.d
  if(!sa.v){sa.v=sa.d;sa.om=[0,0,0];sa.w=0;sa.peg=sa.peg||'baixo';sa.tw=0;sa.tpp=0;sa.rit=1;sa.k=.8}
  const T=sa.tec?TEC_A[sa.tec]:null,G=GUARD_A[sa.peg];let ht=null,vT=null,twT=0,tpT=0,cheio=false,kg=110,kp=140,forca=1;
  if(sa.st==='saca'){if(sa.t<.25){ht=PUNHO.adaga;vT=[0,-1,0]}else{if(!sa.sacada){sa.sacada=true;sa.v=[0,-1,0];sa.om=[0,0,0]}ht=G.h;vT=nrm(G.v)}if(sa.t>.5){sa.st='guarda';sa.t=0}}
- else if(sa.st==='guarda'||sa.st==='volta'){[ht,vT]=vivo(m,G.h,nrm(G.v));if(sa.st==='volta'&&sa.t>.14/sa.rit){sa.st='guarda';sa.t=0;m.cool=Math.max(m.cool,(sa.pausa??.3)*.8)}}
+ else if(sa.st==='guarda'||sa.st==='volta'){{const g=m.pux?GUARDA_PUXA:G;[ht,vT]=vivo(m,g.h,nrm(g.v))}if(sa.st==='volta'&&sa.t>.14/sa.rit){sa.st='guarda';sa.t=0;m.cool=Math.max(m.cool,(sa.pausa??.3)*.8)}}
  else if(sa.st==='jog'){const q=jogMao(m,sa,dt);ht=q.h;vT=q.v;twT=q.tw;cheio=q.cheio;if(cheio)kp=520;kg=260}
  else if(sa.st==='troca'){ht=G.h;vT=nrm(GUARD_A[sa.pegNova].v);if(sa.t>.3){sa.peg=sa.pegNova;sa.st='arma';sa.t=0;stats.trocaAdg=(stats.trocaAdg||0)+1}}
  else{const P_=pontoMira(m);if(!P_||!T){sa.st='volta';sa.t=0}else{const pb=toB(m,P_);

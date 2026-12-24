@@ -7,8 +7,8 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=dor5';
-import * as IA from './ia.js?v=dor5';
+import * as F from './fisica.js?v=dor6';
+import * as IA from './ia.js?v=dor6';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
 const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombra: só quem um corpo físico alcança (braço + arma mais longa ≈ 2,4 m)   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
@@ -127,7 +127,7 @@ export async function criarPonte(RAPIER,api){
    for(const m of fis.keys()){m.qvx=m.vx;m.qvz=m.vz;m.qyaw=m.yaw}   // o que a caixa quer deste homem (formação, avanço, fuga)
    // quem entra e quem sai (com folga para ninguém ficar entrando e saindo)
    for(const m of[...fis.keys()])if(!men.includes(m)||!c||Math.hypot(m.x-c.x,m.z-c.z)>R_SAI||!m.jog&&!m.down&&(m.flee||!inimigoPerto(m,4.5)))sair(m);   // sem inimigo por perto não há luta: volta para a caixa
-   if(c){const cand=men.filter(m=>!m.fis&&!m.down&&Math.hypot(m.x-c.x,m.z-c.z)<R_ENTRA&&(m.jog||!m.flee&&inimigoPerto(m,3))).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z));
+   if(c){const cand=men.filter(m=>!m.fis&&!m.down&&!m.resgata&&Math.hypot(m.x-c.x,m.z-c.z)<R_ENTRA&&(m.jog||!m.flee&&inimigoPerto(m,3))).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z));
     if(c===api.jogador()&&!c.fis&&cand.includes(c)){cand.splice(cand.indexOf(c),1);cand.unshift(c)}
     for(const m of cand){if(fis.size>=MAX)break;entrar(m)}}
    // sombras dos homens da caixa por perto (corpo cinemático que anda com eles)
