@@ -1,4 +1,4 @@
-// Simula a troca de aba com relógio controlado e o worker real.
+// Exercita o worker real em três escalas, inclusive com um soldado selecionado.
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const assert=require('node:assert/strict');
 let agora=0,proximo=null,quadro;
@@ -31,12 +31,19 @@ assert.equal(quadro.inst[8],3.25);
 assert.equal(quadro.selIdx,0);
 assert.ok(executar(()=>sel.visual.t===simT));
 const renovadas=()=>executar(()=>men.filter(m=>m.visual.t===simT).length);
-assert.ok(renovadas()>=166&&renovadas()<=168);
-executar(()=>{cam.altura=1600});
+for(const altura of [800,1600,2400]){
+ ctx.alturaTeste=altura;
+ executar(()=>{cam.altura=alturaTeste});
+ desenhar.runInContext(ctx);
+ assert.equal(quadro.visN,500);
+ assert.equal(renovadas(),quadro.visN,'Toda pose visível deve ser atualizada em cada quadro');
+ assert.equal(quadro.selIdx,0);
+ assert.ok(quadro.bones.every(Number.isFinite));
+}
+// A câmera pode descartar poses, mas não pode apagar pessoas da simulação.
+executar(()=>{cam.hw=2});
 desenhar.runInContext(ctx);
-assert.ok(renovadas()>=250&&renovadas()<=251);
-executar(()=>{cam.altura=2400});
-desenhar.runInContext(ctx);
-assert.equal(renovadas(),500);
-assert.ok(quadro.bones.every(Number.isFinite));
-console.log('OK: três níveis de zoom, posição e seleção');
+assert.ok(quadro.visN>0&&quadro.visN<500);
+assert.equal(quadro.n,500);
+assert.equal(renovadas(),quadro.visN);
+console.log('OK: três níveis de zoom, seleção e recorte da câmera');

@@ -1,0 +1,14 @@
+// node proto3d/ferramentas/referencia.cjs
+const {spawnSync}=require('node:child_process');
+const path=require('node:path');
+const testes=`mecanica articulacoes autocolisao cotovelo encaixe equilibrio apoios
+locomocao movimento quedas transicao respiracao animo rastro reuniao
+zoom visibilidade quadros uniao fileiras composicao distancia espaco-coletivo alcance`.split(/\s+/);
+const falhas=[];
+for(const nome of testes){
+ const r=spawnSync(process.execPath,[path.join(__dirname,nome+'.cjs')],{stdio:'inherit',timeout:180000});
+ console.log(r.status===0?'OK':'FALHA',nome);
+ if(r.status!==0){falhas.push(nome);if(r.error)console.error(r.error.message)}
+}
+console.log(testes.length-falhas.length,'de',testes.length,'testes passaram');
+if(falhas.length){console.error(falhas.join(', '));process.exitCode=1}
