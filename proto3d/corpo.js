@@ -95,6 +95,46 @@ function colunaPose(P){
  const tor=M4.mul(abd,M4.mul(M4.T(0,.2,0),M4.mul(M4.RY(tw*.7),M4.mul(M4.RX(fx*.45),M4.RZ(sd*.5)))));
  return {pel,abd,tor};
 }
+// Corpo no chão cedendo nas juntas. ced = quanto cada ponto sobe ou desce em relação à pose: 0 quadril, 1 base do pescoço,
+// 2 topo da cabeça, 3/4 cotovelo e mão direitos, 5/6 esquerdos, 7/8 joelho e tornozelo direitos, 9/10 esquerdos,
+// 11 giro do tronco. Cada segmento gira na junta de cima até a ponta chegar à altura pedida; nenhum osso muda de comprimento.
+function cedeOssos(M,ced,P){
+ const pos=b=>[M[b][12],M[b][13],M[b][14]];
+ const alt=[0,pos(14)[1],M4.p(M[3],[0,.2,0])[1],pos(5)[1],M4.p(M[5],[0,-LB,0])[1],pos(7)[1],M4.p(M[7],[0,-LB,0])[1],pos(9)[1],M4.p(M[9],[0,-LS,0])[1],pos(11)[1],M4.p(M[11],[0,-LS,0])[1]];
+ // 11 = quanto o tronco rola no próprio eixo; as pontas dos membros voltam à altura delas logo abaixo
+ if(ced[11]){const O=pos(1),e=nrm(sub(pos(14),O)),co=Math.cos(ced[11]),si=Math.sin(ced[11]),R=w=>add(add(sc(w,co),sc(crs(e,w),si)),sc(e,dot(e,w)*(1-co)));
+  for(let b=1;b<NB;b++){if(b===12||b===19&&P.sw||b===20&&P.dg||b===21&&P.ml||!M[b])continue;const B=M[b].slice(),q=add(O,R(sub(pos(b),O)));
+   for(const j of[0,4,8]){const w=R([B[j],B[j+1],B[j+2]]);B[j]=w[0];B[j+1]=w[1];B[j+2]=w[2]}B[12]=q[0];B[13]=q[1];B[14]=q[2];M[b]=B}}
+ const pel=pos(1),abd=pos(2),tor=pos(13),nuca=pos(14),cab=pos(3),topo=M4.p(M[3],[0,.2,0]);
+ // leva os ossos bs junto: o ponto O vai para N e a direção u vira v (mesmo comprimento). Devolve o mapa de pontos.
+ const vira=(bs,O,N,u,v)=>{const L2=dot(u,u);let R=null;
+  if(v&&len(sub(u,v))>1e-4){const x=crs(u,v),lx=len(x);if(lx>1e-9){const e=sc(x,1/lx),co=clampR(dot(u,v)/L2,-1,1),si=Math.sqrt(1-co*co);R=w=>add(add(sc(w,co),sc(crs(e,w),si)),sc(e,dot(e,w)*(1-co)))}}
+  const mapa=p=>add(N,R?R(sub(p,O)):sub(p,O));
+  for(const b of bs){const A=M[b],q=mapa([A[12],A[13],A[14]]),B=A.slice();
+   if(R)for(const j of[0,4,8]){const w=R([A[j],A[j+1],A[j+2]]);B[j]=w[0];B[j+1]=w[1];B[j+2]=w[2]}
+   B[12]=q[0];B[13]=q[1];B[14]=q[2];M[b]=B}
+  return mapa};
+ // inclina o segmento O→F até a ponta ficar na altura y
+ const inclina=(bs,O,N,F,y)=>{const u=sub(F,O),L=len(u),h=hyp(u[0],u[2]),vy=clampR(y-N[1],-.97*L,.97*L),k=h>1e-3?Math.sqrt(L*L-vy*vy)/h:0;
+  return vira(bs,O,N,u,k?[u[0]*k,vy,u[2]*k]:null)};
+ const velho=P.toca?M.slice():null;
+ const braco=[[4,5,3,4],[6,7,5,6]].map(([a,b,i,j])=>({a,b,i,j,S:pos(a),E:pos(b),H:M4.p(M[b],[0,-LB,0])}));
+ const perna=[[8,9,17,7,8],[10,11,18,9,10]].map(([a,b,p,i,j])=>({a,b,p,i,j,Q:pos(a),K:pos(b),A:M4.p(M[b],[0,-LS,0])}));
+ const cima=[0,ced[0],0],bain=[1];if(!P.sw)bain.push(19);if(!P.dg)bain.push(20);if(!P.ml)bain.push(21);
+ const mP=inclina(bain,pel,add(pel,cima),pel,pel[1]);
+ const mA=inclina([2],abd,mP(abd),tor,tor[1]+ced[0]*.55+ced[1]*.45);
+ const mT=inclina([13,14,15,16],tor,mA(tor),nuca,nuca[1]+ced[1]);
+ inclina([3],cab,mT(cab),topo,alt[2]+ced[2]);
+ for(const r of perna){const m1=inclina([r.a],r.Q,mP(r.Q),r.K,alt[r.i]+ced[r.i]),m2=inclina([r.b],r.K,m1(r.K),r.A,alt[r.j]+ced[r.j]);
+  const p=M[r.p].slice(),q=m2([p[12],p[13],p[14]]);p[12]=q[0];p[13]=q[1];p[14]=q[2];M[r.p]=p}
+ const dobra=r=>{const m1=inclina([r.a],r.S,mT(r.S),r.E,alt[r.i]+ced[r.i]);inclina([r.b],r.E,m1(r.E),r.H,alt[r.j]+ced[r.j])};
+ for(const r of braco){const t=velho&&P.toca.find(t=>(t.lado<0?4:6)===r.a);r.t=t;if(!t)dobra(r)}
+ // mão na ferida: vai com o osso ferido, e o cotovelo acompanha
+ for(const r of braco){const t=r.t;if(!t)continue;dobra(r);const S=pos(r.a),E=pos(r.b),H=M4.p(M[r.b],[0,-LB,0]);
+  const Hv=M4.p(velho[r.b],[0,-LB,0]),q=M4.p(M[t.b],M4.p(M4.inv(velho[t.b]),Hv)),T=add(H,sc(sub(q,H),t.u));
+  const[e,h]=ik2(S,T,sub(E,sc(add(S,H),.5)),LA,LB,ROM.elbowMin);
+  vira([r.a],S,S,sub(E,S),sub(e,S));vira([r.b],E,e,sub(H,E),sub(h,e))}
+}
 function bake(P){
  const {pel,abd,tor}=colunaPose(P);
  const neck=M4.mul(tor,M4.mul(M4.T(0,.28,0),M4.mul(M4.RY(clampR(P.nk||0,-ROM.nYaw,ROM.nYaw)),M4.RX(clampR((P.np||0),ROM.nExt,ROM.nFlex)*.5))));
@@ -244,14 +284,15 @@ function bake(P){
  const vai=A=>A&&naMao?{g:add(A.g,naMao),d:A.d,e:A.e}:A;
  // a lâmina da espada é larga em X: o fio (e) vai no X do osso, não no Z
  const sw=vai(P.sw);um(sw&&{g:sw.g,d:sw.d,e:crs(sw.e||[0,1,0],sw.d)},19,[.24,.1,-.04]);um(vai(P.dg),20,[-.22,.07,.02]);um(vai(P.ml),21,[.05,-.3,-.2]);um(P.arco,22,[0,0,-.18]);
+ if(P.ced)cedeOssos(M,P.ced,P);
  // arma que o homem não carrega: some do desenho (escala zero); a física continua sem ela
  const Z0=BAKE_Z0,esc=[];if(P.semAcha)esc[12]=1;if(!P.ml&&!P.temMalho)esc[21]=1;if(P.semEspada)esc[19]=1;if(P.semAdaga)esc[20]=1;if(!P.arco)esc[22]=1;
  const mdl=M.map((m,b)=>esc[b]?Z0:m);   // matrizes no espaço do homem, prontas para a GPU (sem multiplicar pela pelve lá)
- if(!P.sw&&!esc[19])mdl[19]=M4.mul(pel,bainhaVisual[0]);
- if(!P.dg&&!esc[20])mdl[20]=M4.mul(pel,bainhaVisual[1]);
+ if(!P.sw&&!esc[19])mdl[19]=M4.mul(M[1],bainhaVisual[0]);
+ if(!P.dg&&!esc[20])mdl[20]=M4.mul(M[1],bainhaVisual[1]);
  // relativas à pelve: só calculadas se alguém pedir (o desenho usa mdl)
  let rel=null;
- return{naMao,get rel(){if(!rel){const pi=M4.inv(pel);rel=M.map((m,b)=>esc[b]?Z0:b===1?pel:M4.mul(pi,m))}return rel},mdl,M,g2,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
+ return{naMao,get rel(){if(!rel){const pi=M4.inv(M[1]);rel=M.map((m,b)=>esc[b]?Z0:b===1?M[1]:M4.mul(pi,m))}return rel},mdl,M,g2,head:M4.p(M[12],[0,1.4,.1]),mid:M4.p(M[12],[0,.75,0])};
 }
 // linhas da textura de ossos
 const ROW={idle:0,walk:1,over:17,side:37,rise:57,fall:77},NF=20,NROWS=97;

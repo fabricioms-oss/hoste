@@ -2,10 +2,10 @@
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no repositório fica em js/; no artefato publicado, ao lado
-importScripts('fichas.js?v=sg9','corpo.js?v=sg9','caixa.js?v=sg9','medir.js','movimento.js?v=sg9');
+importScripts('fichas.js?v=sg10','corpo.js?v=sg10','caixa.js?v=sg10','medir.js','movimento.js?v=sg10');
 // corpo físico (duelo/ponte.js): quem está perto do soldado controlado ou do escolhido vira 15 segmentos com juntas e músculos
 let ponte=null;
-import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=sg9').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
+import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=sg10').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
  simT:()=>simT,CBOX,bake,poseDe,toW,ferir,evento,armDe,vontadeJog,jogRumo,toque:toqueDe,braco:bracoAte}))).then(p=>{ponte=p}).catch(e=>{console.error('corpo físico indisponível',e);postMessage({aviso:'corpo físico indisponível: '+(e&&e.message)})});
 let jogador=null,atualizar=true,cam=null,pausado=false,last=performance.now(),livre=true,msMed=0;
 const PAPEIS_=PAPEIS;
