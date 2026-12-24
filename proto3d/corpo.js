@@ -35,7 +35,7 @@ const ortho=(v,ax,fb)=>{let o=sub(v,sc(ax,dot(v,ax)));if(len(o)<1e-4){
 //        13 tórax 14 pescoço 15 clavícula D 16 clavícula E 17 pé D 18 pé E 19 espada 20 adaga rondel
 const SGL=24;   // texels por homem na textura de feridas (6 feridas × 4)
 const NB=23, LA=0.29, LB=0.29, GRIP2=0.55, LC=0.45, LS=0.45;
-const BASE={obliquo:0,clavicula:0,cabecaLateral:0,px:0,fpR:null,fpL:null,fyR:0,fyL:0,gap:0,troca:0,pv:1,roll:0,rz:0,sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
+const BASE={toca:null,obliquo:0,clavicula:0,cabecaLateral:0,px:0,fpR:null,fpL:null,fyR:0,fyL:0,gap:0,troca:0,pv:1,roll:0,rz:0,sw:null,dg:null,hRb:null,hLb:null,fa:null,fd:0,hR:null,hL:null,gb:null,db:null,eb:null,tr:0,mao:0,pz:0,nk:0,np:0,fR:null,fL:null,rp:0,ry:0,py:0,pyaw:0,pp:0,ty:0,tp:0,tr:0,hp:0,rs:0,rk:.1,ls:0,lk:.1,g:[-.1,.02,.28],d:nrm([.05,.75,.65]),e:[0,0,1]};
 const GUARD={};
 const PORT={g:[-.12,.1,.22],d:nrm([.15,.95,.25]),e:[0,0,1]};
 function pose(o){const p={};for(const k in BASE)p[k]=Array.isArray(BASE[k])?BASE[k].slice():BASE[k];for(const k in o)p[k]=Array.isArray(o[k])?o[k].slice():o[k];p.d=nrm(p.d);return p}
@@ -179,6 +179,13 @@ function bake(P){
   }
   if(P.piso!=null&&(side<0?P.hR||P.hRb:P.hL||P.hLb)&&T[1]<P.piso+.055)
    T=[T[0],P.piso+.055,T[2]];
+  // mão que segura uma ferida: vai até a pele do osso atingido, já na pose deste quadro. Substitui os desvios acima,
+  // porque aqui encostar no próprio corpo é o que se quer. No meio do caminho passa por fora, sem cruzar o corpo.
+  const tq=P.toca&&P.toca.find(t=>t.lado===side&&M[t.b]);
+  if(tq){const B=M[tq.b],n=M4.v(B,tq.n),u=tq.u;
+   T=add(add(sc(T,1-u),sc(M4.p(B,tq.p),u)),sc(n,.035+.1*Math.sin(Math.PI*u)));
+   if(P.piso!=null&&T[1]<P.piso+.04)T=[T[0],P.piso+.04,T[2]];
+   const q=M4.p(invTor,T);Tl[0]=q[0];Tl[1]=q[1];Tl[2]=q[2]}
   const hi=clampR((dot(sub(T,S0),up)+.05)/.45,0,1),back=clampR(-dot(sub(T,S0),fw)/.35,0,1);
   const recuo=side===P.ladoOmbro?(P.reacaoOmbro||0):0;
   const el=.42*hi+Math.abs(recuo)*.35,rt=.35*back+recuo;
@@ -198,7 +205,7 @@ function bake(P){
   }
   // No chão o piso pode devolver a mão para dentro do tórax.
   // Corrige no plano horizontal para preservar a altura do apoio.
-  if(P.noChao&&P.protegerTorax){
+  if(P.noChao&&P.protegerTorax&&!(tq&&tq.u>.5)){
    const centro=M4.p(tor,[0,.13,0]),v=sub(T,centro);
    const raio=.214,livre=raio*raio-v[1]*v[1];
    if(livre>0&&v[0]*v[0]+v[2]*v[2]<livre){
@@ -232,6 +239,8 @@ function bake(P){
  mE(P.hLb?(naMao&&P.naHaste?add(P.hLb,naMao):P.hLb):(P.hL?M4.p(tor,P.hL):add(G,sc(D,g2*(1-tq)))));
  // a esquerda não alcançou o cabo: a arma e a direita vêm até ela
  if(naMao&&P.naHaste){let falta=sub(M4.p(M[7],[0,-LB,0]),add(P.hLb,naMao));const lf=len(falta);if(lf>.015){if(lf>.15)falta=sc(falta,.15/lf);mD(add(add(P.hRb,naMao),falta));naMao=sub(M4.p(M[5],[0,-LB,0]),P.hRb);mE(add(P.hLb,naMao))}}
+ // a direita que segura o braço esquerdo precisa dele já no lugar
+ if(P.toca&&P.toca.some(t=>t.lado<0&&(t.b===6||t.b===7)))mD(P.hRb||(P.hR?M4.p(tor,P.hR):add(G,sc(D,g2*tq))));
  const vai=A=>A&&naMao?{g:add(A.g,naMao),d:A.d,e:A.e}:A;
  // a lâmina da espada é larga em X: o fio (e) vai no X do osso, não no Z
  const sw=vai(P.sw);um(sw&&{g:sw.g,d:sw.d,e:crs(sw.e||[0,1,0],sw.d)},19,[.24,.1,-.04]);um(vai(P.dg),20,[-.22,.07,.02]);um(vai(P.ml),21,[.05,-.3,-.2]);um(P.arco,22,[0,0,-.18]);
