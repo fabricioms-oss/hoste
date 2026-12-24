@@ -2,13 +2,13 @@
 // Um núcleo do corpo físico: roda duelo/ponte.js para os homens que a caixa mandar (corpos.js). Aqui os homens são cópias
 // com só o que a física usa; quem decide, fere e desenha é a caixa.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}
-importScripts('fichas.js?v=nucleos1','corpo.js?v=nucleos1','caixa.js?v=nucleos1');   // daqui só se usam contas puras: caixas da malha, braço, mão na ferida
+importScripts('fichas.js?v=gv4','corpo.js?v=gv4','caixa.js?v=gv4');   // daqui só se usam contas puras: caixas da malha, braço, mão na ferida
 const copias=new Map(),F16=NB*16;let lista=[],mand=new Set(),feridas=[],minhaEra=-1,ponte=null,fila=Promise.resolve();
 const osso=m=>({M:m.B,mdl:m.B});
 const api={men:()=>lista,mandados:()=>mand,stats:()=>({}),jogador:()=>null,sel:()=>null,simT:()=>0,CBOX,poseDe:m=>m,bake:osso,toW,armDe:m=>m.armadura,
  vontadeJog:m=>m.vj,jogRumo:m=>m.jr,toque:toqueDe,braco:bracoAte,evento(){},
  ferir(o,m,c,tipo,E,costas){feridas.push({o:o.i,m:m.i,p:c.p,b:c.b,tipo,E,costas,nome:m.fis.arma.A.nome});return''}};
-const pronta=import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=nucleos1').then(P=>P.criarPonte(R.default,api))).then(p=>{ponte=p;postMessage({pronto:true})}).catch(e=>postMessage({falha:String(e&&e.message||e)}));
+const pronta=import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=gv4').then(P=>P.criarPonte(R.default,api))).then(p=>{ponte=p;postMessage({pronto:true})}).catch(e=>postMessage({falha:String(e&&e.message||e)}));
 const ARMA_OSSO={acha:12,espada:19,adaga:20,malho:21};
 onmessage=e=>{const q=e.data,t0=performance.now();if(!ponte)return;
  if(q.era!==minhaEra){ponte.limpar();copias.clear();minhaEra=q.era}

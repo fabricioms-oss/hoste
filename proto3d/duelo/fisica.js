@@ -133,7 +133,7 @@ function corpoArma(M,h,A,tipo,base,qa){const R=M.RAPIER,w=M.world;
   const cc=w.createCollider(d,b);M.porColisor.set(cc.handle,{h,arma:true,parte:c});return cc});
  h.arma={tipo,A,b,cols,juntas:[]};h._m=0;
  // pegada: mão direita na pegada da frente (fixa), mão esquerda na de trás (esférica: o punho gira)
- pegar(M,h,'D',A.peg[1]);if(!A.uma)pegar(M,h,'E',A.peg[0])}
+ pegar(M,h,'D',A.peg[1]);if(!A.uma)pegar(M,h,'E',A.peg[0]);h.pegE=A.peg[0];h.pegY=null;h.curta=false}
 // arma que já está numa pose (vinda do desenho): as mãos vão até as pegadas e prendem
 export function darArmaEm(M,h,tipo,base,qa){const A=ARMAS[tipo];if(h.arma){M.world.removeRigidBody(h.arma.b);h.arma=null}
  for(const[l,y]of[['D',A.peg[1]],['E',A.peg[0]]]){if(l==='E'&&A.uma)continue;h.b['mao'+l].setTranslation(o3(add(base,Q.rot(qa,[0,y,0]))),true)}
@@ -280,7 +280,7 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
  const alvoW=add(add([pc[0],0,pc[2]],[0,0,0]),Q.rot(Q.mul(qy,Q.axis([0,1,0],0)),h.alvoMao));
  h.mostra.alvo=alvoW;
  for(const l of['D','E']){const s=l==='D'?-1:1,mao=b['mao'+l],pm=v3(mao.translation());let ombro=add(pc,Q.rot(qpe,[s*.21,.08,0]));
-  let alvo=l==='D'?alvoW:temMao(h,'E')&&h.arma?add(v3(h.arma.b.translation()),Q.rot(q4(h.arma.b.rotation()),[0,h.arma.A.peg[0],0])):add(ombro,Q.rot(qpe,[s*.05,-.45,.18]));
+  let alvo=l==='D'?alvoW:temMao(h,'E')&&h.arma?add(v3(h.arma.b.translation()),Q.rot(q4(h.arma.b.rotation()),[0,h.pegE??h.arma.A.peg[0],0])):add(ombro,Q.rot(qpe,[s*.05,-.45,.18]));
   if(l==='E'&&h.agarra)alvo=h.agarra.pt();
   // a mão livre vai à ferida (ou volta ao cabo) pela frente do corpo: atrás do peito ela ficaria presa contra as costas
   const livre=l==='E'&&h.segura&&!temMao(h,'E'),seg=livre&&!h.segura.cabo?h.segura:null;if(livre)alvo=h.segura.pt();
@@ -303,7 +303,7 @@ function bracos(M,h,dt,qpe){const b=h.b,pc=v3(b.peito.translation()),qy=Q.yaw(h.
   // duas mãos com papéis diferentes: a da frente (direita, junto à guarda) leva a arma para onde a mira manda e é o pivô; a
   // de trás (esquerda, no pomo/conto) é puxada para o ponto atrás da da frente ao longo da direção desejada da arma: as duas
   // forças fazem um binário (alavanca) e é a de trás que dá a potência do giro. O punho só acerta o fio.
-  if(l==='E'&&temMao(h,'E')&&h.arma&&!h.agarra){const A=h.arma.A,dW=nrm(Q.rot(qy,h.mira||[0,.7,.7])),atras=sub(v3(b.maoD.translation()),sc(dW,A.peg[1]-A.peg[0]));   // atrás de onde a mão da frente ESTÁ: binário puro, não briga com a posição
+  if(l==='E'&&temMao(h,'E')&&h.arma&&!h.agarra){const A=h.arma.A,dW=nrm(Q.rot(qy,h.mira||[0,.7,.7])),atras=sub(v3(b.maoD.translation()),sc(dW,A.peg[1]-(h.pegE??A.peg[0])));   // atrás de onde a mão da frente ESTÁ: binário puro, não briga com a posição
    const fB=forcaDe(h,'bracoE'),Fm=220*fB*(h.empenho??1);let F=sub(sc(sub(atras,pm),3000*fB),sc(sub(v3(mao.linvel()),v3(b.maoD.linvel())),120*Math.sqrt(fB)));
    const vr=sub(v3(mao.linvel()),v3(b.peito.linvel()));if(dot(F,vr)>0)F=sc(F,Math.max(0,1-len(vr)/14));
    F=clampLen(F,Fm);mao.applyImpulse(o3(sc(F,dt)),true);b.peito.applyImpulseAtPoint(o3(sc(F,-dt)),o3(ombro),true);h.folego=Math.max(0,h.folego-len(F)*dt*.00004)}
