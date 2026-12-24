@@ -2,15 +2,15 @@
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no repositório fica em js/; no artefato publicado, ao lado
-importScripts('fichas.js?v=gv4','corpo.js?v=gv4','caixa.js?v=gv4','medir.js','movimento.js?v=gv4','corpos.js?v=gv4');
+importScripts('fichas.js?v=gv5','corpo.js?v=gv5','caixa.js?v=gv5','medir.js','movimento.js?v=gv5','corpos.js?v=gv5');
 // corpo físico (duelo/ponte.js): quem está perto do soldado controlado ou do escolhido vira 15 segmentos com juntas e músculos
 let ponte=null;
 // cada núcleo livre do processador (menos um para esta simulação e um para o desenho) cuida de alguns homens (corpos.js);
 // se o navegador não deixar abrir os processos, ou no teste ?fis=N, a física roda aqui mesmo, como antes
-function corpoAqui(){import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=gv4').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
- simT:()=>simT,CBOX,bake,poseDe,toW,ferir,evento,armDe,vontadeJog,jogRumo,toque:toqueDe,braco:bracoAte,grupo:()=>P.fisGrupo|0,visao:visaoFisica,teto:()=>teto}))).then(p=>{ponte=p}).catch(e=>{console.error('corpo físico indisponível',e);postMessage({aviso:'corpo físico indisponível: '+(e&&e.message)})});}
+function corpoAqui(){import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=gv5').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
+ simT:()=>simT,CBOX,bake,poseDe,toW,ferir,evento,armDe,vontadeJog,jogRumo,toque:toqueDe,emRiste,posto,braco:bracoAte,grupo:()=>P.fisGrupo|0,visao:visaoFisica,teto:()=>teto}))).then(p=>{ponte=p}).catch(e=>{console.error('corpo físico indisponível',e);postMessage({aviso:'corpo físico indisponível: '+(e&&e.message)})});}
 function corpoFisico(){const n=Math.max(1,Math.min(8,(navigator.hardwareConcurrency||4)-2));
- try{ponte=criarCorpos('corpo-worker.js?v=gv4',n,{visao:visaoFisica,aoFalhar(e){console.warn('corpo físico sem processos próprios:',e);ponte=null;corpoAqui()}})}catch(e){console.warn(e);ponte=null;corpoAqui()}}
+ try{ponte=criarCorpos('corpo-worker.js?v=gv5',n,{visao:visaoFisica,aoFalhar(e){console.warn('corpo físico sem processos próprios:',e);ponte=null;corpoAqui()}})}catch(e){console.warn(e);ponte=null;corpoAqui()}}
 // corpo físico pela câmera: até ZOOM_FIS metros de meia altura de tela, quem aparece nela (homem de 1,8 m, com folga em metros)
 const ZOOM_FIS=5;
 function naTela(m,folga){const qx=m.x-cam.e[0],qy=.9-cam.e[1],qz=m.z-cam.e[2];
@@ -25,6 +25,9 @@ function visaoFisica(){return P.fisVisao&&cam&&cam.hh<=ZOOM_FIS?naTela:null}
 let jogador=null,atualizar=true,cam=null,pausado=false,last=performance.now(),livre=true,msMed=0;
 const PAPEIS_=PAPEIS;
 let temporizador,oculta=false;
+// ordem da barra: atacar, segurar o lugar numa postura (defende, parede, falange) ou ir até um ponto. Cada lado recebe a sua.
+function comando(o){if(o.tipo==='ataca'){atacar(o.ids);return}
+ for(const t of[0,1]){const ids=o.ids.filter(i=>men[i]&&men[i].team===t);if(ids.length)o.tipo?ordenar(ids,null,null,o.tipo):ordenar(ids,o.x,o.z)}}
 onmessage=e=>{const q=e.data;
  // Suspender a aba não altera a pausa escolhida pelo jogador.
  if(q.oculta!==undefined && oculta!==q.oculta){
@@ -37,7 +40,7 @@ onmessage=e=>{const q=e.data;
  if(q.jog!==undefined){atualizar=true;const n=q.jog.i>=0?men[q.jog.i]:null;
   if(jogador&&jogador!==n){jogador.jog=false;jogador.J=null;jogador.st='guarda';if(jogador.sa&&jogador.sa.st==='jog')jogador.sa.st='guarda'}
   if(n){if(!n.jog){n.st='guarda';n.plan=null;n.calmo=false}n.jog=true;n.J=q.jog.J;jogador=n;sel=n}else jogador=null}
- if(q.ordem){atualizar=true;ordenar(q.ordem.ids,q.ordem.x,q.ordem.z)}
+ if(q.ordem){atualizar=true;comando(q.ordem)}
  if(q.ack)livre=true;if(q.sel!==undefined)sel=q.sel>=0?men[q.sel]:null;if(q.medir)postMessage({medido:medir()})};
 function hudTexto(){const S=stats;let fo=0,me=0,n=0;const pe=[0,0];for(const m of men)if(!m.down){fo+=m.stam;me+=m.fear;n++;if(!m.flee)pe[m.team]++}
  const lista=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ');
@@ -109,7 +112,7 @@ function enviar(){
  const gotas=retratoGotas();
  // grupo de cada homem (par = vermelho, ímpar = azul) e as marchas em curso: [grupo, centro x, z, destino x, z, chegou]
  const grupo=new Int32Array(n);for(let i=0;i<n;i++)grupo[i]=men[i].team;const ordens=[];
- UNI.forEach((U,u)=>{const g=2*(u+1)+U.team;for(const m of U.ms)grupo[m.idx]=g;if(U.ordenada&&!fim)ordens.push([g,...centroOrdem(U),...U.destino,U.chegou?1:0])});
+ UNI.forEach((U,u)=>{const g=2*(u+1)+U.team;for(const m of U.ms)grupo[m.idx]=g;if(U.ordenada&&!fim)ordens.push([g,...centroOrdem(U),...U.destino,U.chegou?1:0,U.ataca?'ataca':U.modo||''])});
  postMessage({grupo,ordens,ritmo,feridas,gotas,resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1,jogIdx:jogador&&men.includes(jogador)?men.indexOf(jogador):-1,fisIdx:ponte?[...ponte.fis.keys()].map(m=>men.indexOf(m)):[]},[bones.buffer,inst.buffer,pos.buffer,feridas.buffer,gotas.buffer])}
 let saldo=0;
 function reiniciar(){
