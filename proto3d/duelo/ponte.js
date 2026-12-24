@@ -7,8 +7,8 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=teto1';
-import * as IA from './ia.js?v=teto1';
+import * as F from './fisica.js?v=comando1';
+import * as IA from './ia.js?v=comando1';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
 const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombra: só quem um corpo físico alcança (braço + arma mais longa ≈ 2,4 m)   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
@@ -123,6 +123,9 @@ export async function criarPonte(RAPIER,api){
   // IA: perto de um inimigo, luta (o duelo); senão segue o que a caixa quer (formação, avanço, fuga) com a arma em guarda
   h.ia.o=h.alvo;if(h.ia.st==='guarda')h.ia.t-=dt*.5*(m.sofre||0);   // com dor, demora mais a atacar
   IA.passoIA(h.ia,dt);
+  if(!m.flee){if(h.ia.st==='guarda'&&api.emRiste(m)){if(!(h.arma&&h.arma.A.guarda&&h.armaTipo==='acha'))h.alvoMao=[-.04,1.24,.5];h.mira=[0,.09,.996]}   // falange: ponta para a frente
+   // segura o posto: a mais de meio passo do lugar, volta em vez de seguir o adversário
+   const p=o&&api.posto(m);if(p){const dx=p[0]-m.x,dz=p[1]-m.z,d=Math.hypot(dx,dz);if(d>.45){const fora=h.quer.vx*dx+h.quer.vz*dz<0?0:1,k=Math.min(1,(d-.45)*2);h.quer.vx=h.quer.vx*fora+dx/d*k;h.quer.vz=h.quer.vz*fora+dz/d*k}}}
   if(!o||m.flee){h.quer.vx=m.qvx??m.vx;h.quer.vz=m.qvz??m.vz;h.quer.yaw=m.qyaw??m.yaw}}
 
  function centro(){const j=api.jogador(),s=api.sel();const c=j&&!j.down?j:s&&!s.down?s:null;return c}

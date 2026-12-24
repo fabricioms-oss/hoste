@@ -62,7 +62,7 @@ body:not(.oculto) #busca{display:none}
  <nav aria-label="Seções da ficha"><button>Condição</button><button>Perfil</button><button>Diário</button></nav>
  <div id="dados"></div>
 </article>
-<nav id="barra"><button id="campo">Campo</button> <button id="menos">−</button> <button id="mais">＋</button> <button id="pausa">Pausar</button> <button id="grupo" aria-pressed="false" title="Escolher um grupo e mandar mover (G)">Grupo</button></nav>
+<nav id="barra"><button id="campo">Campo</button> <button id="menos">−</button> <button id="mais">＋</button> <button id="pausa">Pausar</button> <button id="grupo" aria-pressed="false" title="Escolher homens e dar ordens (G)">Grupo</button></nav>
 <div id="avisoGrafico" hidden role="alert" style="position:fixed;z-index:20;top:38%;left:50%;transform:translateX(-50%);width:min(310px,80vw);background:#211e19;color:#fff1d9;border:1px solid #b89c64;padding:18px;border-radius:12px;font:15px/1.5 system-ui">
  <span></span> <a id="tentarGrafico">Abrir em modo leve</a>
 </div>
@@ -86,13 +86,13 @@ document.getElementById('c').addEventListener('webglcontextlost',e=>{
  e.preventDefault();avisarFalha('O navegador interrompeu os gráficos 3D.');
 });
 </script>
-<script src="corpo.js?v=teto1"></script>
-<script src="malha.js?v=teto1"></script>
-<script src="render.js?v=teto1"></script>
+<script src="corpo.js?v=comando1"></script>
+<script src="malha.js?v=comando1"></script>
+<script src="render.js?v=comando1"></script>
 <script>
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
-const W=new Worker('caixa-worker.js?v=teto1');
+const W=new Worker('caixa-worker.js?v=comando1');
 W.addEventListener('error',()=>avisarFalha('A simulação foi interrompida.'));
 // padrão escolhido pelo Fabricio (18/12): vermelhos só adaga, azuis só espada, sem armadura
 const P={porFileira:22,fileiras:5,col0:22,col1:22,fil0:5,fil1:5,espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disciplina:.65,empurra:1,lama:.25,flechas:0,arqueiros:0};
@@ -129,7 +129,7 @@ let S=null,novo=false;
 const fila=[];let deveAck=false;
 function pedeOutro(){if(deveAck&&fila.length<2){deveAck=false;W.postMessage({ack:1})}}
 function recomeca(){sangueLimpa();fila.length=0;pedeOutro()}
-</script><script src="painel.js?v=teto1"></script><script>
+</script><script src="painel.js?v=comando1"></script><script>
 'use strict';
 let inicial=true,ultimaVista='';
 W.onmessage=e=>{const m=e.data;if(m.medido){console.log('medir()',m.medido);return}fila.push(m);deveAck=true;pedeOutro()};
@@ -184,6 +184,6 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  fr++;if(ft>.5){fps=fr/ft;fr=ft=0;hud.textContent=`FPS ${fps.toFixed(0)}   ${medeTexto()}   `+(S?S.hud:'')}
  requestAnimationFrame(loop)}
 resize();cam.zoom=7;cam.x=0;cam.z=0;requestAnimationFrame(loop);
-</script><script src="jogador.js?v=5"></script><script src="grupo.js?v=1"></script><button id="ui" title="mostrar/esconder painéis">☰</button>
+</script><script src="jogador.js?v=5"></script><script src="grupo.js?v=2"></script><button id="ui" title="mostrar/esconder painéis">☰</button>
 <script>{const b=document.getElementById('ui'),t=()=>document.body.classList.toggle('oculto');b.onclick=t;document.body.classList.add('oculto')}</script>
 <script src="visual.js?v=neutro1"></script></body></html>
