@@ -121,7 +121,7 @@ function bake(P){
    const y1=nrm(sub(Hp,K)),z1=ortho(fwd,y1,[0,0,1]),y2=nrm(sub(K,A)),z2=ortho(fwd,y2,[0,0,1]);
    return[M4.B(crs(y1,z1),y1,z1,Hp),M4.B(crs(y2,z2),y2,z2,K),A]}
   s=clampR(s,ROM.hipMin,ROM.hipMax);k=clampR(k,0,ROM.kneeMax);
-  const th=M4.mul(pel,M4.mul(M4.T(sx,-.02,0),M4.RX(-s))),sh=M4.mul(th,M4.mul(M4.T(0,-.45,0),M4.RX(k)));const A=M4.p(sh,[0,-LS,0]);
+  const th=M4.mul(pel,M4.mul(M4.T(sx,-.02,0),M4.RX(-s))),sh=M4.mul(th,M4.mul(M4.T(0,-LC,0),M4.RX(k)));const A=M4.p(sh,[0,-LS,0]);
   if(P.piso!=null&&A[1]<P.piso+.07){
    A[1]=P.piso+.07;
    const [K,H]=ik2(Hp,A,fwd,LC,LS,minPerna);

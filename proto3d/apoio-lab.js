@@ -46,3 +46,9 @@ function foraDaBase(M,c){
  }
  return dentro?0:min;
 }
+
+// Inspeção de silhueta, com a base do cabo e os calcanhares no plano y=0.
+function poseInspecao(){
+ return pose({py:.054,rk:0,lk:0,gb:[-.38,1.18,.30],db:[0,1,0],
+  eb:[-1,0,0],mao:1.015,hLb:[.325,.94,.09],fpR:0,fpL:0});
+}

@@ -9,7 +9,7 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 - [x] 03. Laboratório. Esqueleto e ângulos disponíveis. Centro de massa corporal estimado, contato da sola, trajetória da ponta e desvio das mãos disponíveis. Validado em duelo de achas no plano horizontal. Os três golpes usam CLIPS em ciclos de 2 s, sem oponente. O traço laranja mostra os últimos 0,42 s. Antes e após comparam o esqueleto original e a pose visual final.
 
 ## M2 • Um corpo convincente
-- [ ] 04. Conferir proporções e pivôs de frente, lado e costas com as referências de 1415.
+- [x] 04. Conferir proporções e pivôs de frente, lado e costas com as referências de 1415.
 - [ ] 05. Testar limites combinados de escápula, ombro, cotovelo e punho. Detectar inversões quadro a quadro.
 - [ ] 06. Modelar força, fadiga, torque e inércia pela distribuição de massa do conjunto corpo e arma.
 - [ ] 07. Coordenar olhar, tronco, transferência de peso e recuperação da guarda.
@@ -60,3 +60,27 @@ Abrir [duelo de achas](locomocao.html?lab=1&modo=duelo). Tocar em Inglês ou Fra
 O teste em ferramentas/duelo.cjs executa duas vezes 12 segundos de combate. Verifica repetibilidade, matrizes, ângulos, contato dos pés no plano, desvio da pegada abaixo de 1 mm e distância à base em exemplos conhecidos. O traço da ponta usa coordenadas do campo.
 
 A base é a envoltória dos contatos aproximados de calcanhar e ponta. A projeção do centro corporal exclui armas, armadura e apoio das mãos. Sair da base durante um passo ou golpe é possível. O indicador ajuda a localizar quadros para revisão e não comprova desequilíbrio. Na etapa 04, conferir proporções e pivôs antes de ajustar limites articulares.
+
+## 04 • Proporções e pivôs
+
+Abrir a inspeção do [inglês](locomocao.html?modo=ingles) e do [francês](locomocao.html?modo=frances). Alternar frente, perfil e costas com e sem o esqueleto. Ambos usam o mesmo corpo. A mão direita segura a acha vertical e a esquerda fica livre. A pose de inspeção nivela os calcanhares, sem alterar a altura das passadas no combate.
+
+As referências frontais de Agincourt permitem estimar proporções pela altura da sola ao topo do elmo. Os centros das articulações ficam escondidos pela armadura. As medidas abaixo são aproximações visuais, sem escala humana absoluta.
+
+| Marco | Referências | Pose de inspeção |
+|---|---|---|
+| Joelho acima do chão | 26–28% | 28,0% |
+| Ombro acima do chão | 74–77% | 77,4% |
+| Separação dos tornozelos | 15–17% | 10,5% |
+| Largura do elmo | 11–13% | 12,5% |
+
+- Cabeça e tronco. O perfil do visor e a gola são simplificados. A sobreveste termina mais baixa no modelo. Rever a silhueta na etapa 18.
+- Braços e ombros. O ombro está no limite alto da estimativa. O cotovelo da arma fica mais elevado que na referência. Conferir a cadeia clavícula–ombro–cotovelo antes de deslocar o pivô.
+- Pernas e pés. Os quadris têm pivôs separados. A base estreita na pose reta pede avaliar a abertura das pernas em guarda na etapa 07. Não deduzir a largura da pelve pela distância entre os pés.
+- Armas e materiais. Conferidos cabo, pegada e inclinação da bainha no perfil. A lâmina, as placas e os símbolos de cada lado continuam simplificados para revisão na etapa 18.
+
+Repetir com node ferramentas/anatomia.cjs. O teste verifica os dois lados, segmentos, contato no chão e posição da mão na haste. A altura de 1,904 m inclui o elmo. Os limites do teste detectam regressões deste modelo e não representam limites médicos.
+
+### Retomada após 04
+
+Seguir a primeira etapa aberta da lista acima. Para 05, medir o giro de cada articulação no referencial do segmento anterior durante os três golpes e o duelo. Registrar quadro, lado e posição nas inversões. Conferir pegada e colisões antes e depois. Deixar a etapa 16 reservada até o autor retomá-la.

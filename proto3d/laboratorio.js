@@ -53,9 +53,11 @@ const laboratorio=(()=>{
   }
   else trilha=[];
   linha([ponto(1),ponto(2),ponto(13),ponto(14),ponto(3,.13)],'#fff5da');
+  linha([ponto(8),ponto(1),ponto(10)],"#fff5da");
+  linha([ponto(15),ponto(13,.2),ponto(16)],"#fff5da");
   for(const [b,cor] of [[4,'#62e3f2'],[6,'#ffbc63']]){
-   linha([ponto(13,.2),ponto(b),ponto(b+1),ponto(b+1,-LB)],cor);
-   linha([ponto(1),ponto(b+4),ponto(b+5),ponto(b+5,-LS)],cor);
+   linha([ponto(b===4?15:16),ponto(b),ponto(b+1),ponto(b+1,-LB)],cor);
+   linha([ponto(b+4),ponto(b+5),ponto(b+5,-LS)],cor);
    // Contato geométrico da sola com o plano do chão, tolerância de 2 cm.
    const sola=[[-.084,-.06],[-.081,.19]].map(([y,z])=>M4.p(M[b===4?17:18],[0,y,z]));
    const apoio=sola.filter(p=>p[1]<=.02);
