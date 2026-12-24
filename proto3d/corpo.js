@@ -284,6 +284,16 @@ function bake(P){
     T=[centro[0]+k*x,T[1],centro[2]+k*z];
    }
   }
+  // Ao cair, a rotação do tronco pode pôr a mão sobre o quadril.
+  // Contornar a bacia no plano do chão sem baixar a mão nem soltar a ferida.
+  if(P.noChao&&!tq){
+   const local=M4.p(M4.inv(pel),T);
+   const margem=.235*clampR((.32-Math.abs(local[2]))/.12,0,1)*clampR((.42-local[1])/.2,0,1);
+   if(margem>0&&local[0]*side<margem){
+    const k=(margem-local[0]*side)*side/(pel[0]**2+pel[2]**2+.01);
+    T=[T[0]+k*pel[0],T[1],T[2]+k*pel[2]];
+   }
+  }
   const axis=nrm(sub(T,S));
   // Oriente a dobra pelo lado externo quando a direção da mão coincide
   // com o polo. A projeção pura troca de sinal nessa singularidade.

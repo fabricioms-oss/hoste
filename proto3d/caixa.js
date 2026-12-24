@@ -126,9 +126,10 @@ function toB(m,p){const c=Math.cos(m.yaw),s=Math.sin(m.yaw),x=p[0]-m.x,z=p[2]-m.
 function shaft(m,az,el,ext,mao=m.mao||0){const[g,d]=wgeo(az,el,ext,m);return[toW(m,add(g,sc(d,W0-mao))),toW(m,add(g,sc(d,1.7-mao)))]}
 // distância entre segmentos (mesma conta de antes, sem criar vetores: é chamada milhões de vezes)
 function segDist(p1,q1,p2,q2){return segDist6(p1[0],p1[1],p1[2],q1[0],q1[1],q1[2],p2[0],p2[1],p2[2],q2[0],q2[1],q2[2])}
-function segDist6(p1x,p1y,p1z,q1x,q1y,q1z,p2x,p2y,p2z,q2x,q2y,q2z){const d1x=q1x-p1x,d1y=q1y-p1y,d1z=q1z-p1z,d2x=q2x-p2x,d2y=q2y-p2y,d2z=q2z-p2z,rx=p1x-p2x,ry=p1y-p2y,rz=p1z-p2z;
+function segDist6(p1x,p1y,p1z,q1x,q1y,q1z,p2x,p2y,p2z,q2x,q2y,q2z,contato){const d1x=q1x-p1x,d1y=q1y-p1y,d1z=q1z-p1z,d2x=q2x-p2x,d2y=q2y-p2y,d2z=q2z-p2z,rx=p1x-p2x,ry=p1y-p2y,rz=p1z-p2z;
  const a=d1x*d1x+d1y*d1y+d1z*d1z,e=d2x*d2x+d2y*d2y+d2z*d2z,f=d2x*rx+d2y*ry+d2z*rz,c=d1x*rx+d1y*ry+d1z*rz,b=d1x*d2x+d1y*d2y+d1z*d2z,den=a*e-b*b;
  let s=den>1e-9?Math.min(1,Math.max(0,(b*f-c*e)/den)):0,t=(b*s+f)/e;if(t<0){t=0;s=Math.min(1,Math.max(0,-c/a))}else if(t>1){t=1;s=Math.min(1,Math.max(0,(b-c)/a))}
+ if(contato)contato.u=s;
  return hyp(p1x+d1x*s-(p2x+d2x*t),p1y+d1y*s-(p2y+d2y*t),p1z+d1z*s-(p2z+d2z*t))}
 // segmento contra o eixo vertical de um homem (0 a 1,8 m)
 function segEixo(a,b,o){return segDist6(a[0],a[1],a[2],b[0],b[1],b[2],o.x,0,o.z,o.x,1.8,o.z)}
@@ -193,7 +194,11 @@ function colide(m,az,el,ext,mao=m.mao||0,gx){const[g,d]=gx?wgeo(az,el,ext,{g:gx}
  if(a[1]<.03||b[1]<.03)return{tipo:'chao',r:a[1]<b[1]?W0:W1,p:a[1]<b[1]?a:b};
  for(const r of PROP_R){if(r<0&&m.mataModo==='pe')continue;const p=pt(r);if(dentroCorpo(m,p,r<0?-.08:-.02,false))return{tipo:"proprio",r,p}}   // o pé do cabo passa colado à barriga/quadril com a mão de trás: só trava se entra fundo
  const mx=(a[0]+b[0])/2,mz=(a[2]+b[2])/2;
- for(const o of m.nbw){if(Math.abs(o.x-mx)>1.4||Math.abs(o.z-mz)>1.4)continue;if(o.down&&o.fall>=1){const[c0,c1]=caidoSeg(o);if(segDist(a,b,c0,c1)<.23)return{tipo:'caido',o,r:1,p:b};continue}
+ for(const o of m.nbw){if(Math.abs(o.x-mx)>1.4||Math.abs(o.z-mz)>1.4)continue;if(o.down&&o.fall>=1){const[c0,c1]=caidoSeg(o);const contato={};
+   if(segDist6(...a,...b,...c0,...c1,contato)<.23){
+    const r=W0+(W1-W0)*contato.u;
+    return{tipo:'caido',o,r,p:pt(r)}
+   }continue}
   if(o.down&&o.fall>.5)continue;
   if(segEixo(a,b,o)>(o.esc?.95:.75))continue;
   const t=segCorpo(o,a,b,.035,true);if(t>=0){const r=W0+(W1-W0)*t;return{tipo:'corpo',o,r,p:pt(r),b:ossoHit}}}
