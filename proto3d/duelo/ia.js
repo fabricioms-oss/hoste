@@ -33,13 +33,13 @@ function miraArco(h,g,al,mF,t){
  // plano: contém a passagem (via) e a direção do alvo vista de onde as mãos vão bater; a cabeça passa pelo alvo e segue .7 rad
  const dT=nrm(sub(al,mF));let n=V.cross(g.via,dT);if(len(n)<.1)n=V.cross(g.prep.a,dT);n=nrm(n);
  let p=sub(g.prep.a,sc(n,dot(g.prep.a,n)));p=len(p)<.1?g.via:nrm(p);
- const ang=(a,b)=>Math.atan2(dot(V.cross(a,b),n),dot(a,b)),a1=ang(p,g.via),a2=ang(g.via,dT),tot=Math.abs(a1+a2)>.2?a1+a2+.7*Math.sign(a1+a2):a1+a2;
+ const ang=(a,b)=>Math.atan2(dot(V.cross(a,b),n),dot(a,b)),a1=ang(p,g.via),a2=ang(g.via,dT),tot=Math.abs(a1+a2)>.2?a1+a2+(h.arma.tipo==='acha'?.35:.7)*Math.sign(a1+a2):a1+a2;
  const q=q4(h.arma.b.rotation()),y=Q.rot(Q.yaw(-h.yawC),Q.rot(q,[0,1,0])),yp=sub(y,sc(n,dot(y,n))),sg=Math.sign(tot)||1;
- const sw=Math.max(0,ang(p,yp)*sg),u0=Math.min(1,t/.36),u=Math.max(Math.min(1,sw/Math.abs(tot)),u0*u0*(3-2*u0));   // as mãos levam a cabeça: vão no tempo delas
+ const sw=Math.max(-1.5,ang(p,yp)*sg),u0=Math.min(1,t/.36),u=Math.max(Math.min(1,Math.max(0,sw)/Math.abs(tot)),u0*u0*(3-2*u0));   // sw < 0: a arma ficou mais atrás que a armação pedida; a mira parte de onde ela está   // as mãos levam a cabeça: vão no tempo delas
  // as mãos acompanham o arco: sobem/abrem até a passagem (braços longos = raio grande) e só então puxam para baixo
  const mv=add(sc(add(g.prep.m,mF),.5),sc(nrm(g.via),.28)),m=u<.45?add(sc(g.prep.m,1-u/.45),sc(mv,u/.45)):add(sc(mv,1-(u-.45)/.55),sc(mF,(u-.45)/.55));
  // fora do plano (o braço torce a arma para o lado): a mira corrige a mais, como o punho que endireita o golpe
- const c=rotEixo(p,n,sg*Math.min(Math.abs(tot),sw+.9));
+ const c=rotEixo(p,n,sg*Math.min(Math.abs(tot),sw+(h.arma.tipo==='acha'?1.6:.9)));
  return{mira:nrm(sub(c,sc(n,dot(y,n)))),m}}
 // acha: haste longa (mãos no meio, ~1,2 kg na ponta a 0,7 m da mão da frente): armação menos às costas, cabeça mais alta
 const ACHA={};function paraAcha(g){if(!g.via)return g;if(ACHA[g.nome])return ACHA[g.nome];const k=.5;

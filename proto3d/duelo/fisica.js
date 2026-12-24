@@ -81,7 +81,13 @@ export async function criarMundo(RAPIER,{tam=30}={}){
  const world=new RAPIER.World({x:0,y:-9.81,z:0});world.timestep=1/240;world.numSolverIterations=8;
  const chao=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
  const chaoC=world.createCollider(RAPIER.ColliderDesc.cuboid(tam,.1,tam).setTranslation(0,-.1,0).setFriction(.9),chao);
- return{chaoC,RAPIER,world,homens:[],fila:new RAPIER.EventQueue(true),t:0,eventos:[],porColisor:new Map(),chaoH:chao.handle};
+ const M={chaoC,RAPIER,world,homens:[],fila:new RAPIER.EventQueue(true),t:0,eventos:[],porColisor:new Map(),chaoH:chao.handle};
+ // acha e malho não batem nos próprios antebraços e mãos: a haste passa colada a eles na pegada (as cápsulas do antebraço
+ // ocupam o lugar dos dedos); sem isso a acha armada às costas ficava presa no antebraço e não vinha. Tronco, cabeça e
+ // pernas continuam batendo: a arma não atravessa o próprio corpo.
+ const PEGA={anteD:1,anteE:1,maoD:1,maoE:1};
+ M.hooks={filterContactPair:(c1,c2)=>{const A=M.porColisor.get(c1),B=M.porColisor.get(c2);if(A&&B&&A.h===B.h&&(A.arma&&PEGA[B.seg]||B.arma&&PEGA[A.seg]))return 0;return 1},filterIntersectionPair:()=>true};
+ return M;
 }
 
 // grupos de colisão (membro << 16 | com quem colide): o corpo não colide com o grupo 4 (haste de quem é da caixa, que só
@@ -123,7 +129,7 @@ export function darArma(M,h,tipo){const R=M.RAPIER,w=M.world,A=ARMAS[tipo];
 function corpoArma(M,h,A,tipo,base,qa){const R=M.RAPIER,w=M.world;
  const b=w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...base).setRotation(o4(qa)).setCcdEnabled(true).setAngularDamping(.2).setLinearDamping(.02).setCanSleep(false));
  const massaCol=A.col.map(c=>c.gume||c.cabeca?3:1),tot=massaCol.reduce((a,b)=>a+b,0);
- const cols=A.col.map((c,i)=>{const d=colisorDe(R,c.f).setTranslation(0,c.y,0).setMass(A.m*massaCol[i]/tot).setCollisionGroups(h.gArma||G_ARMA).setFriction(.35).setRestitution(.05).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS);
+ const cols=A.col.map((c,i)=>{const d=colisorDe(R,c.f).setTranslation(0,c.y,0).setMass(A.m*massaCol[i]/tot).setCollisionGroups(h.gArma||G_ARMA).setActiveHooks(tipo==='acha'||tipo==='malho'?R.ActiveHooks.FILTER_CONTACT_PAIRS:0).setFriction(.35).setRestitution(.05).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS);
   const cc=w.createCollider(d,b);M.porColisor.set(cc.handle,{h,arma:true,parte:c});return cc});
  h.arma={tipo,A,b,cols,juntas:[]};h._m=0;
  // pegada: mão direita na pegada da frente (fixa), mão esquerda na de trás (esférica: o punho gira)
@@ -325,7 +331,7 @@ export function passo(M,dtQuadro,sub=6){const dt=dtQuadro/sub;M.world.timestep=d
   // (só da arma: o segmento atingido é lido depois do passo, quando houver contato; num passo de 1/360 s ele quase não muda
   // de velocidade, e ler os 16 segmentos de cada homem a cada subpasso custava um terço da física)
   for(const h of M.homens){if(!h.vAntes)h.vAntes=new Map();if(h.arma)h.vAntes.set('arma',[v3(h.arma.b.linvel()),v3(h.arma.b.angvel()),v3(h.arma.b.worldCom())])}
-  M.world.step(M.fila);M.t+=dt;
+  M.world.step(M.fila,M.hooks);M.t+=dt;
   M.fila.drainCollisionEvents((h1,h2,comecou)=>{if(!comecou)return;contato(M,h1,h2)});
  }}
 function velPonto(vs,p){return add(vs[0],cross(vs[1],sub(p,vs[2])))}
