@@ -188,7 +188,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012)
  idUI('copiar').onclick=()=>{if(grupos[0].validar())grupos[1].definir(grupos[0].ler())};
  function aplicar(composicao){
   for(const k of ['arqueiros','flechas'])idUI('s_'+k).disabled=!!composicao;
-  sangueLimpa();W.postMessage({P:{composicao},reset:true});
+  recomeca();W.postMessage({P:{composicao},reset:true});
   idUI('situacao').textContent=composicao?'Composição fixa ativa':'Padrão ativo';
  }
  idUI('aplicar').onclick=()=>{
