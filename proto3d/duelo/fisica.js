@@ -65,7 +65,30 @@ const MUSC={ventre:[260,40,1],peito:[220,40,1],cabeca:[40,30,1],bracoD:[90,40,1]
 const ISUB={};{const filhos={};for(const n of Object.keys(SEG)){const p=SEG[n].pai;if(p)(filhos[p]=filhos[p]||[]).push(n)}
  const desc=n=>[n,...(filhos[n]||[]).flatMap(desc)];
  for(const n of Object.keys(SEG)){if(!SEG[n].pai)continue;let I=0;for(const d of desc(n)){const s=SEG[d],r=len(sub(s.p,SEG[n].j));I+=s.m*(r*r+.01)}ISUB[n]=I}}
-function inerciaJunta(h,n){let I=ISUB[n];const a=h.arma;if(a&&/^(braco|ante|mao)/.test(n)){const l=n.slice(-1);if(temMao(h,l)){const d=n.startsWith('braco')?.56:n.startsWith('ante')?.28:0,ig=a.A.m*(a.A.cm-a.A.peg[1])**2+a.A.m*a.A.L*a.A.L/12;I+=(a.A.m*d*d+ig)*(temMao(h,'E')?.5:1)}}if(h.escudo&&(n==='bracoE'||n==='anteE'))I+=ESCUDO_KG*(n==='bracoE'?.16:.04)+.3;return I}
+// Aproximação transversal em kg m² pelo eixo paralelo. A massa de cada
+// peça é a mesma atribuída aos colisores na criação da arma.
+export function distribuicao(A,pesos,total){
+ let centro=0,I=0;
+ for(let i=0;i<A.col.length;i++)centro+=pesos[i]*A.col[i].y/total;
+ for(let i=0;i<A.col.length;i++){
+  const c=A.col[i],meia=c.f[0]==='b'?c.f[2]:c.f[1];
+  I+=A.m*pesos[i]/total*((c.y-centro)**2+meia**2/3);
+ }
+ return {centro,I};
+}
+export function inerciaJunta(h,n){
+ let I=ISUB[n];const a=h.arma;
+ if(a&&/^(braco|ante|mao)/.test(n)){
+  const junta=a.juntas.find(j=>j.lado===n.slice(-1));
+  if(junta){
+   const d=n.startsWith('braco')?.56:n.startsWith('ante')?.28:0;
+   const ig=a.distrib.I+a.A.m*(a.distrib.centro-junta.y)**2;
+   I+=(a.A.m*d*d+ig)/a.juntas.length;
+  }
+ }
+ if(h.escudo&&(n==='bracoE'||n==='anteE'))I+=ESCUDO_KG*(n==='bracoE'?.16:.04)+.3;
+ return I;
+}
 const DOB={anteD:[0,2.5],anteE:[0,2.5],pernaD:[0,2.4],pernaE:[0,2.4]};   // +Z local do osso aponta para o cotovelo/joelho: dobrar é girar + em X   // cotovelo e joelho só dobram para um lado
 
 // armas (massa, comprimento, pontos de pegada a partir do pomo/conto, colisores)
@@ -150,7 +173,7 @@ function corpoArma(M,h,A,tipo,base,qa,solta){const R=M.RAPIER,w=M.world;
  const massaCol=A.col.map(c=>c.peso||(c.gume||c.cabeca?3:1)),tot=massaCol.reduce((a,b)=>a+b,0);
  const cols=A.col.map((c,i)=>{const d=colisorDe(R,c.f).setTranslation(0,c.y,0).setMass(A.m*massaCol[i]/tot).setCollisionGroups(h.gArma||G_ARMA).setActiveHooks(tipo==='acha'||tipo==='malho'||tipo==='lanca'?R.ActiveHooks.FILTER_CONTACT_PAIRS:0).setFriction(.35).setRestitution(.05).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS);
   const cc=w.createCollider(d,b);M.porColisor.set(cc.handle,{h,arma:true,parte:c});return cc});
- h.arma={tipo,A,b,cols,juntas:[]};h._m=0;
+ h.arma={tipo,A,b,cols,juntas:[],distrib:distribuicao(A,massaCol,tot)};h._m=0;
  // pegada: mão direita na pegada da frente (fixa), mão esquerda na de trás (esférica: o punho gira)
  pegar(M,h,'D',A.peg[1]);if(!A.uma&&!solta)pegar(M,h,'E',A.peg[0]);h.pegE=A.peg[0];h.pegY=null;h.curta=false}
 // arma que já está numa pose (vinda do desenho): as mãos vão até as pegadas e prendem
@@ -199,7 +222,7 @@ const EIXOS=[3,4,5],PESO=/^(braco|ante|mao|ventre|peito|cabeca)/;   // juntas qu
 // (por aceleração o Rapier só enxerga os dois corpos da junta: o ventre não aguentava peito, cabeça e braços, e a coluna dobrava)
 function musculo(h,n,qDes,dt,k=1,ang=null){const s=SEG[n],j=h.j[n],p=h.b[s.pai],[tmax,w,z]=MUSC[n];
  const pedido=Q.mul(Q.conj(q4(p.rotation())),qDes);
- const rel=s.dob?pedido:limiteJunta(n,pedido)||pedido,e=Q.log(rel),f=forcaDe(h,n)*k,ww=w*Math.sqrt(f),I=PESO.test(n)?inerciaJunta(h,n):1,kp=I*ww*ww,kd=I*2*z*ww;let T=tmax*f;
+ const rel=n.startsWith('braco')||n.startsWith('mao')?limiteJunta(n,pedido)||pedido:pedido,e=Q.log(rel),f=forcaDe(h,n)*k,ww=w*Math.sqrt(f),I=PESO.test(n)?inerciaJunta(h,n):1,kp=I*ww*ww,kd=I*2*z*ww;let T=tmax*f;
  // punho: força × velocidade (Hill). Girando a mão para o alvo, o torque cai com a velocidade do giro (≈ 70 rad/s é o
  // máximo de um punho); freando, vale o torque todo. Sem isso a adaga leve gira a mais de 100 rad/s.
  if(n[0]==='m'){const wr=sub(v3(h.b[n].angvel()),v3(p.angvel())),ew=Q.rot(q4(p.rotation()),e);if(dot(wr,ew)>0)T*=Math.max(.3,1-len(wr)/70)}
@@ -239,7 +262,16 @@ export function controlar(M,h,dt){
   if(h.caido<=0){if(h.consc<.25)h.caido=1;else{h.equil=.7;h.levanta=1.6;for(const l of['D','E']){const p=v3(b['pe'+l].translation());Object.assign(h.pes[l],{planta:true,p:[p[0],0,p[2]]})}}}return}
  // as pernas não aguentam (quadril baixo por 0,4 s sem estar se levantando): caiu, não fica agachado flutuando
  h.baixo=pp[1]<.62&&!(h.levanta>0)?(h.baixo||0)+dt:0;if(h.baixo>.4)h.equil=-.01;
- h.equil=Math.min(1,h.equil+dt*.5);h.folego=Math.min(1,h.folego+dt*.04);
+ h.equil=Math.min(1,h.equil+dt*.5);// Sustentar a arma na horizontal exige torque mesmo em guarda.
+ const a=h.arma;
+ let custo=0;
+ if(a&&a.juntas.length){
+  const eixo=Q.rot(q4(a.b.rotation()),[0,1,0]);
+  const apoio=a.juntas.reduce((s,j)=>s+j.y,0)/a.juntas.length;
+  const torque=a.A.m*9.81*Math.abs(a.distrib.centro-apoio)*Math.hypot(eixo[0],eixo[2]);
+  custo=Math.min(.05,.004*torque/a.juntas.length);
+ }
+ h.folego=Math.max(0,Math.min(1,h.folego+dt*(.04-custo)));
  // o rumo muda no ritmo dos pés (≈ 3 rad/s andando, mais devagar com pressa de golpe); girar de uma vez torce as pernas
  if(h.yawC==null)h.yawC=h.yaw;{const d=Math.atan2(Math.sin(h.quer.yaw-h.yawC),Math.cos(h.quer.yaw-h.yawC)),vm=3.2*dt;h.yawC+=Math.max(-vm,Math.min(vm,d))}
  const yaw=h.yawC,qy=Q.yaw(yaw),fw=Q.rot(qy,[0,0,1]),lado=Q.rot(qy,[1,0,0]);

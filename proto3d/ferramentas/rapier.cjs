@@ -12,12 +12,13 @@ const assert=require('node:assert/strict');
  }
  const M=await F.criarMundo(R);
  const h=F.criarHomem(M,{arma:'acha'});
+ const dupla=F.inerciaJunta(h,'bracoD');assert(h.arma.distrib.I>0);
  const pos=b=>F.v3(b.translation());
  let saltos=0,pico=0,ant={},erro=0,deslize=0,apoios=0;
  for(let i=0;i<180;i++){
   h.quer.vz=i<45?.8:0;
   h.quer.yaw=i<45?.3:0;
-  if(i===50)F.soltarMao(M,h,'E');
+  if(i===50){F.soltarMao(M,h,'E');assert(F.inerciaJunta(h,'bracoD')>dupla)}
   if(i===65){h.alvoMao=[.1,1.5,.35];h.mira=[0,.9,.4]}
   if(i===80){h.alvoMao=[-.1,1.12,.48];h.mira=[0,.1,1]}
   if(i===95)h.b.peito.applyImpulse({x:3,y:0,z:-4},true);
