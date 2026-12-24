@@ -2,7 +2,7 @@
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no repositório fica em js/; no artefato publicado, ao lado
-importScripts('fichas.js?v=sg4','corpo.js?v=sg4','caixa.js?v=sg4','medir.js','movimento.js');
+importScripts('fichas.js?v=dor1','corpo.js?v=dor1','caixa.js?v=ml2','medir.js','movimento.js?v=dor1');
 // corpo físico (duelo/ponte.js): quem está perto do soldado controlado ou do escolhido vira 15 segmentos com juntas e músculos
 let ponte=null;
 import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=6').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
