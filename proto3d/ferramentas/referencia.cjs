@@ -2,7 +2,7 @@
 const {spawnSync}=require('node:child_process');
 const path=require('node:path');
 const testes=`mecanica rigidez anatomia duelo cadeia rapier articulacoes autocolisao cotovelo limites esforco encaixe equilibrio apoios obstaculos
-locomocao marcha passadas movimento quedas transicao aparo reacao respiracao animo rastro volume reuniao
+locomocao marcha lateral passadas movimento quedas transicao aparo reacao respiracao animo rastro volume reuniao
 zoom visibilidade quadros reproduzir uniao fileiras composicao distancia espaco-coletivo alcance golpes decisoes`.split(/\s+/);
 const falhas=[];
 for(const nome of testes){

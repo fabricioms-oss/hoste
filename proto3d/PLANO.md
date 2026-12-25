@@ -19,7 +19,7 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 
 ## M3 • Um combatente que decide
 - [x] 11. Conferir volume sanguíneo individual, perda acumulada, rastros decrescentes e incapacidade.
-- [ ] 12. Diferenciar treino, disciplina, medo, raiva e fadiga pela postura e pelas decisões.
+- [x] 12. Diferenciar treino, disciplina, medo, raiva e fadiga pela postura e pelas decisões.
 - [ ] 13. Testar percepção, tempo de reação, alcance efetivo, esquiva e troca de arma. Reproduzir espada contra espada e acha contra faca. Verificar se há ataques possíveis, recuo só enquanto há ameaça e reaproximação sem empilhamento.
 
 ## M4 • Uma batalha contínua
@@ -241,4 +241,25 @@ Corrigido também o braço que ficava esticado para o alto em quem caía de lado
 
 Interseções do braço nas 12 sementes: 21, das quais 16 em uma só batalha (semente 8), e 159 saltos de cotovelo. Na 12.1 eram 10 e 127, com outras trajetórias.
 
-Aberto: a mão direita que segura o braço esquerdo ferido ainda força o ombro. O teto da dobradiça desse caso em `limites.cjs` subiu de 4° para 6°, porque os duelos novos passam mais por ele. Faltam a marcha lateral e o recuo sob pressão, citados na primeira parte, e calibrar com fontes.
+Aberto: a mão direita que segura o braço esquerdo ferido ainda força o ombro. O teto da dobradiça desse caso em `limites.cjs` subiu de 4° para 6°, porque os duelos novos passam mais por ele. Falta calibrar com fontes.
+
+## 12 • Passo lateral e recuo, terceira parte
+
+Rodar `node ferramentas/lateral.cjs`. Mede passo lateral, de costas, na diagonal e recuo empurrado a 30, 60 e 120 Hz.
+
+- `passoSeguro`: cada pé pisa do seu lado do pé de apoio, a pelo menos 12 cm. De lado, um pé abre e o outro fecha.
+- Passos mais curtos e rápidos de lado e de costas. De costas a ponta do pé toca primeiro; de lado, o pé inteiro. A inclinação do tronco acompanha o sentido do passo.
+- Empurrado em ondas, o pé que pousou ainda atrás do outro sai de novo para ajustar.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Pernas cruzadas, andando de lado a 0,8 m/s | 42% do tempo | 0% |
+| Pernas cruzadas em batalha, só achas | 2,3% | 0,6% |
+| Pernas cruzadas em batalha, adaga contra espada | 1,4% | 0,5% |
+| Calcanhar primeiro ao andar de costas | 100% | 0% |
+
+Em batalha sobra cruzamento durante o golpe e o giro. Acima de 0,8 m/s de lado o corpo pede mais de 200 passos por minuto e a perna de apoio o segura; isso ocorre em 0,2% do tempo.
+
+Batalhas comuns, 12 por caso, antes e depois: só achas, mortos 19,8 ± 0,8 e 21,4; adaga contra espada sem armadura, caídos 29,9 ± 0,7 e 31,0 do lado da adaga, 14,9 ± 1,4 e 12,5 do lado da espada. Interseções do braço nas 12 sementes: 21 antes, 2 depois.
+
+Corrigido também o resgate: a distância da mão até a roupa (`m.pux.falta`) só era medida ao desenhar, e a mesma semente podia dar outra batalha conforme os quadros por segundo (1 de 16 sementes). Agora `arrastaAmigo` mede no próprio passo.
