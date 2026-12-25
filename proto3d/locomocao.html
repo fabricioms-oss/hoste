@@ -45,8 +45,8 @@ button{background:#ead1a0;color:#18160f;min-width:82px}
 <nav><select id="view" aria-label="Vista"><option value="1.57">Perfil</option><option value="0">Frente</option><option value="0.75">Diagonal</option><option value="topo">Superior</option><option value="3.14">Costas</option></select>
 <select id="speed" aria-label="Velocidade"><option value="1">Normal</option><option value=".5">½×</option><option value=".25">¼×</option></select>
 <button id="pause">Pausar</button><button id="step">+ Quadro</button></nav>
-<script src="corpo.js?v=decide12b"></script><script src="malha.js?v=decide12b"></script><script src="render.js?v=decide12b"></script>
-<script src="caixa.js?v=decide12b"></script><script src="movimento.js?v=decide12b"></script>
+<script src="corpo.js?v=medida14a"></script><script src="malha.js?v=medida14a"></script><script src="render.js?v=medida14a"></script>
+<script src="caixa.js?v=medida14a"></script><script src="movimento.js?v=medida14a"></script>
 <script src="../js/nomes.js"></script><script src="fichas.js"></script>
 <script src="apoio-lab.js?v=4"></script><script src="duelo.js"></script><script src="laboratorio.js?v=4"></script>
 <script>
@@ -196,7 +196,7 @@ function animar(now){
  anterior=now;requestAnimationFrame(animar);
 }
 const teste=new URLSearchParams(location.search).get('modo');
-if(['marcha','cautela','exausto','duelo','curva','frear','tropeco','queda','cansado'].includes(teste)){mode.value=teste;view.value=teste==='curva'?'0':'1.57';speed.value='.5'}
+if(['over','side','rise','marcha','cautela','exausto','duelo','curva','frear','tropeco','queda','cansado'].includes(teste)){mode.value=teste;view.value=teste==='curva'?'0':'1.57';speed.value='.5'}
 if(teste==="ingles"||teste==="frances"){mode.value=teste;view.value="0"}
 resize();iniciar();desenhar();requestAnimationFrame(animar);
 </script></html>

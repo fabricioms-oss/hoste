@@ -57,18 +57,31 @@ function pose(o){const p=poseNova();for(const k in o)p[k]=Array.isArray(o[k])?o[
 function lerpPose(a,b,u){const o={};for(const k in a){o[k]=Array.isArray(a[k])?a[k].map((x,i)=>x+(b[k][i]-x)*u):a[k]===undefined?b[k]:a[k]+(b[k]-a[k])*u}o.d=nrm(o.d);return o}
 function sample(keys,t){let i=0;while(i<keys.length-2&&t>keys[i+1][0])i++;const[t0,a]=keys[i],[t1,b]=keys[i+1];
  let u=Math.min(1,Math.max(0,(t-t0)/(t1-t0)));u=u*u*(3-2*u);return lerpPose(pose(a),pose(b),u)}
+// A mão de trás conduz junto ao flanco. O giro do tronco leva a cabeça
+// da acha além da linha do alvo sem esticar os dois braços em paralelo.
+const GUARDA_ACHA={g:[-.12,0,.3],gap:.38};
 const CLIPS={
- over:[[0,GUARD],[.3,{tp:-.15,ty:.1,g:[-.05,.5,.05],d:[0,.55,-.83],e:[0,1,.3]}],[.5,{tp:.15,g:[-.05,.45,.25],d:[0,.75,.65],e:[0,.3,1]}],
-  [.6,{tp:.35,g:[-.05,.25,.45],d:[0,.12,1],e:[0,-1,0]}],[.75,{tp:.4,g:[-.05,0,.4],d:[0,-.5,.86],e:[0,-1,-.3]}],[1,GUARD]],
- side:[[0,GUARD],[.3,{ty:-.6,g:[-.25,.3,.05],d:[-.8,.35,-.3],e:[.3,0,1]}],[.52,{ty:-.15,g:[-.12,.3,.35],d:[-.45,.15,.88],e:[1,0,.3]}],
-  [.62,{ty:.25,g:[-.05,.3,.4],d:[0,.12,1],e:[1,0,0]}],[.8,{ty:.6,g:[.1,.25,.3],d:[.85,.05,.4],e:[.4,0,-1]}],[1,GUARD]],
- rise:[[0,GUARD],[.3,{tp:.25,g:[-.15,-.2,.15],d:[0,-.55,.84],e:[0,1,0]}],[.52,{tp:.08,g:[-.08,.1,.35],d:[0,.1,1],e:[0,1,0]}],
-  [.62,{tp:0,g:[-.05,.25,.4],d:[0,.2,1],e:[0,1,0]}],[.78,{tp:-.1,g:[-.05,.4,.3],d:[0,.7,.7],e:[0,1,-.3]}],[1,GUARD]],
+ over:[[0,GUARDA_ACHA],[.3,{tp:-.15,ty:.1,gap:.32,g:[-.1,.5,.15],d:[0,.55,-.83],e:[0,1,.3]}],[.5,{tp:.15,gap:.32,g:[-.2,.37,.24],d:[0,.75,.65],e:[0,.3,1]}],
+  [.6,{tp:.35,gap:.32,g:[-.21,.12,.24],d:[0,.12,1],e:[0,-1,0]}],[.75,{tp:.26,gap:.32,g:[-.19,.09,.22],d:[0,-.23,.97],e:[0,-1,-.3]}],[1,GUARDA_ACHA]],
+ side:[[0,GUARDA_ACHA],[.3,{ty:-.6,gap:.32,g:[-.23,.26,.19],d:[-.52,.7,-.18],e:[.3,0,1]}],[.52,{ty:-.15,gap:.32,g:[-.18,.2,.28],d:[-.18,.4,.88],e:[1,0,.3]}],
+  [.62,{ty:.25,gap:.32,g:[-.19,.08,.24],d:[0,.12,1],e:[1,0,0]}],[.8,{ty:.8,gap:.32,g:[-.2,.13,.24],d:[.35,.32,.82],e:[.4,0,-1]}],[1,GUARDA_ACHA]],
+ rise:[[0,GUARDA_ACHA],[.3,{tp:.17,gap:.32,g:[-.18,-.03,.21],d:[0,-.28,.96],e:[0,1,0]}],[.52,{tp:.08,gap:.32,g:[-.22,.02,.23],d:[0,.1,1],e:[0,1,0]}],
+  [.62,{tp:0,gap:.32,g:[-.21,.16,.23],d:[0,.2,1],e:[0,1,0]}],[.78,{tp:-.1,gap:.32,g:[-.18,.34,.26],d:[0,.7,.7],e:[0,1,-.3]}],[1,GUARDA_ACHA]],
  fall:[[0,GUARD],[.22,{tp:-.3,hp:-.35,py:-.1,rs:.3,rk:.5,ls:-.1,lk:.35,g:[-.1,.3,.2],d:[.2,.9,.1]}],
   [.5,{rp:-.55,py:-.35,rs:.6,rk:1.2,ls:.5,lk:1.0,tp:-.2,hp:-.2,g:[-.15,.2,.1],d:[.3,.9,-.1]}],
   [.78,{rp:-1.3,ry:.08,py:-.2,rs:.4,rk:.6,ls:.2,lk:.6,tp:-.1,g:[-.22,.12,.03],d:[.1,1,0],e:[-1,0,0]}],
   [1,{rp:-1.5708,ry:.13,py:0,rs:.15,rk:.2,ls:-.1,lk:.35,tp:0,hp:.25,g:[-.26,.1,0],d:[0,1,0],e:[-1,0,0]}]],
 };
+// Ensaios da acha com base escalonada. O quadril carrega o apoio de
+// trás, começa a girar antes das mãos e freia sobre a perna da frente.
+for(const nome of ['over','side','rise']){
+ const carga=[0,-1,.25,1,.65,0];
+ CLIPS[nome]=CLIPS[nome].map(([t,p],i)=>{
+  const u=carga[i],giro=nome==='side'?.23:.1;
+  return [t,{...p,fR:[-.17,.07,-.24],fL:[.17,.07,.24],py:-.043-.03*Math.abs(u),
+   px:u*.043,pz:u*.085,pyaw:giro*u,ty:(p.ty||0)-giro*u*.6,np:-(p.tp||0)*.65}];
+ });
+}
 function ik(S,T,pole){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1));d=Math.min(LA+LB-1e-3,Math.max(.05,d));
  const ca=(LA*LA+d*d-LB*LB)/(2*LA*d),sa=Math.sqrt(Math.max(0,1-ca*ca));const p=ortho(pole,n,[0,-1,0]);
  const E=add(S,add(sc(n,LA*ca),sc(p,LA*sa)));const H=add(E,sc(nrm(sub(T,E)),LB));return[E,H]}
@@ -309,10 +322,10 @@ function bake(P){
    const q=M4.p(invTor,T);Tl[0]=q[0];Tl[1]=q[1];Tl[2]=q[2]}
   const hi=clampR((dot(sub(T,S0),up)+.05)/.45,0,1),back=clampR(-dot(sub(T,S0),fw)/.35,0,1);
   const recuo=side===P.ladoOmbro?(P.reacaoOmbro||0):0;
-  // Mão na haste que cruza o peito: a escápula avança (até 23°) e tira o braço de cima do peitoral.
-  const avanco=.4*solta*clampR((.04-side*Tl[0])/.22,0,1)*clampR(Tl[2]/.15,0,1);
-  const el=.42*hi+Math.abs(recuo)*.35,rt=.35*back+recuo-avanco;
-  const cl=M4.mulA(tor,M4.TR(side*.04,.2+(P.ombrosResp||0),0,M4.mulA(M4.RY(side*rt+(P.clavicula||0)),M4.RZ(side*el))));M[cb]=cl;
+  // Ao cruzar o peito, a escápula avança até 23° com a haste e 30° para amparar o outro braço.
+  const avanco=Math.max(.4*solta,tq&&tq.b>=4&&tq.b<=7?.52*tq.u:0)*clampR((.04-side*Tl[0])/.22,0,1)*clampR(Tl[2]/.15,0,1);
+  const el=.42*hi+Math.abs(recuo)*.35,rt=clampR(.35*back+recuo-avanco+side*(P.clavicula||0),-.60,.60);
+  const cl=M4.mulA(tor,M4.TR(side*.04,.2+(P.ombrosResp||0),0,M4.mulA(M4.RY(side*rt),M4.RZ(side*el))));M[cb]=cl;
   // cotovelo: com a mão baixa aponta para baixo e para trás; com a mão acima do ombro abre para o lado e sobe (como no golpe de cima real)
   // o cotovelo nunca aponta para dentro do corpo (abdução/adução horizontal do ombro): componente para fora mínima
   // mão que cruza para o outro lado do corpo (mão da frente na haste sobre o ombro oposto): o cotovelo vai para a frente

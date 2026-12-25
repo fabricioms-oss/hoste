@@ -307,7 +307,12 @@ function poseVisual(m,p,r,t){
   [M4.p(M[2],[0,.11,0]),m.down?.196:.16],[M[1].slice(12,15),.184]];
  const cabo=!m.down&&seguraHaste(q)?M[12].slice(4,7):null;
  m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes,!m.down,cabo),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes,!m.down,cabo)};
- if(q.toca)for(const t of q.toca)if(t.u>.5&&t.b>3&&t.b<8)seguraBraco(M,t);
+ if(q.toca)for(const t of q.toca)if(t.u>.5&&t.b>3&&t.b<8){
+  seguraBraco(M,t);
+  // O novo alvo da mão também precisa respeitar o plano de flexão.
+  const b=t.lado<0?4:6,k=b===4?'d':'e';
+  m.visual[k]=estabilizaBraco(M,b,ant&&ant[k],dt,volumes,!m.down,null);
+ }
  ajustarHaste(M,q);
  m.visual.cervical=recuoCervical(M,ant&&ant.cervical,dt,q.toca);
  return M;
