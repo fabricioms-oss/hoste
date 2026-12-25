@@ -20,10 +20,10 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 ## M3 • Um combatente que decide
 - [x] 11. Conferir volume sanguíneo individual, perda acumulada, rastros decrescentes e incapacidade.
 - [x] 12. Diferenciar treino, disciplina, medo, raiva e fadiga pela postura e pelas decisões.
-- [ ] 13. Testar percepção, tempo de reação, alcance efetivo, esquiva e troca de arma. Reproduzir espada contra espada e acha contra faca. Verificar se há ataques possíveis, recuo só enquanto há ameaça e reaproximação sem empilhamento.
+- [x] 13. Testar percepção, tempo de reação, alcance efetivo, esquiva e troca de arma. Reproduzir espada contra espada e acha contra faca. Verificar se há ataques possíveis, recuo só enquanto há ameaça e reaproximação sem empilhamento.
 
 ## M4 • Uma batalha contínua
-- [ ] 14. Validar pressão das fileiras, brechas, apoio com armas longas, fuga e obstáculos humanos.
+- [x] 14. Validar pressão das fileiras, brechas, apoio com armas longas, fuga e obstáculos humanos.
 - [ ] 15. Comparar simulação coletiva e detalhada com a mesma semente. Preservar identidade, ferimentos, autoria dos golpes e resultado ao alternar zoom.
 - [ ] 16. Reservado para depois, sob decisão do autor. Planos desenhados, ordens condicionais, mensageiros, voz, bandeiras, instrumentos e inspiração.
 - [ ] 17. Incluir inclinação, lama e tração nas decisões e nos apoios.
@@ -263,3 +263,25 @@ Em batalha sobra cruzamento durante o golpe e o giro. Acima de 0,8 m/s de lado o
 Batalhas comuns, 12 por caso, antes e depois: só achas, mortos 19,8 ± 0,8 e 21,4; adaga contra espada sem armadura, caídos 29,9 ± 0,7 e 31,0 do lado da adaga, 14,9 ± 1,4 e 12,5 do lado da espada. Interseções do braço nas 12 sementes: 21 antes, 2 depois.
 
 Corrigido também o resgate: a distância da mão até a roupa (`m.pux.falta`) só era medida ao desenhar, e a mesma semente podia dar outra batalha conforme os quadros por segundo (1 de 16 sementes). Agora `arrastaAmigo` mede no próprio passo.
+
+## 13 • Percepção, reflexo e alcance
+
+Integrado o main ab141ea (Claude 12.2, que inclui 12.1). A etapa 12 continua a cargo do Claude. A caixa agora verifica o rumo do olhar, o alvo da ação, o alcance da pegada e a continuidade do golpe antes de manter a defesa. A reação lateral a uma estocada depende de experiência e espaço. O aparo agendado perde validade se a ação do atacante mudar. O ângulo visual é uma aproximação horizontal, sem oclusão por outros combatentes. O duelo Rapier conserva a previsão própria por velocidade da lâmina.
+
+A espada favorece a ponta no limite e encurta a pegada de perto. O tempo de aperto conta também no confronto individual. A troca para adaga só ocorre quando permitida pelo equipamento e pelas opções da partida. Em composições exclusivas a arma continua fixa.
+
+Repetir com node ferramentas/combate.cjs e node ferramentas/distancia.cjs. Na semente 1415, 30 soldados, 15 segundos, espada contra espada teve 92 ações e 53 contatos, acha contra adaga teve 26 e 19, lança contra espada teve 97 e 29. Nenhum par selecionado ativo abaixo de 50 cm nos três ensaios. O teste de 100 espadachins em ferramentas/alcance.cjs teve 214 ações e 121 contatos. As contagens incluem todas as ações e contatos registrados na cena. O caso controlado verifica o início e cancelamento do aparo, saída lateral, fim do recuo e mudança para adaga.
+
+## 14 • Fileiras e revisão de técnicas
+
+A segunda fileira com lança em formação fechada pode considerar uma abertura lateral entre 32 e 50 cm do eixo de ataque. O golpe só é admitido após conferir a trajetória contra as caixas dos aliados em cinco posições. A previsão não garante que ninguém entre depois. Em ferramentas/combate.cjs há casos de pressão alta e baixa, substituição de um caído, passagem livre ou bloqueada e fuga. As ferramentas distancia, obstaculos e espaco-coletivo cobrem desvio, espaço e pilhas.
+
+Na cena de ferimento, a escápula acompanha o alcance da outra mão e o cotovelo volta a ser resolvido após o contato. Nas 12 sementes de ferramentas/autocolisao.cjs (1415 e 1 a 11 com --json), 3 interseções e 147 saltos de cotovelo acima de 20 cm em 172800 amostras. Em 12.2 eram 21 e 159 com outras trajetórias.
+
+No laboratório de acha, os apoios são escalonados e a carga passa de trás para frente. Em ferramentas/limites.cjs, amostras com excesso de antebraço e punho nos golpes de cima, lateral e ascendente passaram de 39,8%, 39,4% e 52,7% para 26,6%, 17% e 29%. Os limites de regressão ficaram mais estritos e as pontas precisam ficar acima do chão. Os ensaios são sequências controladas. Nos duelos simulados, o excesso no punho foi de 3,3% para 3,9%, com trajetórias distintas. Reavaliar o mesmo gesto nos dois modelos antes de atribuir a diferença à biomecânica. Há ainda correções de punho e trancos a tratar.
+
+Passaram 41 de 41 testes. Repetir com node ferramentas/referencia.cjs. Origem do Chromium regravada com 4 por fileira, duas fileiras, semente 1415. Verificar locomocao.html?modo=over, side, rise e duelo, além da batalha. Conferidos os três golpes e uma aproximação com espadas em Chromium. A próxima etapa do plano é 15, comparação entre escalas. A 16 continua reservada.
+
+### Retomada após unir 12.3, 13 e 14
+
+União da 12.3 com cd3b520, `?v=passo14`, 42 de 42 testes, origem do Chromium regravada. Contra cd3b520 sozinho, 12 batalhas por caso: só achas, mortos 21,7 ± 1,0 e 19,5 ± 0,8; adaga contra espada, mortos 14,8 ± 0,7 e 13,7 ± 1,0. Pernas cruzadas 1,6% e 0,4% nas achas, 1,5% e 0,6% na adaga contra espada. Interseções do braço nas 12 sementes: 8. Próximo: item 15.

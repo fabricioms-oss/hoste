@@ -24,7 +24,7 @@ function teste(assert,antes){
   a=mede([0,0,1],[0,1,0],[0,0,-1]);perto(a.plano,90);perto(a.giro,0);   // cotovelo para baixo
  }
  // Tetos um pouco acima do medido: pegam regressão, não aprovam o movimento.
- const TETO={over:{ombro:1,pronacao:40,inversoes:0},side:{ombro:1,pronacao:42,inversoes:0},rise:{ombro:1,pronacao:53,inversoes:0},
+ const TETO={over:{ombro:1,pronacao:30,inversoes:0},side:{ombro:1,pronacao:21,inversoes:0},rise:{ombro:1,pronacao:33,inversoes:0},
   duelo:{ombro:1,pronacao:6,inversoes:8},
   // Defeito conhecido, à parte para não esconder o golpe: sem a acha, a mão que segura o braço ferido do outro lado força o ombro.
   'sem acha':{ombro:30,pronacao:6,inversoes:5,dobradica:6}};
@@ -58,6 +58,7 @@ function teste(assert,antes){
   for(let i=0;i<=240;i++){
    const t=i/60,p=sample(CLIPS[nome],(t%2)/2),r=bake(p),fim=[5,7].map(b=>M4.p(r.M[b],[0,-LB,0]));
    const M=poseVisual(m,p,{mdl:r.mdl.slice()},t);
+   for(const y of [W0,1.4,W1])assert(M4.p(M[12],[0,y,0])[1]>.12,nome+" atingiu o solo");
    [5,7].forEach((b,k)=>perto(len(sub(M4.p(M[b],[0,-LB,0]),fim[k])),0));   // a correção não tira a mão do lugar
    registrar(nome,nome,M,M[12],t,1/60);
   }
