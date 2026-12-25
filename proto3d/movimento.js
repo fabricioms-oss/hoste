@@ -44,6 +44,8 @@ function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
    const [peito,r]=volumes[1];
    soma+=8*(invasao(S,e,peito,r-.014)+invasao(e,H,peito,r-.014));
   }
+  // A proximidade do corpo pesa mais que a preferência pelo polo anterior.
+  soma*=3;
   if(anterior){
    const d=len(sub(e,anterior));
    soma+=.025*Math.max(0,d-3.6*dt)**2+.45*Math.max(0,d-5*dt)**2;
@@ -91,7 +93,7 @@ function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
   const alvo=sub(anterior,meio);
   const perto=Math.atan2(dot(alvo,v),dot(alvo,u));
   const delta=Math.atan2(Math.sin(ang+perto),Math.cos(ang+perto));
-  const a=clampR(delta,-18*dt,18*dt)-ang;
+  const a=clampR(delta,-25*dt,25*dt)-ang;
   const candidato=custo(a)+.00008*(a-base)**2;
   if(candidato<valor){
    const e=add(meio,add(sc(u,Math.cos(a)),sc(v,Math.sin(a))));

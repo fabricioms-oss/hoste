@@ -112,3 +112,17 @@ Na revisão lateral do duelo, a câmera acompanha o centro dos lutadores e a lar
 Rodar `node ferramentas/volume.cjs` e `node ferramentas/rastro.cjs`. Conferidos 4, 5 e 6 litros a 30, 60 e 120 Hz. O jogo assume 5 L para 75 kg e usa a massa relativa quando definida. O jato imediato e a transferência à arma descontam da vítima. A arma carrega até 0,25 ml novos por contato com ferida externa. Boca e tecido usam parte das perdas interna e absorvida. Reiniciar limpa gotas. Rastros contínuos de arrasto no ensaio ficaram abaixo de 3,5 m. Conferidos nocaute com 59% e morte com 49% restantes. Os limiares e volumes são aproximações de jogo. A superfície pintada não mede litros.
 
 A referência Chromium da semente 1415 foi gravada novamente após o desvio do elmo e o novo consumo de sangue. Agora são 20 golpes, 12 acertos e 6 quedas em 257 passos. A reprodução confere nos três relógios. Nas 12 sementes finais, 70 interseções (31 tórax, 1 abdômen, 2 pelve, 36 cabeça) e 302 saltos de cotovelo. `node ferramentas/referencia.cjs` passou nos 34 testes. Continuar pela 12. A 16 segue reservada.
+
+## 11.5 • Refinamento de movimento e rigidez
+
+Revisão sobre fabb411. A arma inteira gira pelo arco curto entre retratos, em torno da pegada quando disponível. O corte de movimento por vértice separava ponta e cabo. A meia volta agora tem eixo definido também na transição entre simulações. No duelo lateral a espada media 1,23 m até a ponta e o corpo físico terminava em 1,085 m. O desenho agora lê as medidas do Rapier.
+
+A troca de pegada move o apoio usado pela pose e pela colisão. A mão livre contorna o punho, acompanha a guarda e precisa chegar perto do alvo antes de contar como agarrada com adaga. A soltura da acha registra os pulsos e inicia a queda no campo. A trajetória é aproximada, sem simular o repouso da arma em pilhas. Ajustados o desvio do elmo e o apoio lateral no chão. O Rapier reforça a solução sob carga e o desenho reconstrói o braço a partir das juntas ativas, conservando o comprimento dos segmentos.
+
+### Como repetir
+
+- Rodar `node ferramentas/referencia.cjs` (35 de 35) e `python3 ferramentas/rigidez.py` com Playwright e Chromium. Em 175 amostras WebGL de cinco armas, variação máxima de comprimento inferior a 0,001 mm. Conferidos os dois extremos e o meio de um intervalo com oito espadachins, além de pausa e avanço no duelo lateral. A referência da semente 1415 foi gravada novamente no Chromium após a nova física. Em 257 passos houve 19 golpes, 13 acertos e 5 quedas. A reprodução confere a 30, 60 e 120 Hz.
+- Rodar `node ferramentas/autocolisao.cjs N --json` com 1415 e 1 a 11. Em 172800 amostras, interseções passaram de 70 para 38 (tórax 24, abdômen 4, pelve 2, cabeça 8). Saltos de cotovelo acima de 20 cm passaram de 302 para 225. O abdômen piorou em duas ocorrências.
+- Rodar `FIS=1 node ferramentas/armas.cjs 9 1,2,3 4` e repetir com 4,5,6. Para comparar, passar como quarto parâmetro a pasta proto3d de fabb411. A ferramenta mede as juntas ativas separadamente da palma desenhada. O maior afastamento físico da direita nos seis ensaios passou de 10 para 5,4 cm. O tempo com a lâmina dentro de um corpo passou de 0,46% para 0,38% no primeiro grupo e de 1,14% para 0,82% no segundo. Houve quatro travessias sem ferimento no total. Os resultados dependem das sementes e do equipamento.
+
+Restam trancos, principalmente em impactos e quedas, e contatos entre aliados. Rever esses casos com o autor antes de encerrar o refinamento. Etapa 12 ainda aberta e 16 reservada.

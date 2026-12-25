@@ -31,8 +31,8 @@ Clique na tela para prender o mouse. Nada é animação: os músculos têm forç
 <script type="module">
 import * as THREE from 'three';
 import RAPIER from './vendor/rapier.mjs';
-import * as F from './fisica.js?v=mov11b';
-import * as IA from './ia.js?v=mov11b';
+import * as F from './fisica.js?v=rigidez1';
+import * as IA from './ia.js?v=rigidez1';
 const qs=new URLSearchParams(location.search);
 try{await RAPIER.init()}catch(e){document.getElementById('carrega').textContent='A física (WebAssembly) não abriu neste navegador: '+e.message;throw e}
 document.getElementById('carrega').remove();
@@ -69,8 +69,16 @@ function malhaHomem(cor){const pano=new THREE.MeshStandardMaterial({color:cor,ro
   add('coxa'+l,caps(.065,.37,calca));add('perna'+l,caps(.05,.40,calca));add('pe'+l,new THREE.Mesh(new THREE.BoxGeometry(.1,.08,.26),couro))}
  return g}
 function malhaArma(tipo){const o=new THREE.Group(),m=(geo,mat,y)=>{const x=new THREE.Mesh(geo,mat);x.position.y=y;x.castShadow=true;o.add(x);return x};
- if(tipo==='espada'){m(new THREE.CylinderGeometry(.016,.016,.27,10),couro,.135);m(new THREE.SphereGeometry(.03,12,10),aco,-.01);m(new THREE.BoxGeometry(.22,.022,.03),aco,.27);
-  m(new THREE.BoxGeometry(.044,.86,.007),aco,.7);const pt=m(new THREE.ConeGeometry(.031,.1,4),aco,1.18);pt.scale.set(1,1,.16);pt.rotation.y=Math.PI/4}
+ if(tipo==='espada'){
+  const A=F.ARMAS.espada,guarda=A.col.find(c=>c.guarda),gume=A.col.find(c=>c.gume);
+  const inicio=guarda.y+guarda.f[2],ponta=.10,fim=A.ponta-ponta;
+  m(new THREE.CylinderGeometry(.016,.016,guarda.y,10),couro,guarda.y/2);
+  m(new THREE.SphereGeometry(.03,12,10),aco,0);
+  m(new THREE.BoxGeometry(...guarda.f.slice(1).map(x=>2*x)),aco,guarda.y);
+  m(new THREE.BoxGeometry(2*gume.f[1],fim-inicio,2*gume.f[3]),aco,(inicio+fim)/2);
+  const pt=m(new THREE.ConeGeometry(Math.SQRT2*gume.f[1],ponta,4),aco,fim+ponta/2);
+  pt.geometry.rotateY(Math.PI/4);pt.scale.z=gume.f[3]/gume.f[1];
+ }
  else{m(new THREE.CylinderGeometry(.018,.018,1.75,10),madeira,.875);m(new THREE.BoxGeometry(.04,.2,.12),aco,1.63);m(new THREE.BoxGeometry(.03,.12,.04),aco,1.72);
   const bico=m(new THREE.BoxGeometry(.025,.14,.03),aco,1.6);bico.position.z=-.1;bico.rotation.x=.6}
  cena.add(o);return o}

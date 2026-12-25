@@ -1,7 +1,7 @@
 // node proto3d/ferramentas/referencia.cjs
 const {spawnSync}=require('node:child_process');
 const path=require('node:path');
-const testes=`mecanica anatomia duelo cadeia rapier articulacoes autocolisao cotovelo encaixe equilibrio apoios obstaculos
+const testes=`mecanica rigidez anatomia duelo cadeia rapier articulacoes autocolisao cotovelo encaixe equilibrio apoios obstaculos
 locomocao passadas movimento quedas transicao aparo reacao respiracao animo rastro volume reuniao
 zoom visibilidade quadros reproduzir uniao fileiras composicao distancia espaco-coletivo alcance`.split(/\s+/);
 const falhas=[];

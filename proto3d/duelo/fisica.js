@@ -173,7 +173,7 @@ function corpoArma(M,h,A,tipo,base,qa,solta){const R=M.RAPIER,w=M.world;
  const massaCol=A.col.map(c=>c.peso||(c.gume||c.cabeca?3:1)),tot=massaCol.reduce((a,b)=>a+b,0);
  const cols=A.col.map((c,i)=>{const d=colisorDe(R,c.f).setTranslation(0,c.y,0).setMass(A.m*massaCol[i]/tot).setCollisionGroups(h.gArma||G_ARMA).setActiveHooks(tipo==='acha'||tipo==='malho'||tipo==='lanca'?R.ActiveHooks.FILTER_CONTACT_PAIRS:0).setFriction(.35).setRestitution(.05).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS);
   const cc=w.createCollider(d,b);M.porColisor.set(cc.handle,{h,arma:true,parte:c});return cc});
- h.arma={tipo,A,b,cols,juntas:[],distrib:distribuicao(A,massaCol,tot)};h._m=0;
+ h.arma={tipo,A,b,cols,reforco:0,juntas:[],distrib:distribuicao(A,massaCol,tot)};h._m=0;
  // pegada: mão direita na pegada da frente (fixa), mão esquerda na de trás (esférica: o punho gira)
  pegar(M,h,'D',A.peg[1]);if(!A.uma&&!solta)pegar(M,h,'E',A.peg[0]);h.pegE=A.peg[0];h.pegY=null;h.curta=false}
 // arma que já está numa pose (vinda do desenho): as mãos vão até as pegadas e prendem
@@ -483,6 +483,21 @@ export function passo(M,dtQuadro,sub=6){const dt=dtQuadro/sub;M.world.timestep=d
   // de velocidade, e ler os 16 segmentos de cada homem a cada subpasso custava um terço da física)
   for(const h of M.homens){if(!h.vAntes)h.vAntes=new Map();if(h.arma)h.vAntes.set('arma',[v3(h.arma.b.linvel()),v3(h.arma.b.angvel()),v3(h.arma.b.worldCom())])}
   M.world.step(M.fila,M.hooks);M.t+=dt;
+  // Reforço local quando a junta da mão cede sob carga. Tirar o reforço
+  // somente depois de fechar a pegada evita alternância no contato.
+  for(const h of M.homens){
+   const a=h.arma;if(!a||!a.juntas.length)continue;
+   const p=v3(a.b.translation()),q=q4(a.b.rotation());
+   let erro=0;
+   for(const j of a.juntas){
+    const alvo=add(p,Q.rot(q,[0,j.y,0]));
+    erro=Math.max(erro,len(V.sub(v3(h.b['mao'+j.lado].translation()),alvo)));
+   }
+   // Com as mãos próximas o mesmo erro linear produz um giro maior.
+   const curta=a.A.peg[1]-a.A.peg[0]<.2;
+   const reforco=erro>(curta?.006:.008)?(curta?4:3):erro<.002?0:a.reforco;
+   if(reforco!==(a.reforco||0)){a.reforco=reforco;a.b.setAdditionalSolverIterations(reforco)}
+  }
   M.fila.drainCollisionEvents((h1,h2,comecou)=>{if(!comecou)return;contato(M,h1,h2)});
  }}
 function velPonto(vs,p){return add(vs[0],cross(vs[1],sub(p,vs[2])))}

@@ -1002,6 +1002,7 @@ function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.ch
   const roll=a.roll+wrap(p.roll-a.roll);
   p=mistura(a,p,u*u*(3-2*u));
   if(Number.isFinite(roll))p.roll=a.roll+(roll-a.roll)*u*u*(3-2*u)}
+ if(m.larga&&m.armaChao&&m.trans&&m.trans.t<m.trans.dur)Object.assign(p,armaNoChao(m));
  // perda de sangue: curva o tronco e cambaleia; a mão livre aperta a ferida que mais sangra
  if(!m.down&&m.sangue<.85){const fr=.85-m.sangue;p.tp=(p.tp||0)+fr*.9;p.ty=(p.ty||0)+Math.sin(simT*1.7+(m.idx||0))*fr*.6}
  poseToque(m,p);
@@ -1174,9 +1175,21 @@ function atualizaFerido(o){const f=o.ff,sg=Math.max(.3,Math.min(1,(o.sangue-.55)
  o.fBraco=Math.max(.15,1-.45*(f.bD+f.bE))*sg;o.fPerna=Math.max(.15,(1-.6*Math.max(f.pD,f.pE))*(1-.3*Math.min(f.pD,f.pE)))*sg}
 // ferida pequena coagula; artéria não
 function sangrar(m,dt){return sangrarF(m,dt)}
-// a acha cai no chão onde estava (o cabo deitado na direção em que apontava)
-function largar(o){const[g,d]=wgeo(o.az,o.el,o.ext,o),p=toW(o,g),c=Math.cos(o.yaw),s=Math.sin(o.yaw);let dx=c*d[0]+s*d[2],dz=-s*d[0]+c*d[2];const l=hyp(dx,dz)||1;
- o.armaChao={x:p[0],z:p[2],dx:dx/l,dz:dz/l};o.larga=true;o.seg=null;o.st='guarda';o.plan=null}
+// Soltar preserva a última posição da haste e das mãos. O corpo continua
+// seu movimento enquanto a arma cai no referencial do campo.
+function largar(o,poseAnterior){
+ const p=poseAnterior||poseDe(o),M=o.fisM||bake(p).M,A=M[12];
+ const base=toW(o,A.slice(12,15)),eixo=paraW(o,A.slice(4,7)),fio=paraW(o,A.slice(8,11));
+ const l=hyp(eixo[0],eixo[2]),dx=l>.05?eixo[0]/l:Math.sin(o.yaw),dz=l>.05?eixo[2]/l:Math.cos(o.yaw);
+ const centro=add(base,sc(eixo,.72));
+ o.armaChao={x:centro[0]-.72*dx,z:centro[2]-.72*dz,dx,dz,t:simT,centro,eixo,fio};
+ if(!poseAnterior&&!o.senta&&!o.ajoelha){
+  const local=M4.inv(M[13]);
+  o.trans={from:{...p,hR:M4.p(local,M4.p(M[5],[0,-LB,0])),hL:M4.p(local,M4.p(M[7],[0,-LB,0])),
+   hRb:null,hLb:null},t:0,dur:.28};
+ }
+ o.larga=true;o.seg=null;o.st='guarda';o.plan=null;
+}
 // queda: para onde o empurrão leva; quem desmaia desaba pelos joelhos, quem perde o apoio tomba duro
 function registrarPessoa(m,texto,outro){
  if(!m||!m.diario)return;
@@ -1197,7 +1210,7 @@ function cair(o,estilo,depois,m,lado){if(o.down)return;
  const antes=poseDe(o),ossos=bake(antes).M,local=M4.inv(ossos[13]);
  const tr={from:{...antes,hR:M4.p(local,M4.p(ossos[5],[0,-LB,0])),
   hL:M4.p(local,M4.p(ossos[7],[0,-LB,0])),hRb:null,hLb:null},t:0,dur:.24};
- o.senta=false;o.firme=null;if(o.mata){o.mata.matador=null;o.mata=null}o.ajoelha=false;if(o.sa&&o.sa.tipo==='lanca')largaLanca(o);if(o.esc)largaEscudo(o);o.sa=null;if(!o.larga)largar(o);
+ o.senta=false;o.firme=null;if(o.mata){o.mata.matador=null;o.mata=null}o.ajoelha=false;if(o.sa&&o.sa.tipo==='lanca')largaLanca(o);if(o.esc)largaEscudo(o);o.sa=null;if(!o.larga)largar(o,antes);
  const sp=hyp(o.vx,o.vz);o.fd=lado?o.yaw+lado*Math.PI/2:sp>.25?Math.atan2(o.vx,o.vz):m?Math.atan2(o.x-m.x,o.z-m.z):o.yaw+Math.PI;
  o.recupera=null;o.tropeco=0;o.velQueda=sp;
  if(P.apoios)o.hBase=o.hPe||0;   // cai da altura em que estava
@@ -1347,7 +1360,16 @@ function poseChao0(m){const p=pose({}),L=wrap(m.fd-m.yaw),costas=Math.abs(wrap(L
   return Object.assign(p,{rk:p.rk+.35*Math.max(0,w),lk:p.lk+.3*Math.max(0,-w),hR:H_LADO(-1),hL:H_LADO(1),nk:.4*w})}
  if(m.chao==='arrasta')return locomocaoChao(m,p);
  return p}
-function armaNoChao(m){const a=m.armaChao,c=Math.cos(m.yaw),s=Math.sin(m.yaw);return{gb:toB(m,[a.x,.05,a.z]),db:[c*a.dx-s*a.dz,0,s*a.dx+c*a.dz],eb:[0,1,0],mao:0}}
+function armaNoChao(m){
+ const a=m.armaChao,t=Math.max(0,simT-a.t),plano=[a.dx,0,a.dz];
+ if(!a.centro||t>=.75)return {gb:toB(m,[a.x,.05,a.z]),db:paraB(m,plano),eb:[0,1,0],mao:0};
+ const u=Math.min(1,t/.58),q=u*u*(3-2*u);
+ const d=nrm(add(sc(a.eixo,1-q),sc(plano,q))),centro=a.centro.slice();
+ centro[1]=Math.max(.05+.82*Math.abs(d[1]),centro[1]-4.905*t*t);
+ const z=ortho(a.fio,d,[0,1,0]),final=ortho([0,1,0],d,[1,0,0]);
+ const giro=Math.atan2(dot(d,crs(z,final)),dot(z,final))*q;
+ return {gb:toB(m,sub(centro,sc(d,.72))),db:paraB(m,d),eb:paraB(m,rotEixo(z,d,giro)),mao:0};
+}
 // de pé, ferido: manca, sem fôlego curva o corpo, tonto cambaleia, sem a acha ergue as mãos para se cobrir
 function poseFerido(m,p){poseDor(m,p);
  if(m.vento>0)p.tp+=.45*Math.min(1,m.vento);
@@ -1355,7 +1377,7 @@ function poseFerido(m,p){poseDor(m,p);
  if(m.larga&&m.armaChao){Object.assign(p,armaNoChao(m));p.hR=[-.18,.3,.32];p.hL=[.2,.35,.3]}
  if(m.senta)Object.assign(p,{fR:null,fL:null,py:-.74,pz:-.05,rs:1.45,rk:1.15,ls:1.3,lk:.85,tp:.42,np:.35,tr:0,hR:[-.2,.12,.3],hL:[.2,.12,.3]});   // sentado no chão, joelhos para cima, curvado
  if(m.ajoelha)Object.assign(p,{fR:null,fL:null,py:-.48,pz:0,rs:0,rk:1.57,ls:1.45,lk:1.5,tp:.5,np:.4});
- if(m.sa&&WEAP[m.sa.tipo]&&m.sa.v&&!m.ajoelha){const sa=m.sa,q=espadaPose(m);if(sa.sacada){if(sa.tipo==='lanca')p.lc={g:q.og,d:q.d,e:sa.e};else if(sa.tipo==='malho')p.ml={g:q.og,d:q.d,e:sa.e};else p.sw={g:q.og,d:q.d,e:sa.e}}p.hRb=sa.g;p.hLb=q.hL;p.naHaste=WEAP[sa.tipo].PEG[sa.peg].L!=null;p.hR=p.hL=null;corpoGolpe(m,p,sa)}
+ if(m.sa&&WEAP[m.sa.tipo]&&m.sa.v&&!m.ajoelha){const sa=m.sa,q=espadaPose(m);if(sa.sacada){if(sa.tipo==='lanca')p.lc={g:q.og,d:q.d,e:sa.e};else if(sa.tipo==='malho')p.ml={g:q.og,d:q.d,e:sa.e};else p.sw={g:q.og,d:q.d,e:sa.e}}p.hRb=sa.g;p.hLb=q.hL;p.naHaste=q.dupla;p.hR=p.hL=null;corpoGolpe(m,p,sa)}
  else if(m.sa&&m.sa.tipo==='adaga'&&m.sa.v&&!m.ajoelha&&!m.mata){const sa=m.sa;if(sa.sacada)p.dg={g:sa.g,d:sa.v,e:[0,1,0]};p.hRb=sa.g;p.hLb=maoEsqAdaga(m);p.hR=p.hL=null;corpoGolpe(m,p,sa)}
  else if(m.sa){const sa=m.sa,A={g:sa.g,d:sa.d,e:[0,1,0]};if(sa.sacada){if(sa.tipo==='espada')p.sw=A;else p.dg=A}p.hRb=sa.g;
   p.hLb=m.ajoelha&&sa.tipo==='adaga'&&(sa.st==='arma'||sa.st==='golpe')?add(sa.g,[.06,.04,-.03]):[.18,m.ajoelha?.8:1.12,.3];p.hR=p.hL=null}
@@ -1386,7 +1408,7 @@ function sacar(m,tipo){
   else{if(perto(m.escChao)&&m.ff.bE<.6){m.esc=1;m.escChao=null}m.lcChao=null}}
  if(m.sa&&m.sa.tipo===tipo)return;if(m.alc0==null)m.alc0=m.alc;
  m.sa={tipo,st:'saca',t:0,g:m.sa?m.sa.g:[-.15,1.05,.25],vg:[0,0,0],d:[0,-1,0],sacada:false,lado:-1,golpes:0,
-  ampMax:_,R:_,v:_,om:_,w:_,peg:_,tw:_,tpp:_,rit:_,k:_,agarra:_,e:_,inv:_,guarda:_,tg0:_,preso:_,ptB:_,tec:_,ult:_,tg:_,o:_,acertou:_,amp:_,erro:_,golpeId:_,passoR:_,finta:_,pegNova:_,serie:_,w0:_,arc:_,vb:_,pausa:_,presoT:_,viu:_,apDe:_,apT:_,reg:_};m.alc=limiteAnimacao(tipo)-.32;stats.sacou=(stats.sacou||0)+1;
+  livreE:null,recolheE:0,ampMax:_,R:_,v:_,om:_,w:_,peg:_,tw:_,tpp:_,rit:_,k:_,agarra:_,e:_,inv:_,guarda:_,tg0:_,preso:_,ptB:_,tec:_,ult:_,tg:_,o:_,acertou:_,amp:_,erro:_,golpeId:_,passoR:_,finta:_,pegNova:_,serie:_,w0:_,arc:_,vb:_,pausa:_,presoT:_,viu:_,apDe:_,apT:_,reg:_};m.alc=limiteAnimacao(tipo)-.32;stats.sacou=(stats.sacou||0)+1;
  if(tipo==='lanca'){haLanca=true;const sa=m.sa;sa.st='guarda';sa.sacada=true;sa.g=GUARD_L.porte.h.slice();sa.d=nrm(GUARD_L.porte.v);iniciaMao(m,sa)}}
 // estado da mão com a arma já empunhada (a lança nasce assim: não sai da bainha)
 function iniciaMao(m,sa){const livre=WEAP[sa.tipo].livre;sa.v=sa.d;sa.om=[0,0,0];sa.w=0;sa.peg=!livre&&duasMaos(m)?'duas':'uma';sa.tw=0;sa.tpp=0;sa.e=[1,0,0];sa.inv=false;sa.guarda=sa.peg==='duas'||livre?'porte':sa.peg;sa.tg0=0;sa.rit=1;sa.k=.8}
@@ -1400,7 +1422,26 @@ function decideArma1(m,o,dist){const sa=m.sa;if(sa&&WEAP[sa.tipo])return decideE
  if(arm==='placa'||sa.tipo==='adaga'){sa.tg='furo';sa.ptB=r<.35?[0,1.62,.14]:r<.8?[(r<.6?-1:1)*.21,1.32,.07]:[0,.82,.12]}
  else if(r<.5){sa.tg='corte';sa.ptB=[(Math.random()-.5)*.2,1.62,.05]}else{sa.tg='furo';sa.ptB=[0,1.3,.13]}
  sa.o=o;sa.st='arma';sa.t=0;sa.acertou=false;stats.golpes1=(stats.golpes1||0)+1}
-function passoArma1(m,dt){if(WEAP[m.sa.tipo]&&!m.ajoelha)return passoEspada(m,dt);if(m.sa.tipo==='adaga'&&!m.ajoelha&&!m.mata)return passoAdaga(m,dt);const sa=m.sa,k=ARMA1[sa.tipo];sa.t+=dt;
+// A mão livre antecipa o golpe e só conta como apoio ao chegar ao alvo.
+// Integrar no relógio físico evita que o zoom altere a duração do gesto.
+function preparaMaoLivre(m,dt){
+ const sa=m.sa;
+ if(sa.tipo==='adaga'){
+  if(!sa.v)return;
+  const alvo=alvoEsqAdaga(m);
+  const livre=sa.livreE||(sa.livreE=[.2,1.12,.28]);
+  const d=sub(alvo,livre),l=len(d);
+  if(l>1e-6){
+   const k=Math.min(1-Math.exp(-dt*22),dt*3.2/l);
+   for(let i=0;i<3;i++)livre[i]+=d[i]*k;
+   if(l*(1-k)>.065)sa.agarra=false;
+  }
+ }else if(sa.tipo==='espada'||sa.tipo==='malho'){
+  const alvo=sa.st==='golpe'?1:sa.st==='arma'?.4:0;
+  sa.recolheE+=(alvo-sa.recolheE)*(1-Math.exp(-dt*14));
+ }
+}
+function passoArma1(m,dt){if(!m.ajoelha&&!m.mata)preparaMaoLivre(m,dt);if(WEAP[m.sa.tipo]&&!m.ajoelha)return passoEspada(m,dt);if(m.sa.tipo==='adaga'&&!m.ajoelha&&!m.mata)return passoAdaga(m,dt);const sa=m.sa,k=ARMA1[sa.tipo];sa.t+=dt;
  const gG=[sa.lado*.12,m.ajoelha?.85:1.18,.36];let ht=gG,dT=null;
  if(sa.st==='saca'){if(sa.t<k.saca*.5){ht=PUNHO[sa.tipo];dT=[0,-1,0]}else{if(!sa.sacada){sa.sacada=true;sa.d=[0,1,0]}ht=gG;dT=nrm([0,.6,1])}if(sa.t>k.saca){sa.st='guarda';sa.t=0}}
  else if(sa.st==='guarda'||sa.st==='volta'){const o=m.mata||m.tgt;dT=o?nrm(sub(toB(m,[o.x,m.ajoelha?.3:1.3,o.z]),gG)):[0,.3,1];if(sa.st==='volta'&&sa.t>.35){sa.st='guarda';m.cool=m.mata?.15:.4+Math.random()*.6}}
@@ -1879,8 +1920,31 @@ function poseEscudo(m,p){if(m.esc&&m.es&&!m.down&&!m.ajoelha){p.es={n:m.es.n};p.
  else if(m.escChao)p.es={m:matObjeto(m,m.escChao)};
  if(m.lcChao&&!p.lc){const B=matObjeto(m,m.lcChao);p.lc={g:[B[12],B[13],B[14]],d:[B[4],B[5],B[6]],e:[B[8],B[9],B[10]],chao:true}}}
 // mãos e espada no corpo: og = cruz; d = lâmina (cruz → ponta); com cabo (Mordschlag, pomo) o ataque é pelo punho
-function espadaPose(m){const sa=m.sa,W=WEAP[sa.tipo],pg=W.PEG[sa.peg],d=sa.inv?sc(sa.v,-1):sa.v,og=sub(sa.g,sc(d,sa.tipo==='lanca'?punhoL(sa):pg.R));
- const hL=pg.L!=null?add(og,sc(d,pg.L)):sa.st==='golpe'?[.24,1.0,.08]:[.22,1.12,.28];return{og,d,hL}}
+// A mesma coordenada longitudinal serve à pose e à varredura da lâmina.
+// Na troca a mão de apoio sai do eixo para contornar a mão principal.
+function progressoPegada(sa){
+ const u=clampR(sa.t/.35,0,1);
+ return u*u*(3-2*u);
+}
+function apoioDireito(sa){
+ if(sa.tipo==='lanca')return punhoL(sa);
+ const tabela=WEAP[sa.tipo].PEG,r=tabela[sa.peg].R;
+ if(sa.st!=='troca'||!tabela[sa.pegNova])return r;
+ return r+(tabela[sa.pegNova].R-r)*progressoPegada(sa);
+}
+function espadaPose(m){
+ const sa=m.sa,tabela=WEAP[sa.tipo].PEG,pg=tabela[sa.peg],d=sa.inv?sc(sa.v,-1):sa.v;
+ const og=sub(sa.g,sc(d,apoioDireito(sa)));
+ const r=sa.recolheE||0;
+ const destino=q=>q.L!=null?add(og,sc(d,q.L)):[.22+.02*r,1.12-.12*r,.28-.2*r];
+ let hL=destino(pg);
+ const troca=sa.st==='troca'&&sa.tipo!=='lanca'&&tabela[sa.pegNova];
+ if(troca){
+  const u=progressoPegada(sa),lado=ortho([1,0,0],d,[0,0,1]);
+  hL=add(add(sc(hL,1-u),sc(destino(troca),u)),sc(lado,.15*4*u*(1-u)));
+ }
+ return {og,d,hL,dupla:!troca&&pg.L!=null};
+}
 
 // ================= pés no chão: o corpo anda pelos passos =================
 // Cada pé tem posição no mundo. Pé plantado não desliza; quando fica longe de onde deveria estar (o corpo andou,
@@ -2334,9 +2398,13 @@ function escolheTecA(m,o){if(m.sa.forca)return m.sa.forca;const arm=armDe(o),doi
   :{sopramano:.25,roverso:.12,sottomano:.2,punta:.15,traverso:.15,meia:.08,pomo:.05};
  const riste=emRiste(m),w=k=>tab[k]*(k===m.sa.ult?.35:1)*(riste&&k==='punta'?6:1);let s=0;for(const k in tab)s+=w(k);let x=Math.random()*s;for(const k in tab){x-=w(k);if(x<=0)return k}return Object.keys(tab)[0]}
 // mão esquerda: no pomo (meia), agarrando o outro (prese) ou cobrindo; no corpo de m
-function maoEsqAdaga(m){const sa=m.sa;if(sa.peg==='meia'&&sa.st!=='troca')return add(sa.g,sc(sa.v,-.11));
+function maoEsqAdaga(m){
+ const sa=m.sa;
+ return sa.peg==='meia'&&sa.st!=='troca'?add(sa.g,sc(sa.v,-.11)):(sa.livreE||[.2,1.12,.28]).slice();
+}
+function alvoEsqAdaga(m){const sa=m.sa;sa.agarra=false;if(sa.peg==='meia'&&sa.st!=='troca')return add(sa.g,sc(sa.v,-.11));
  const o=sa.o||m.tgt;if(o&&!o.down&&(sa.st==='arma'||sa.st==='golpe')){const q=toB(m,[o.x-Math.cos(o.yaw)*.2,1.35,o.z+Math.sin(o.yaw)*.2]),sh=[.18,1.4,.05],d=sub(q,sh),l=len(d);
-   if(l<.75){sa.agarra=true;return add(sh,sc(d,Math.min(1,.62/l)))}}
+   if(l>1e-6&&l<.75){sa.agarra=true;return add(sh,sc(d,Math.min(1,.62/l)))}}
  sa.agarra=false;const am=ameaca(m);if(am&&sa.st==='guarda')return[.12,1.45,.3];const e=m.encolhe||0;return[.2-.08*e,1.12+.22*e,.28]}   // com medo, a mão livre sobe para cobrir o rosto e o pescoço
 const OMB_R=[-.18,1.42,0],alcM=v=>{const d=sub(v,OMB_R),l=len(d);return l>.6?add(OMB_R,sc(d,.6/l)):v};
 
@@ -2717,7 +2785,7 @@ function jogMao(m,sa,dt){const J=m.J,cx=J.cx,cy=J.cy,est=!!J.est||sa.tipo==='lan
 let subK=0,nSub=4,golpeN=0;
 const R_BRACO=.562;
 function trechoArma(sa,g,v){if(sa.tipo==='adaga'){const T=sa.tec&&TEC_A[sa.tec];return[add(g,sc(v,T&&T.cabo&&sa.st==='golpe'?-.11:.03)),add(g,sc(v,ADG.L))]}
- const W=WEAP[sa.tipo],d=sa.inv?sc(v,-1):v,og=sub(g,sc(d,sa.tipo==='lanca'?punhoL(sa):W.PEG[sa.peg].R));return[add(og,sc(d,sa.tipo==='lanca'?0:sa.inv?-.2:.08)),add(og,sc(d,W.D.L))]}
+ const W=WEAP[sa.tipo],d=sa.inv?sc(v,-1):v,og=sub(g,sc(d,apoioDireito(sa)));return[add(og,sc(d,sa.tipo==='lanca'?0:sa.inv?-.2:.08)),add(og,sc(d,W.D.L))]}
 // desv: quanto o desenho deslocou a arma para ela ficar na mão (braço curto); a colisão usa a arma onde ela é vista
 function noMundo(m,sa,g,v){let[a,b]=trechoArma(sa,g,v);const d=m._desv;if(d){a=add(a,d);b=add(b,d)}return[toW(m,a),toW(m,b)]}
 // corpo por perto que o segmento pode tocar (teste barato antes das caixas)
@@ -2946,7 +3014,17 @@ function semEscala(M){const x=nrm([M[0],M[1],M[2]]),y=nrm([M[4],M[5],M[6]]),z=nr
 function giroEntre(A,B,k){const ea=[0,4,8].map(i=>len([A[i],A[i+1],A[i+2]])),eb=[0,4,8].map(i=>len([B[i],B[i+1],B[i+2]]));if(Math.min(...ea,...eb)<1e-5)return B.slice();
  const a=[0,4,8].map((i,j)=>sc([A[i],A[i+1],A[i+2]],1/ea[j])),b=[0,4,8].map((i,j)=>sc([B[i],B[i+1],B[i+2]],1/eb[j]));
  let w=[0,0,0],tr=0;for(let j=0;j<3;j++){w=add(w,crs(a[j],b[j]));tr+=dot(a[j],b[j])}
- const s=len(w)/2,c=(tr-1)/2,ang=Math.atan2(s,c);if(s<1e-5)return(c>0||k>.5?B:A).slice();const n=sc(w,.5/s),g=ang*k,C=Math.cos(g),S=Math.sin(g);
+ const s=len(w)/2,c=(tr-1)/2,ang=Math.atan2(s,c);let n;
+ if(s>=1e-5)n=sc(w,.5/s);
+ else if(c>0)n=[1,0,0];
+ else{
+  // A meia volta anula a soma dos produtos vetoriais. O eixo comum
+  // sobrevive na maior soma de colunas correspondentes das duas poses.
+  const somas=a.map((v,i)=>add(v,b[i]));
+  n=nrm(somas.reduce((p,q)=>dot(p,p)>=dot(q,q)?p:q));
+  if(dot(n,w)<0)n=sc(n,-1);
+ }
+ const g=ang*k,C=Math.cos(g),S=Math.sin(g);
  const e=a.map((v,j)=>sc(add(add(sc(v,C),sc(crs(n,v),S)),sc(n,dot(n,v)*(1-C))),ea[j]+(eb[j]-ea[j])*k));return[...e[0],0,...e[1],0,...e[2],0,A[12],A[13],A[14],1]}
 function forcaMao(m){return m.fBraco*forcaDor(m)*(.4+.6*m.stam)*(1-.35*Math.min(1,m.dor||0))}
 function acerta(m,sa,c,E,T,nome){const o=c.o;
@@ -3129,6 +3207,8 @@ function forcaDor(m){return 1-.28*(m.sofre||0)}
 function hesita(m){const s=(m.sofre||0)*.7+.3*(m.encolhe||0);if(s<.15||m.encurr||Math.random()>s*.55)return false;m.cool=.2+Math.random()*.7*s;stats.hesitou=(stats.hesitou||0)+1;return true}
 // usados pelo corpo físico (duelo/ponte.js): ponto da mão na pele e braço dobrado até ele, com o cotovelo para fora do corpo
 function toqueDe(M,t){return add(M4.p(M[t.b],t.p),sc(M4.v(M[t.b],t.n),.035))}
-function bracoAte(M,S,E,T,u){const fora=M4.v(M[13],[.75,-.65,.25]),polo=add(sc(nrm(sub(E,S)),1-u),sc(fora,u)),[E2,H]=ik2(S,T,polo,LA,LB,ROM.elbowMin);
- const y=nrm(sub(S,E2)),w=nrm(sub(E2,H)),pz=sc(polo,-1),z=ortho(pz,y,M[6].slice(8,11)),v=ortho(pz,w,M[7].slice(8,11));
+function bracoAte(M,S,E,T,u,pegada){const fora=M4.v(M[13],[.75,-.65,.25]),polo=add(sc(nrm(sub(E,S)),1-u),sc(fora,u)),[E2,H]=ik2(S,T,polo,LA,LB,ROM.elbowMin);
+ const y=nrm(sub(S,E2)),w=nrm(sub(E2,H)),pz=sc(polo,-1);
+ const z=pegada?ortho(M[pegada].slice(8,11),y,pz):ortho(pz,y,M[6].slice(8,11));
+ const v=pegada?ortho(M[pegada+1].slice(8,11),w,pz):ortho(pz,w,M[7].slice(8,11));
  return[M4.B(crs(y,z),y,z,S),M4.B(crs(w,v),w,v,E2)]}

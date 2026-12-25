@@ -301,6 +301,21 @@ function bake(P){
    T=add(centroElmo,sc(nrm(livre),.14));
    if(P.piso!=null)T[1]=Math.max(P.piso+.055,T[1]);
   }
+  // Com o braço quase estendido, rodar só o cotovelo já não basta.
+  // Desviar a linha ombro–punho ao elevar a arma perto da viseira.
+  if(!tq){
+   const delta=sub(T,S),l2=dot(delta,delta);
+   if(l2>.24){
+    const centro=sub(centroElmo,S);
+    const u=clampR(dot(delta,centro)/l2,0,1);
+    const v=sub(sc(delta,u),centro),r=len(v);
+    if(r<.17&&u>.08){
+     const peso=clampR((l2-.24)/.085,0,1);
+     const sentido=nrm(add(v,sc(fw,.025)));
+     T=add(T,sc(sentido,peso*Math.min(.14,(.17-r)/u)));
+    }
+   }
+  }
   const axis=nrm(sub(T,S));
   // Oriente a dobra pelo lado externo quando a direção da mão coincide
   // com o polo. A projeção pura troca de sinal nessa singularidade.
@@ -308,7 +323,22 @@ function bake(P){
   const fora=M4.v(tor,[side,0,0]),base=M4.v(tor,add(pl,[side*.42,0,1.65*frente]));
   const lateral=ortho(fora,axis,fw),proj=sub(base,sc(axis,dot(base,axis)));
   const plW=nrm(add(proj,sc(lateral,Math.max(0,.32-dot(proj,lateral))*clampR(2*(1-Math.abs(dot(axis,fora))),0,1))));
-  const [E,H]=ik2(S,T,plW,LA,LB,ROM.elbowMin);
+  let [E,H]=ik2(S,T,plW,LA,LB,ROM.elbowMin);
+  // Deitado sobre um lado, empurrar o punho para fora pode apontar
+  // para o piso. Contornar o abdômen pela frente, respeitando o alcance.
+  if(P.noChao&&!tq){
+   for(const B of [abd,pel]){
+    const local=M4.p(M4.inv(B),H),centro=B===pel?0:.11;
+    const r2=(local[0]/.21)**2+((local[1]-centro)/.15)**2;
+    if(r2>=1)continue;
+    const limite=.19*Math.sqrt(1-r2);
+    if(Math.abs(local[2])>=limite)continue;
+    const z=local[2]<0?-limite:limite;
+    const alvo=add(H,sc(B.slice(8,11),z-local[2]));
+    alvo[1]=Math.max(alvo[1],P.piso==null?.05:P.piso+.055);
+    [E,H]=ik2(S,alvo,plW,LA,LB,ROM.elbowMin);
+   }
+  }
   // orientação das caixas do braço pelo plano do cotovelo (antes era pela frente do tórax: com o braço apontado
   // para a frente a referência sumia e a caixa girava de repente — o "braço enrolando")
   // antebraço: a mão segura a haste, então o giro do antebraço (pronação/supinação) segue a haste

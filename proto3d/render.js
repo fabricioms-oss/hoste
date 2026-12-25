@@ -58,6 +58,32 @@ vec3 forma(vec3 p,int b,float gx,float gb,float gm){
  if(b==1||b==2||b==13){p.x*=gx;p.z*=gx;if(b==2&&p.z>0.)p.z*=1.+gb;if(b==1&&p.z>0.)p.z*=1.+gb*.5;}
  else if(b>=4&&b<=11){p.x*=gm;p.z*=gm;}
  return p;}
+// Rotação relativa pelo arco curto. Perto de meia volta o produto vetorial
+// desaparece, mas a maior coluna de R + I ainda determina o eixo.
+vec4 arcoRigido(mat3 a,mat3 b,float t){
+ mat3 r=b*transpose(a);
+ vec3 v=vec3(r[1].z-r[2].y,r[2].x-r[0].z,r[0].y-r[1].x);
+ float w=1.+r[0].x+r[1].y+r[2].z;
+ vec4 q;
+ if(w>.001)q=normalize(vec4(v,w));
+ else{
+  int j=r[0].x>r[1].y?0:1;
+  if(r[2].z>r[j][j])j=2;
+  vec3 eixo=r[j]+transpose(r)[j];
+  eixo[j]+=2.-w;
+  eixo=normalize(eixo);
+  if(dot(eixo,v)<0.)eixo=-eixo;
+  q=normalize(vec4(eixo*4.,length(v)));
+ }
+ return normalize(mix(vec4(0.,0.,0.,1.),q,t));
+}
+vec3 giraRigido(vec4 q,vec3 p){return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);}
+mat3 rumo(float c,float s){return mat3(c,0.,-s,0.,1.,0.,s,0.,c);}
+float apoioArma(mat4 arma,mat4 braco){
+ vec3 delta=(braco*vec4(0.,-.29,0.,1.)).xyz-arma[3].xyz;
+ float y=dot(delta,arma[1].xyz);
+ return length(delta-y*arma[1].xyz)<.085?y:0.;
+}
 void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),fl=int(iB.x+.5),fu=int(iB.y+.5);
  int tw=int(iA.w+.5),t=tw&1,ib=int(iB.w+.5);uint sd=uint(tw>>1);
  int cab=hs(sd,1u)<.12?0:hs(sd,2u)<.6?1:2,bar=hs(sd,3u)<.35?0:hs(sd,4u)<.6?1:2;
@@ -92,13 +118,30 @@ void main(){int b=int(aBM.x+.5),m=int(aBM.y+.5),pb=int(aW.x+.5),ly=int(aW.z+.5),
    old*=alt;
    float co=cos(prev.z),si=sin(prev.z);
    old=vec3(co*old.x+si*old.z,old.y,-si*old.x+co*old.z)+vec3(prev.x,0.,prev.y);
-   // Mesma câmera nos dois instantes. Ignora saltos de pose.
-   if(distance(w,old)<.8){
-    vMotion=(uVP*vec4(w-old,0.)).xy*uShutter;
-    w=mix(w,old,uPrev);
-    vec3 on=mat3(oldM)*aN;
-    on=vec3(co*on.x+si*on.z,on.y,-si*on.x+co*on.z);
-    if(dot(n,on)>-.85)n=normalize(mix(n,on,uPrev));
+   // Uma decisão por osso. Um corte rápido não pode deixar a ponta
+   // no instante novo e a guarda no anterior.
+   mat3 atual=rumo(c,s),anterior=rumo(co,si);
+   vec3 origem=atual*M[3].xyz*alt+vec3(iA.x,0.,iA.y);
+   vec3 antes=anterior*oldM[3].xyz*alt+vec3(prev.x,0.,prev.y);
+   bool objeto=b==12||b>=19;
+   if(distance(origem,antes)<(objeto?1.8:.8)&&dot(oldM[1].xyz,oldM[1].xyz)>.01&&dot(M[1].xyz,M[1].xyz)>.01){
+    if(distance(w,old)<.8)vMotion=(uVP*vec4(w-old,0.)).xy*uShutter;
+    if(objeto&&uPrev>0.){
+     mat3 a=atual*mat3(M),z=anterior*mat3(oldM);
+     vec4 giro=arcoRigido(a,z,uPrev);
+     float y=0.,y0=0.;
+     if(b!=22&&b!=24){
+      y=apoioArma(M,bone(uB,fl,5));
+      y0=apoioArma(oldM,bone(uOld,fl,5));
+     }
+     vec3 centro=mix(origem+a[1]*(alt*y),antes+z[1]*(alt*y0),uPrev);
+     w=centro+giraRigido(giro,a*(localPos.xyz-vec3(0.,mix(y,y0,uPrev),0.)))*alt;
+     n=giraRigido(giro,n);
+    }else{
+     w=mix(w,old,uPrev);
+     vec3 on=anterior*mat3(oldM)*aN;
+     if(dot(n,on)>-.85)n=normalize(mix(n,on,uPrev));
+    }
    }
   }
  }
