@@ -36,7 +36,7 @@ function novo(team,x,z,yaw,rank){return{team,x,z,vx:0,vz:0,yaw,rank,az:0,el:OMBR
  nbi:_,calmoT:_,calmo:_,folgado:_,sofre:_,colado:_,encolhe:_,maosDor:_,h:_,pgap:_,troca:_,faceAng:_,tPgap:_,tTroca:_,tFace:_,regrip:_,cmz:_,obj:_,
  ox:_,oz:_,pes:_,pyW:_,pxW:_,ciclo:_,hTot:_,vTot:_,aTot:_,animo:_,respiracao:_,fadiga:_,_ponta:_,_vPonta:_,qx:_,qz:_,visual:_,bandeira:_,_desv:_,
  _cb:_,_omD:_,_omE:_,_tor:_,_itor:_,_ab:_,_abT:_,_cf:_,seg:_,recuoDe:_,recuoV:_,recuoT:_,pingos:_,ultHit:_,marcas:_,dores:_,susto:_,dor:_,
- poseFisica:_,_M:_,sgExt:_,_tx:_,_tz:_,dg:_,tToq:_,embebe:_,rastro:_,litrosIniciais:_,gotaAc:_,pasD:_,ladoPasso:_,ladoAte:_,armaSg:_,pasAc:_,maoSg:_,
+ poseFisica:_,_M:_,sgExt:_,_tx:_,_tz:_,dg:_,tToq:_,embebe:_,rastro:_,litrosIniciais:_,reservaArma:0,reservaBoca:0,gotaAc:_,pasD:_,ladoPasso:_,ladoAte:_,armaSg:_,pasAc:_,maoSg:_,
  autorQueda:_,senta:_,firme:_,ajoelha:_,recupera:_,velQueda:_,giroSolo:_,roll0:_,queda:_,ladoQ:_,qv:_,qT:_,giro:_,tq:_,vPe:_,npoca:_,pocaAc:_,rDist:_,
  hBase:_,desvioPiso:_,pasT:_,pasL:_,terra:_,obito:_,_ap:_,puxadoPor:_,resgata:_,f0:_,resT:_,res0:_,resIni:_,arrTipo:_,cph:_,peSujo:_,resCd:_,levDur:_,
  lx:_,lz:_,lyaw:_,posBatalha:_,destino:_,toque:_,ultimo:_,apC:_,_nu:_,semEsp:_,tAp:_,tLivre:_,chuva:_,hz:_,arq:_,arm:_,arqFase:_,tArco:_,semMalho:_,
@@ -67,7 +67,7 @@ function distribuirEquipamentos(grupo,percentuais){
   }
  });
 }
-function resetCaixa(){frameN=0;SGQ=[];haLanca=false;men=[];eventos=[];stats={fx:{},golpes:0,acertos:0,amigos:0,corpo:0,arma:0,chao:0,caidos:0,fuga:0,costas:0,aparos:0,semEspaco:0,porTipo:{}};simT=0;
+function resetCaixa(){frameN=0;SGQ=[];GOTAS.length=0;haLanca=false;men=[];eventos=[];stats={fx:{},golpes:0,acertos:0,amigos:0,corpo:0,arma:0,chao:0,caidos:0,fuga:0,costas:0,aparos:0,semEspaco:0,porTipo:{}};simT=0;
  for(let t=0;t<2;t++)for(let r=0;r<(P.filT?P.filT[t]:P.fileiras);r++)for(let c=0;c<(P.colT?P.colT[t]:P.porFileira);c++){const nc=P.colT?P.colT[t]:P.porFileira;
   const x=(c-(nc-1)/2)*P.espaco+(Math.random()-.5)*.1,z=(t?1:-1)*((P.distancia||6)/2+r*P.espaco),m=novo(t,x,z,t?Math.PI:0,r);m.col=c;m.hx=x;temperamento(m,r);men.push(m)}
  if(P.composicao){
@@ -1164,7 +1164,7 @@ function ferir(o,m,c,tipo,E,costas,regForce,gapF){
   if(f[reg]>.8){txt.push('a perna cedeu');cai={e:'tomba',p:'consciente',lado:reg==='pD'?-1:1}}else if(d>.05)txt.push('manca')}
  if(o.feridas&&o.feridas.length>nF){const fe=o.feridas[o.feridas.length-1];fe.prof=pr.cm;fe.osso=pr.osso;if(pr.orgao)fe.int=(fe.int||0)+.0015;if(tipo==='furo'&&m&&m.sa&&m.sa.tipo==='lanca'&&pr.cm>4){fe.ext=(fe.ext||0)*1.8;if(fe.int)fe.int*=1.8}if(pr.osso==='partiu'&&tipo!=='impacto'&&fe.ext!=null)fe.ext*=1.5}
  if(pr.osso==='partiu'){if(reg[0]==='b'&&!o.larga){f[reg]=Math.max(f[reg],.65);largar(o)}else if(reg[0]==='p')f[reg]=Math.max(f[reg],.85)}
- if(m&&m!==o&&o.feridas&&o.feridas.length&&o.feridas[o.feridas.length-1].ext>0&&o.feridas[o.feridas.length-1]._novo!==false){o.feridas[o.feridas.length-1]._novo=false;m.armaSg=Math.min(7,(m.armaSg||0)+(tipo==='corte'?2:1));if(m.sa&&m.sa.tipo==='adaga'&&m.sa.sacada!==false)m.maoSg=Math.min(3,(m.maoSg||0)+1)}
+ if(m&&m!==o&&o.feridas&&o.feridas.length&&o.feridas[o.feridas.length-1].ext>0&&o.feridas[o.feridas.length-1]._novo!==false){o.feridas[o.feridas.length-1]._novo=false;m.reservaArma=(m.reservaArma||0)+retiraLitros(o,.00025);m.armaSg=Math.min(7,(m.armaSg||0)+(tipo==='corte'?2:1));if(m.sa&&m.sa.tipo==='adaga'&&m.sa.sacada!==false)m.maoSg=Math.min(3,(m.maoSg||0)+1)}
  sentir(o,c,reg,d,E,nF);atualizaFerido(o);const fx=stats.fx;fx[reg]=(fx[reg]||0)+1;for(const w of txt)fx[w]=(fx[w]||0)+1;
  if(cai&&!o.down)cair(o,cai.e,cai.p,m,cai.lado);else if(cai&&cai.p==='morto'&&o.down&&o.chao!=='morto'){if(o.chao==='cai'){o.depois='morto';o.autorQueda=m}   // ainda caindo: termina a queda (a morte é contada quando chega ao chão)
   else{mudaChao(o,'morto',.6);registrarMorte(o,m);stats.mortos=(stats.mortos||0)+1}}
@@ -1370,7 +1370,7 @@ function mistura(a,b,u){const r={};for(const k of SOMA)if(typeof a[k]==='number'
   if(typeof y==='number'&&typeof x==='number')r[k]=x+(y-x)*u;
   else if(Array.isArray(y)&&Array.isArray(x)&&x.length===y.length)r[k]=y.map((v,i)=>x[i]+(v-x[i])*u);else r[k]=y}
  if(b.fa==null&&a.fa!=null)r.fa=a.fa*(1-u);return r}
-function curar(m){if(m.mata)m.mata.matador=null;Object.assign(m,{sa:null,mata:null,ajoelha:false,soltouAcha:false,wounds:0,ff:{cab:0,tro:0,bD:0,bE:0,pD:0,pE:0},sangue:1,sangra:0,sgExt:0,sgT:0,rastro:null,poca:null,embebe:null,feridas:[],dores:[],maosDor:[],sofre:0,encolhe:0,dg:null,colado:0,elmo:true,ko:0,vento:0,chao:null,tc:0,armaChao:null,larga:false,trans:null,fBraco:1,fPerna:1,esc:0,es:null,lcChao:null,escChao:null})}
+function curar(m){if(m.mata)m.mata.matador=null;Object.assign(m,{sa:null,mata:null,ajoelha:false,soltouAcha:false,wounds:0,ff:{cab:0,tro:0,bD:0,bE:0,pD:0,pE:0},sangue:1,sangra:0,sgExt:0,sgT:0,reservaArma:0,reservaBoca:0,rDist:0,pasAc:0,pasD:0,pasT:0,gotaAc:0,pocaAc:0,rastro:null,poca:null,embebe:null,feridas:[],dores:[],maosDor:[],sofre:0,encolhe:0,dg:null,colado:0,elmo:true,ko:0,vento:0,chao:null,tc:0,armaChao:null,larga:false,trans:null,fBraco:1,fPerna:1,esc:0,es:null,lcChao:null,escChao:null})}
 
 // ================= armas de uma mão: espada (2ª) e adaga rondel (3ª) =================
 // Mão = mola com força limitada (braço ~260 N); lâmina segue a direção com giro limitado. A lâmina é um segmento testado
@@ -2419,27 +2419,38 @@ function capAcolch(m,arm,i){if(i===0)return m.elmo!==false&&arm!=='nenhuma'?.008
 // pressão que resta (1 cheio, .25 perto do fim): a mesma curva da vazão em sangrarF
 const pressaoSangue=m=>clampR(((m.sangue??1)-.35)/.5,.25,1);
 function capacidadeSangue(m){return m.litrosIniciais??=5*(m.massa||1)}
+// Respingo imediato e transferência à arma saem da vítima uma única vez.
+function retiraLitros(m,pedido){
+ const capacidade=capacidadeSangue(m),v=Math.min(m.sangue*capacidade,pedido);
+ m.sangue=Math.max(0,m.sangue-v/capacidade);
+ return v;
+}
 function sangrarF(m,dt){const F=m.feridas;if(!F||!F.length||m.chao==='morto'){m.aperta=null;m.sangra=0;if(m.chao==='morto'&&F&&F.length)sangraMorto(m,dt);return}
  // só estanca quando a mão já encostou (passoDor)
  m.aperta=(m.maosDor||[]).find(t=>t.u>.9&&t.dor.w&&t.dor.w.ext>1e-4&&t.perto)?.dor.w||null;
- let ext=0,int=0;for(const w of F){if(!w.art)w.ext*=Math.exp(-dt/w.tc);else w.ext*=Math.exp(-dt/w.tc);w.int*=Math.exp(-dt/400);
+ let ext=0,int=0;for(const w of F){w.ext*=Math.exp(-dt/w.tc);w.int*=Math.exp(-dt/400);
   const e=w.ext*(w===m.aperta?(w.art?.4:.3):1)*(m.down?.85:1);w.e=e;ext+=e;int+=w.int}
  for(let i=F.length-1;i>=0;i--)if(F[i].ext<1e-5&&F[i].int<1e-5)F.splice(i,1);
  // o coração bombeia menos com menos sangue: a vazão cai junto com a pressão
  const pr=Math.min(clampR((m.sangue-.35)/.5,.25,1),m.sangue/Math.max(1e-12,(ext+int)*dt));
  ext*=pr;int*=pr;
+ // Reserva só parte da perda interna do tórax para as gotas na boca.
+ for(const w of F)if(w.reg==='tronco'&&w.int>.0015)
+  m.reservaBoca=Math.min(.0005,(m.reservaBoca||0)+w.int*pr*dt*capacidadeSangue(m)*.02);
  m.sangra=ext+int;m.sangue=Math.max(0,m.sangue-(ext+int)*dt);m.sgT=(m.sgT||0)+dt;
  // o acolchoado embebe primeiro: sob placa ou malha há gambeson (e touca sob o elmo); só depois de encharcado o sangue
  // escorre e pinga. Na placa a mancha de fora aparece pelas juntas; na malha e no gambeson ela se vê enquanto embebe.
  const arm=armDe(m),ab=m.embebe||(m.embebe=[0,0,0,0,0,0]),mc=m.mancha||(m.mancha=[0,0,0,0,0,0]);let sai=0;
  for(const w of F){if(!(w.e>0))continue;const i=REG_I[w.reg],vol=w.e*pr*dt,cap=capAcolch(m,arm,i),a=Math.max(0,Math.min(cap-ab[i],vol)),over=vol-a;ab[i]+=a;sai+=over;w.encharcado=ab[i]>=cap*.9;
-  molhaMarca(w.mk,(arm==='placa'?over:vol)*5)}
+  if(w.mk)w.mk.retido=(w.mk.retido||0)+a*capacidadeSangue(m);
+  molhaMarca(w.mk,(arm==='placa'?over:vol)*capacidadeSangue(m))}
  m.sgExt=(m.sgExt||0)+sai;
  if(m.aperta)m.maoSg=Math.min(3,(m.maoSg||0)+dt*.6);   // a mão que aperta a ferida fica vermelha
  if(m.down&&m.poca&&m.poca.vol>.15){mc[1]=Math.min(1,mc[1]+dt*.01);mc[4]=Math.min(1,mc[4]+dt*.008);mc[5]=Math.min(1,mc[5]+dt*.008)}
  atualizaFerido(m)}
 // morto: o coração parou; escorre só um pouco pela gravidade e para
-function sangraMorto(m,dt){let ext=0;for(const w of m.feridas){w.ext*=Math.exp(-dt/20);ext+=w.ext;molhaMarca(w.mk,w.ext*dt*.3*5)}const sai=Math.min(m.sangue,ext*dt*.3);
+function sangraMorto(m,dt){let ext=0;for(const w of m.feridas){w.ext*=Math.exp(-dt/20);ext+=w.ext}const sai=Math.min(m.sangue,ext*dt*.3);
+ if(ext>0)for(const w of m.feridas)molhaMarca(w.mk,sai*capacidadeSangue(m)*w.ext/ext);
  m.sangue-=sai;m.sgExt=(m.sgExt||0)+sai;m.sgT=(m.sgT||0)+dt;if(ext<1e-5)m.feridas.length=0}
 // gotas, jorros e poças para o desenho. M = matrizes dos ossos no corpo (do bake do quadro). Fila SGQ:
 // ['c',x,z,raio,alongamento,rumo,litros] gota no chão; ['v',x,z,litros,raio] sangue de quem está caído; ['r',…] arrasto; ['f',…] pegada; ['m',…] mão
@@ -2482,7 +2493,7 @@ function depositaArrasto(m,p,litros,dt){
 function inerciaFerida(m,w,M,t,hb){const k=w.mk,B=M[k.b],p=toW(m,M4.p(B,w.pl));p[1]+=hb;let ax=0,ay=0,az=0;
  if(k.pw&&t<.12){const v=sc(sub(p,k.pw),1/t),L=len(v);if(L>9){k.vw=null;k.ac=null}
   else{if(k.vw){const a=sc(sub(v,k.vw),1/t),ac=k.ac=k.ac?add(sc(k.ac,.6),sc(a,.4)):a,al=len(ac),f=al>25?25/al:1;ax=ac[0]*f;ay=ac[1]*f;az=ac[2]*f;
-    const liq=Math.min(.003,k.vol*.08-(k.jog||0))*Math.exp(-(simT-k.t)/12);   // só o que está líquido, e uma vez só
+    const liq=Math.min(.003,(k.retido||0)*.08-(k.jog||0))*Math.exp(-(simT-k.t)/12);   // só o que está líquido, e uma vez só
     if(al>(m.down?45:95)&&liq>2.5e-4&&simT>(k.solta||0)){k.solta=simT+(m.down?.7:2);k.jog=(k.jog||0)+liq;const n=3+Math.min(9,al/12|0),u=k.vw;
      for(let i=0;i<n;i++){const q=.55+.6*Math.random(),d=.0014+.003*Math.random();lancaGota([p[0],Math.max(.04,p[1]),p[2]],[u[0]*q+(Math.random()-.5)*.9,Math.max(.2,Math.abs(u[1])*.35)+Math.random()*.8,u[2]*q+(Math.random()-.5)*.9],d,m,liq/n)}}}
    k.vw=v}}
@@ -2524,25 +2535,25 @@ function emiteSangue(m,M,id){const t=m.sgT||0,v=m.sgExt||0;m.sgT=0;m.sgExt=0;if(
    for(let i=0;i<k;i++)lancaGota([P_[0]+(Math.random()-.5)*.1,Math.max(.1,P_[1]+hb-Math.random()*.4),P_[2]+(Math.random()-.5)*.1],[m.vx*.9,0,m.vz*.9],.0035+.0018*Math.random(),m,l);
    m.pasT=(m.pasT||0)+m.pasD;m.pasD=m.pasAc=0;m.pasL=(.45+.35*Math.random())*(1+m.pasT/5)/pressaoSangue(m)}}
  // pulmão perfurado: sangue pela boca
- if(m.feridas.some(w=>w.reg==='tronco'&&w.int>.0015)&&Math.random()<t*.8){const h=toW(m,M4.p(M[3],[0,.08,.12]));lancaGota([h[0],h[1]+hb,h[2]],[m.vx+(Math.random()-.5)*.2,.2,m.vz+(Math.random()-.5)*.2],.004,m,6e-5)}}
+ if(m.feridas.some(w=>w.reg==='tronco'&&w.int>.0015)&&Math.random()<t*.8&&m.reservaBoca>=6e-5){m.reservaBoca-=6e-5;const h=toW(m,M4.p(M[3],[0,.08,.12]));lancaGota([h[0],h[1]+hb,h[2]],[m.vx+(Math.random()-.5)*.2,.2,m.vz+(Math.random()-.5)*.2],.004,m,6e-5)}}
 function drenaSangue(){const q=SGQ;SGQ=[];return q}
 // ---- gotas no ar ----
 // Gota = lugar, velocidade, diâmetro (m), de quem saiu e volume que ela representa (L). Cai com gravidade e arrasto do ar
 // (velocidade terminal pelo diâmetro: 1 mm ~4 m/s, 5 mm ~9 m/s) e para no primeiro corpo ou no chão.
 let GOTAS=[];
-function lancaGota(p,v,d,dono,litros){if(GOTAS.length<3000)GOTAS.push({x:p[0],y:p[1],z:p[2],vx:v[0],vy:v[1],vz:v[2],d,dono,l:litros||0})}
+function lancaGota(p,v,d,dono,litros){if(litros>0&&GOTAS.length<3000)GOTAS.push({x:p[0],y:p[1],z:p[2],vx:v[0],vy:v[1],vz:v[2],d,dono,l:litros||0})}
 // respingo do golpe: leque estreito no rumo da ponta da arma; estocada devolve parte para trás, quando a lâmina sai
 function respinga(o,c,tipo,ext,art){const m=agressor;let v=m&&m._vPonta,L=v?len(v):0;
  if(L<1.5){const h=o.ultHit,l=hyp(h.dx,h.dz)||1;v=h.dx||h.dz?[h.dx/l,.1,h.dz/l]:[Math.random()-.5,.2,Math.random()-.5];L=len(v)}
  const u=sc(v,1/L);
  if(tipo!=='corte'){ // estocada: quase nada espirra; umas gotas grossas voltam pela lâmina quando ela sai. O resto pinga do furo
   const n=2+(Math.random()*3|0)+(art?6:0);for(let i=0;i<n;i++){const a=-(.35+.7*Math.random())*(art?2.2:1),d=.002+.0028*Math.random();
-   lancaGota(c.p,[u[0]*a+(Math.random()-.5)*.25,.1+Math.random()*.4,u[2]*a+(Math.random()-.5)*.25],d,o,d*d*d*523)}return}
+   lancaGota(c.p,[u[0]*a+(Math.random()-.5)*.25,.1+Math.random()*.4,u[2]*a+(Math.random()-.5)*.25],d,o,retiraLitros(o,d*d*d*523))}return}
  // corte: leque aberto no plano em que a lâmina varre, fino para fora dele
  const s=m&&m.seg,fio=s?sub(s[1],s[0]):[0,1,0];let e=crs(crs(u,fio),u);e=len(e)>1e-3?nrm(e):[0,1,0];
  const V=Math.min(5.5,1.4+Math.min(L,14)*.28)*(art?1.25:1),n=Math.min(26,8+ext*8000|0)+(art?8:0);
  for(let i=0;i<n;i++){const volta=Math.random()<.1?-.5:1,q=Math.random(),ab=(Math.random()+Math.random()-1)*.75,d=q<.75?.0006+.0014*q:.0025+.0025*Math.random(),a=V*(.35+.8*Math.random())*volta,b=V*.09,w=a*ab;
-  lancaGota(c.p,[u[0]*a+e[0]*w+(Math.random()-.5)*b,u[1]*a*.6+e[1]*w+.5+(Math.random()-.3)*b,u[2]*a+e[2]*w+(Math.random()-.5)*b],d,o,d*d*d*523)}}
+  lancaGota(c.p,[u[0]*a+e[0]*w+(Math.random()-.5)*b,u[1]*a*.6+e[1]*w+.5+(Math.random()-.3)*b,u[2]*a+e[2]*w+(Math.random()-.5)*b],d,o,retiraLitros(o,d*d*d*523))}}
 function passoGotas(dt){if(!(dt>0))return;
  // o pano puxa por capilaridade: a mancha avança depressa no começo e segue crescendo alguns segundos depois. No chão, pega terra
  for(const m of men)if(m.marcas){for(const k of m.marcas)if(k.Rf>k.R)k.R+=(k.Rf-k.R)*Math.min(1,dt/3.5);
@@ -2550,8 +2561,8 @@ function passoGotas(dt){if(!(dt>0))return;
  // arma suja: a ponta rápida solta gotas na tangente do arco e vai se limpando
  for(const m of men){const s=m.down||m.fis?null:m.seg;if(!s){m._ponta=null;m._vPonta=null;continue}
   const b=s[1],a=m._ponta;m._ponta=b.slice();if(!a){m._vPonta=null;continue}const v=sc(sub(b,a),1/dt),L=len(v);m._vPonta=L<30?v:null;
-  if(L>6&&L<30&&m.armaSg>.5&&Math.random()<m.armaSg*.07*dt*30){const k=1+(Math.random()*2|0);
-   for(let i=0;i<k;i++){const r=Math.random()*.35,d=.0012+.0022*Math.random();lancaGota(add(b,sc(sub(s[0],b),r)),sc(v,(1-r)*(.75+.2*Math.random())),d,m,d*d*d*523)}m.armaSg=Math.max(.6,m.armaSg-.03*k)}}
+  if(L>6&&L<30&&m.reservaArma>0&&m.armaSg>.5&&Math.random()<m.armaSg*.07*dt*30){const k=1+(Math.random()*2|0);
+   for(let i=0;i<k;i++){const r=Math.random()*.35,d=.0012+.0022*Math.random(),l=Math.min(m.reservaArma,d*d*d*523);m.reservaArma-=l;lancaGota(add(b,sc(sub(s[0],b),r)),sc(v,(1-r)*(.75+.2*Math.random())),d,m,l)}m.armaSg=Math.max(0,m.armaSg-.03*k)}}
  let j=0;const A=[0,0,0],B=[0,0,0];
  for(const g of GOTAS){const vt=9.5*(1-Math.exp(-g.d*520)),sp=Math.sqrt(g.vx*g.vx+g.vy*g.vy+g.vz*g.vz),f=1/(1+9.8*sp/(vt*vt)*dt);
   g.vx*=f;g.vz*=f;g.vy=(g.vy-9.8*dt)*f;A[0]=g.x;A[1]=g.y;A[2]=g.z;g.x+=g.vx*dt;g.y+=g.vy*dt;g.z+=g.vz*dt;B[0]=g.x;B[1]=g.y;B[2]=g.z;

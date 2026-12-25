@@ -18,7 +18,7 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 - [x] 10. Validar transições entre pegadas, defesa, golpe, reação localizada e queda em câmera lenta.
 
 ## M3 • Um combatente que decide
-- [ ] 11. Conferir volume sanguíneo individual, perda acumulada, rastros decrescentes e incapacidade.
+- [x] 11. Conferir volume sanguíneo individual, perda acumulada, rastros decrescentes e incapacidade.
 - [ ] 12. Diferenciar treino, disciplina, medo, raiva e fadiga pela postura e pelas decisões.
 - [ ] 13. Testar percepção, tempo de reação, alcance efetivo, esquiva e troca de arma. Reproduzir espada contra espada e acha contra faca. Verificar se há ataques possíveis, recuo só enquanto há ameaça e reaproximação sem empilhamento.
 
@@ -104,3 +104,11 @@ Manter 16 reservada.
 09 concluída no conjunto de regressão. node ferramentas/obstaculos.cjs cobre a recuperação em 4 cm e a queda em 65 cm a 30, 60 e 120 Hz, além de segmentos parados. A mão desvia do elmo antes da cinemática inversa. Nas mesmas 12 sementes, contra 956bbfe, 227 → 70 ocorrências (33 tórax, 1 abdômen, 2 pelve, 34 cabeça), saltos 309 → 303. Ainda há interseções. Conferir a seguir o contato dinâmico da arma em 10.
 
 10 concluída nos ensaios. node ferramentas/aparo.cjs cobre guarda, preparação, ataque, retorno e aparo com dois corpos Rapier por 12 segundos. Pico de afastamento da mão de 42,46 mm no contato, ainda visível. ferramentas/reacao.cjs verifica seis regiões e dissipação aos 0,49 s. ferramentas/rapier.cjs cobre liberação da mão e queda, com 0,20 mm em cenário isolado. O modo de revisão permite inspeção por quadro. A seguir 11.
+
+Na revisão lateral do duelo, a câmera acompanha o centro dos lutadores e a largura disponível. Conferidos pausa e avanço por quadro em 320 × 560. As cápsulas de desenho alcançam as articulações do modelo de teste.
+
+## 11 • Sangue e incapacidade
+
+Rodar `node ferramentas/volume.cjs` e `node ferramentas/rastro.cjs`. Conferidos 4, 5 e 6 litros a 30, 60 e 120 Hz. O jogo assume 5 L para 75 kg e usa a massa relativa quando definida. O jato imediato e a transferência à arma descontam da vítima. A arma carrega até 0,25 ml novos por contato com ferida externa. Boca e tecido usam parte das perdas interna e absorvida. Reiniciar limpa gotas. Rastros contínuos de arrasto no ensaio ficaram abaixo de 3,5 m. Conferidos nocaute com 59% e morte com 49% restantes. Os limiares e volumes são aproximações de jogo. A superfície pintada não mede litros.
+
+A referência Chromium da semente 1415 foi gravada novamente após o desvio do elmo e o novo consumo de sangue. Agora são 20 golpes, 12 acertos e 6 quedas em 257 passos. A reprodução confere nos três relógios. Nas 12 sementes finais, 70 interseções (31 tórax, 1 abdômen, 2 pelve, 36 cabeça) e 302 saltos de cotovelo. `node ferramentas/referencia.cjs` passou nos 34 testes. Continuar pela 12. A 16 segue reservada.
