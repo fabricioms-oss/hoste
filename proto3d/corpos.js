@@ -37,7 +37,7 @@ function criarCorpos(url,quantos,opc){
   const ruins=[...fis.keys()].map(m=>[pr(m),m]).filter(([p,m])=>p>=100&&(m.down?simT-(m.fis.tQueda??=simT)>3:!ve||!ve(m,0))).sort((a,b)=>b[0]-a[0]);
   for(const[p,m]of C){let w=lugar(m);if(!w&&(p<100||m.jog)&&ruins.length){sair(ruins.shift()[1]);w=lugar(m)}if(!w)break;entrar(m,w)}}
  function ficha(m,i){const o={i,x:m.x,z:m.z,yaw:m.yaw,vx:m.vx||0,vz:m.vz||0,team:m.team,down:!!m.down,flee:!!m.flee,morto:m.chao==='morto',seg:m.seg||null,st:m.st,armadura:armDe(m),esc:m.esc?1:0};return o}
- function fichaFis(m,i){const o=ficha(m,i),u=m.fisU,f=m.fis;o.eu=1;o.vivo=!(m.chao==='morto'||m.chao==='ko'||m.chao==='cai'&&m.depois!=='consciente');o.arma=m.sa?m.sa.tipo:null;o.larga=!!m.larga;
+ function fichaFis(m,i){const o=ficha(m,i),u=m.fisU,f=m.fis;o.eu=1;o.vivo=!(m.chao==='morto'||m.chao==='ko'||m.chao==='cai'&&m.depois!=='consciente');o.arma=m.sa?m.sa.tipo:null;o.sacada=!!m.sa?.sacada;o.larga=!!m.larga;
   o.stun=m.stun||0;o.ko=m.ko||0;o.stam=m.stam;o.fadiga=m.fadiga?{...m.fadiga}:null;o.ff={...m.ff};o.sofre=m.sofre||0;o.colado=m.colado||0;o.encolhe=m.encolhe||0;o.viraCab=m.viraCab||0;o.qdx=m.qdx;o.qdz=m.qdz;o.dg=m.dg?[...m.dg]:null;o.armadura=armDe(m);o.press=m.press||0;o.fear=m.fear||0;o.riste=emRiste(m);o.posto=posto(m);
   o.dor=m.maosDor&&m.maosDor.length?m.maosDor.map(t=>({lado:t.lado,sai:!!t.sai,u:t.u,b:t.b,p:t.p,n:t.n})):null;
   if(m.jog){o.jog=1;o.J={...m.J};o.vj=vontadeJog(m);o.jr=jogRumo(m)}

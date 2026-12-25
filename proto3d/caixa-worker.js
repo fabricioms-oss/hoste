@@ -2,15 +2,15 @@
 // Simulação da caixa de areia num processo separado: a física, as decisões e o cálculo das poses (ossos)
 // rodam aqui; a página só desenha. Assim o FPS do desenho não depende do tamanho da batalha.
 try{importScripts('../js/nomes.js')}catch(e){importScripts('nomes.js')}   // no repositório fica em js/; no artefato publicado, ao lado
-importScripts('diagnostico.js?v=esforco1','fichas.js?v=esforco1','corpo.js?v=esforco1','caixa.js?v=esforco1','medir.js','movimento.js?v=esforco1','corpos.js?v=esforco1','quadro-worker.js?v=esforco1');
+importScripts('diagnostico.js?v=uniao1','quadro-worker.js?v=uniao1','fichas.js?v=uniao1','corpo.js?v=uniao1','caixa.js?v=uniao1','medir.js','movimento.js?v=uniao1','corpos.js?v=uniao1');
 // corpo físico (duelo/ponte.js): quem está perto do soldado controlado ou do escolhido vira 15 segmentos com juntas e músculos
 let ponte=null;
 // cada núcleo livre do processador (menos um para esta simulação e um para o desenho) cuida de alguns homens (corpos.js);
 // se o navegador não deixar abrir os processos, ou no teste ?fis=N, a física roda aqui mesmo, como antes
-function corpoAqui(){import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=esforco1').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
+function corpoAqui(){import('./duelo/vendor/rapier.mjs').then(R=>import('./duelo/ponte.js?v=uniao1').then(Pn=>Pn.criarPonte(R.default,{men:()=>men,stats:()=>stats,jogador:()=>jogador,sel:()=>sel,
  simT:()=>simT,CBOX,CESC,bake,poseDe,toW,ferir,evento,golpeAtual,saiDaFisica,cair,armDe,vontadeJog,jogRumo,toque:toqueDe,emRiste,posto,braco:bracoAte,grupo:()=>P.fisGrupo|0,visao:visaoFisica,teto:()=>teto}))).then(p=>{ponte=p}).catch(e=>{console.error('corpo físico indisponível',e);postMessage({aviso:'corpo físico indisponível: '+(e&&e.message)})});}
 function corpoFisico(){const n=Math.max(1,Math.min(8,(navigator.hardwareConcurrency||4)-2));
- try{ponte=criarCorpos('corpo-worker.js?v=esforco1',n,{visao:visaoFisica,aoFalhar(e){console.warn('corpo físico sem processos próprios:',e);ponte=null;corpoAqui()}})}catch(e){console.warn(e);ponte=null;corpoAqui()}}
+ try{ponte=criarCorpos('corpo-worker.js?v=uniao1',n,{visao:visaoFisica,aoFalhar(e){console.warn('corpo físico sem processos próprios:',e);ponte=null;corpoAqui()}})}catch(e){console.warn(e);ponte=null;corpoAqui()}}
 // corpo físico pela câmera: até ZOOM_FIS metros de meia altura de tela, quem aparece nela (homem de 1,8 m, com folga em metros)
 const ZOOM_FIS=5;
 function naTela(m,folga){const qx=m.x-cam.e[0],qy=.9-cam.e[1],qz=m.z-cam.e[2];
@@ -66,22 +66,25 @@ function avancarPasso(){
  const meio=perfil?performance.now():0;
  for(const m of men)respirar(m,P.tempo/30);
  atualizarFeridas();passoGotas(P.tempo/30);
+ const fim=performance.now();
  if(perfil){
   perfil.tempos.simulacao.incluir(meio-inicio);
-  perfil.tempos.corpo.incluir(performance.now()-meio);
+  perfil.tempos.corpo.incluir(fim-meio);
  }
  passos++;
+ msMed+=(fim-inicio-msMed)*(passos===1?1:.1);
 }
 function tick(){if(ponte&&ponte.esperando){temporizador=setTimeout(tick,1);return}
- const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;let feitos=0;
- if(!pausado&&men.length){const t0=performance.now();saldo+=dt;
+ const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;let passos=0;
+ if(!pausado&&men.length){saldo+=dt;
   // conta mais cara que o tempo real: um passo por retrato (a batalha anda mais devagar, sem saltos), sem acumular atraso
-  const lento=msMed>30;if(lento)saldo=Math.min(saldo,PASSO+1e-9);
+  const lento=msMed>30;if(lento)saldo=Math.min(saldo,1/30+1e-9);let feitos=0;
   const juntos=ponte&&ponte.W_&&ponte.fis.size;   // com corpo físico nos outros núcleos, um passo de cada vez: o próximo só sai se nenhum núcleo atrasou
   while(saldo+1e-10>=PASSO&&!(juntos&&feitos)){feitos++;avancarPasso();saldo=Math.max(0,saldo-PASSO)}
-  if(feitos)msMed+=((performance.now()-t0)/feitos-msMed)*.1}else envio=0
+  passos=feitos}else envio=0
  if(livre&&men.length&&(atualizar||(!pausado&&simT!==ultimoTempo))){livre=false;atualizar=false;enviar()}
- if(feitos&&ponte&&!ponte.W_)ajustaTeto((performance.now()-now)/feitos);
+ if(passos&&ponte&&!ponte.W_)ajustaTeto((performance.now()-now)/passos);
  temporizador=setTimeout(tick,saldo>=1/30?0:Math.max(0,1000/30-(performance.now()-now)))}   // simulação a 30 Hz: o resto do tempo fica para o desenho
 Object.assign(P,{porFileira:10,fileiras:5,arcos:false});
-corpoFisico();reiniciar();tick();
+if(typeof Worker!=='undefined')corpoFisico();
+reiniciar();tick();

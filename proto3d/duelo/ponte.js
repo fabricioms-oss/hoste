@@ -7,8 +7,8 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=esforco1';
-import * as IA from './ia.js?v=esforco1';
+import * as F from './fisica.js?v=uniao1';
+import * as IA from './ia.js?v=uniao1';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
 const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombra: só quem um corpo físico alcança (braço + arma mais longa ≈ 2,4 m)   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
@@ -46,7 +46,8 @@ export async function criarPonte(RAPIER,api){
   for(const[n,b,o]of MAPA){const q=Q.mul(qy,quatDe(B[b])),org=W([B[b][12],B[b][13],B[b][14]]);pose[n]=[sub(org,Q.rot(q,o)),q]}
   for(const l of['D','E']){const b=l==='D'?5:7,q=Q.mul(qy,quatDe(B[b])),org=W([B[b][12],B[b][13],B[b][14]]);pose['mao'+l]=[add(org,Q.rot(q,[0,-.29,0])),q]}
   const t=tipoArma(m);if(t){const A=F.ARMAS[t],b=OSSO_ARMA[t],q=Q.mul(qy,quatDe(B[b])),org=W([B[b][12],B[b][13],B[b][14]]);
-   const base=sub(org,Q.rot(q,[0,A.osso,0])),ym=t==='lanca'?Math.max(.1,Math.min(A.L*.8,V.dot(sub(pose.maoD[0],base),Q.rot(q,[0,1,0])))):A.peg[1],pm=add(base,Q.rot(q,[0,ym,0]));   // a mão corre pela haste da lança
+   const base=sub(org,Q.rot(q,[0,A.osso,0])),desliza=t==='lanca'||((t==='espada'||t==='malho')&&m.sa?.sacada);
+   const ym=desliza?Math.max(.1,Math.min(A.L*.8,V.dot(sub(pose.maoD[0],base),Q.rot(q,[0,1,0])))):A.peg[1],pm=add(base,Q.rot(q,[0,ym,0]));   // a mão corre pela haste da lança
    if(len(sub(pm,pose.maoD[0]))<.25){pose.arma=[base,q];
     // onde as mãos desenhadas já seguram, medido ao longo do cabo: a física prende ali, sem levar a mão a outro ponto
     const ei=Q.rot(q,[0,1,0]),no=l=>{const d=sub(pose['mao'+l][0],base),y=V.dot(d,ei);return[y,len(sub(d,sc(ei,y)))]},[yD,fD]=no('D'),[yE,fE]=no('E');
@@ -225,6 +226,16 @@ export async function criarPonte(RAPIER,api){
     base[15]=matriz(m,qP,add(pP,Q.rot(qP,[-.04,.06,0])));base[16]=matriz(m,qP,add(pP,Q.rot(qP,[.04,.06,0])));
     if(h.escudo){const q=qs.anteE;base[24]=matriz(m,Q.mul(q,h.escudo.q),add(v3(h.b.anteE.translation()),Q.rot(q,h.escudo.p)))}
     if(h.arma){const qa=q4(h.arma.b.rotation()),pa=v3(h.arma.b.translation()),b=OSSO_ARMA[h.arma.tipo];base[b]=matriz(m,qa,add(pa,Q.rot(qa,[0,h.arma.A.osso,0])));
+     // O desenho junta mão e antebraço num osso. O Rapier os separa.
+     // Usar só as juntas ativas, inclusive em meia-espada, sem puxar a
+     // mão livre para a haste durante a troca ou ao comprimir uma ferida.
+     for(const j of h.arma.juntas){
+      const i=j.lado==='D'?4:6;
+      const alvo=Q.rot(Q.yaw(-m.yaw),sub(add(pa,Q.rot(qa,[0,j.y,0])),[m.x,0,m.z]));
+      const S=base[i].slice(12,15),E=base[i+1].slice(12,15);
+      const braco=api.braco(base,S,E,alvo,0,i);
+      if(braco){base[i]=braco[0];base[i+1]=braco[1]}
+     }
      m.seg=[pa,add(pa,Q.rot(qa,[0,h.arma.A.ponta,0]))]}else m.seg=null;
     if(!m.down&&m.maosDor)for(const t of m.maosDor)if(t.lado>0&&!F.temMao(h,'E'))fechaMao(m,base,t);
     m.fisM=base;assenta(m,h,dt);

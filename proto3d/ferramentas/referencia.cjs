@@ -1,9 +1,9 @@
 // node proto3d/ferramentas/referencia.cjs
 const {spawnSync}=require('node:child_process');
 const path=require('node:path');
-const testes=`mecanica anatomia duelo articulacoes autocolisao cotovelo limites esforco encaixe equilibrio apoios
-locomocao movimento quedas transicao respiracao animo rastro reuniao
-zoom visibilidade quadros reproduzir uniao fileiras composicao distancia espaco-coletivo alcance`.split(/\s+/);
+const testes=`mecanica rigidez anatomia duelo cadeia rapier articulacoes autocolisao cotovelo limites esforco encaixe equilibrio apoios obstaculos
+locomocao passadas movimento quedas transicao aparo reacao respiracao animo rastro volume reuniao
+zoom visibilidade quadros reproduzir uniao fileiras composicao distancia espaco-coletivo alcance golpes`.split(/\s+/);
 const falhas=[];
 for(const nome of testes){
  const r=spawnSync(process.execPath,[path.join(__dirname,nome+'.cjs')],{stdio:'inherit',timeout:180000});

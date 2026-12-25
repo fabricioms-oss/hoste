@@ -12,13 +12,13 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 - [x] 04. Conferir proporções e pivôs de frente, lado e costas com as referências de 1415.
 - [x] 05. Testar limites combinados de escápula, ombro, cotovelo e punho. Detectar inversões quadro a quadro.
 - [x] 06. Modelar força, fadiga, torque e inércia pela distribuição de massa do conjunto corpo e arma.
-- [ ] 07. Coordenar olhar, tronco, transferência de peso e recuperação da guarda.
-- [ ] 08. Medir deslizamento dos pés, curvas, corrida, rastejo e mudanças de direção.
-- [ ] 09. Tratar colisões entre membros, cabo, armadura, chão e caídos. Testar degraus e perda de equilíbrio.
-- [ ] 10. Validar transições entre pegadas, defesa, golpe, reação localizada e queda em câmera lenta.
+- [x] 07. Coordenar olhar, tronco, transferência de peso e recuperação da guarda.
+- [x] 08. Medir deslizamento dos pés, curvas, corrida, rastejo e mudanças de direção.
+- [x] 09. Tratar colisões entre membros, cabo, armadura, chão e caídos. Testar degraus e perda de equilíbrio.
+- [x] 10. Validar transições entre pegadas, defesa, golpe, reação localizada e queda em câmera lenta.
 
 ## M3 • Um combatente que decide
-- [ ] 11. Conferir volume sanguíneo individual, perda acumulada, rastros decrescentes e incapacidade.
+- [x] 11. Conferir volume sanguíneo individual, perda acumulada, rastros decrescentes e incapacidade.
 - [ ] 12. Diferenciar treino, disciplina, medo, raiva e fadiga pela postura e pelas decisões.
 - [ ] 13. Testar percepção, tempo de reação, alcance efetivo, esquiva e troca de arma. Reproduzir espada contra espada e acha contra faca. Verificar se há ataques possíveis, recuo só enquanto há ameaça e reaproximação sem empilhamento.
 
@@ -81,6 +81,21 @@ As referências frontais de Agincourt permitem estimar proporções pela altura 
 
 Repetir com node ferramentas/anatomia.cjs. O teste verifica os dois lados, segmentos, contato no chão e posição da mão na haste. A altura de 1,904 m inclui o elmo. Os limites do teste detectam regressões deste modelo e não representam limites médicos.
 
+## União dos dois trabalhos
+
+As etapas 05 e 06 foram feitas em dois branches. A versão unida parte da do Astra (até 11.6) e soma a haste rígida com as duas mãos, os limites medidos do braço e a inércia, o torque e o cansaço por esforço no corpo leve. O desvio do elmo passou para dentro de `limitaMaoHaste`, porque desviar cada mão sozinha virava a acha. Quem larga a acha sai da posição em que estava (`daHaste`).
+
+Contra a versão do Astra (f249cd5):
+
+| Medida | Astra | União |
+|---|---|---|
+| Interseções do braço em 172.800 amostras, 12 sementes | 37 | 11 |
+| Saltos de cotovelo acima de 20 cm | 221 | 149 |
+| Só achas, 12 batalhas: golpes / mortos | 241 ± 6 / 20,3 ± 1,0 | 223 ± 6 / 20,0 ± 1,3 |
+| Espada contra adaga, 12 batalhas: golpes / caídos da adaga | 901 ± 7 / 21,8 ± 0,5 | 909 ± 10 / 20,4 ± 0,5 |
+| Simulação, ms por passo com 96 homens (achas) | 13,8 | 13,7 |
+| Pose visual, ms por quadro com 96 homens (achas) | 2,1 | 2,6 |
+
 ## 05 • Limites combinados do braço
 
 Rodar `node ferramentas/limites.cjs`. Mede cada junta no referencial do osso anterior nos três golpes e em quatro duelos (sementes 1415, 42, 777 e 9), e lista as inversões com quadro, lado, junta e posição da mão. Com um movimento.js antigo como argumento, mede aquela versão com as mesmas réguas (só a correção visual, não o corpo.js). No laboratório, o painel mostra escápula, ombro e antebraço. O sinal ! marca o que passa do limite.
@@ -106,10 +121,10 @@ Em 16 batalhas de achas com 96 homens, golpes, quedas e mortes ficaram dentro da
 
 Limites conhecidos.
 - As inversões que restam duram um ou dois quadros, no preparo e no golpe rápido e ao levantar.
-- Nos três golpes de demonstração o antebraço ainda passa do limite em 37% a 50% das amostras, e no preparo do duelo também. A causa é a pegada: o martelo pelo lado direito deixa a mão direita atrás, cruza os braços e quase não gira o tronco. Tratar o tronco na etapa 07 e a troca das mãos na etapa 10.
+- Nos três golpes de demonstração o antebraço ainda passa do limite em 37% a 50% das amostras, e no preparo do duelo também. A causa é a pegada: o martelo pelo lado direito deixa a mão direita atrás, cruza os braços e quase não gira o tronco. As etapas 07 e 10 não mudaram a pose leve desses golpes; segue aberto.
 - Com uma arma de uma mão ou mão livre, o giro do antebraço ainda não segue a arma. O corpo físico (duelo/fisica.js) não foi medido aqui.
 
-O teste separa quem largou a acha. Nesse caso há um defeito aberto, anterior ao item 06: ao segurar com a mão direita o braço esquerdo ferido, o ombro passa do limite em parte dos quadros (`TETO['sem acha']`). O alvo da mão fica quase no fim do alcance; aproximá-lo da frente do braço ou girar o tronco (07).
+O teste separa quem largou a acha. Nesse caso há um defeito aberto, anterior ao item 06: ao segurar com a mão direita o braço esquerdo ferido, o ombro passa do limite em parte dos quadros (`TETO['sem acha']`). O alvo da mão fica quase no fim do alcance; aproximá-lo da frente do braço ou girar o tronco.
 
 ## 06 • Força, cansaço, torque e inércia
 
@@ -130,6 +145,65 @@ Batalhas de 96 homens, 40 s, média ± erro padrão, antes e depois. Só achas, 
 
 Estimativas, sem fonte medida: inércia do corpo no eixo vertical, curva de `alavanca` e as perdas de 32% e 28%.
 
-### Retomada após 06
+## 05 a 10 • Verificação do Astra
 
-Seguir a primeira etapa aberta, 07. O giro do tronco também deve resolver o cruzamento dos braços no martelo pelo lado direito e a mão no braço ferido. Deixar a etapa 16 reservada até o autor retomá-la.
+As etapas 05 e 06 foram feitas duas vezes, em branches separados, e depois unidas. As seções acima tratam do corpo leve; os itens 05 e 06 abaixo, principalmente do Rapier. Os números abaixo são de antes da união.
+
+05. Limites dos alvos de ombro, cotovelo e punho. Rodar `node ferramentas/cadeia.cjs`. Nos três golpes e no duelo não houve inversão relativa acima de 120°. Saltos menores continuam possíveis. A clavícula aproxima a participação da escápula.
+
+06. A inércia usa massas e posições aproximadas dos colisores em relação à pegada. Sustentar a arma em alavanca aumenta a fadiga. Rodar `node ferramentas/rapier.cjs`. Em seis segundos com acha, o erro máximo da pegada foi 0,20 mm. Falta calibrar força por arma com dados reais.
+
+07. Olhar vertical amortecido, recuperação da guarda e carga distribuída entre os apoios. Repetir o teste Rapier e observar o [duelo lateral](duelo/?auto&semajuda&vista=lado&arma=acha&revisao). O teste mede estabilidade, sem validar fisiologia.
+
+08. O passo estabiliza o alvo após 72% do balanço. Deslizamento médio de 5,45 mm por amostra de apoio no trecho inicial do teste Rapier. Ampliar para corrida, curvas e rastejo antes de fechar.
+
+09. Proteção da pelve e do cotovelo, contato da haste com caídos pelo ponto do segmento. Repetir `node ferramentas/autocolisao.cjs N --json` para 1415 e 1 a 11. Contra 907441c, em 172800 amostras por versão, ocorrências por região passaram de 249 para 35 no tórax, 23 para 2 no abdômen, 173 para 2 na pelve e 229 para 188 na cabeça. Saltos de cotovelo acima de 20 cm passaram de 434 para 309. São ocorrências por amostra, não indivíduos. Em `FIS=1 node ferramentas/armas.cjs 9 1 4`, houve 2,03% de interseção e desvio máximo de mão de 5,4 cm. Rever cabeça, pegada sob contato, degraus e perda de equilíbrio.
+
+10. Pulsos registrados no referencial do tronco antes de largar a arma. No duelo lateral, pausar e avançar um quadro. Conferir defesa e reação localizada em mais transições. No teste Rapier isolado não houve salto acima de 20 cm, com pico de 18,75 cm.
+
+A referência Chromium da semente 1415 foi atualizada após mudar a simulação. Em 257 passos, 21 golpes, 14 acertos e 3 quedas passaram a 22, 14 e 6. Conferir com `node ferramentas/referencia.cjs`. Reprodução a 30, 60 e 120 Hz sem controle manual, ordens ou Rapier.
+
+Manter 16 reservada.
+
+08 concluída. Rodar node ferramentas/passadas.cjs, locomocao.cjs, equilibrio.cjs e apoios.cjs na mesma pasta de testes. Nas curvas alternadas a 1,25 e 2,8 m por segundo o tornozelo plantado do corpo leve deslizou menos de 1 mm por quadro a 30, 60 e 120 Hz. Conferidos também frenagem, rastejos e subida de 31 cm. O teste de tornozelo em plano não mede derrapagem do Rapier. Seguir com 09.
+
+09 concluída no conjunto de regressão. node ferramentas/obstaculos.cjs cobre a recuperação em 4 cm e a queda em 65 cm a 30, 60 e 120 Hz, além de segmentos parados. A mão desvia do elmo antes da cinemática inversa. Nas mesmas 12 sementes, contra 956bbfe, 227 → 70 ocorrências (33 tórax, 1 abdômen, 2 pelve, 34 cabeça), saltos 309 → 303. Ainda há interseções. Conferir a seguir o contato dinâmico da arma em 10.
+
+10 concluída nos ensaios. node ferramentas/aparo.cjs cobre guarda, preparação, ataque, retorno e aparo com dois corpos Rapier por 12 segundos. Pico de afastamento da mão de 42,46 mm no contato, ainda visível. ferramentas/reacao.cjs verifica seis regiões e dissipação aos 0,49 s. ferramentas/rapier.cjs cobre liberação da mão e queda, com 0,20 mm em cenário isolado. O modo de revisão permite inspeção por quadro. A seguir 11.
+
+Na revisão lateral do duelo, a câmera acompanha o centro dos lutadores e a largura disponível. Conferidos pausa e avanço por quadro em 320 × 560. As cápsulas de desenho alcançam as articulações do modelo de teste.
+
+## 11 • Sangue e incapacidade
+
+Rodar `node ferramentas/volume.cjs` e `node ferramentas/rastro.cjs`. Conferidos 4, 5 e 6 litros a 30, 60 e 120 Hz. O jogo assume 5 L para 75 kg e usa a massa relativa quando definida. O jato imediato e a transferência à arma descontam da vítima. A arma carrega até 0,25 ml novos por contato com ferida externa. Boca e tecido usam parte das perdas interna e absorvida. Reiniciar limpa gotas. Rastros contínuos de arrasto no ensaio ficaram abaixo de 3,5 m. Conferidos nocaute com 59% e morte com 49% restantes. Os limiares e volumes são aproximações de jogo. A superfície pintada não mede litros.
+
+A referência Chromium da semente 1415 foi gravada novamente após o desvio do elmo e o novo consumo de sangue. Agora são 20 golpes, 12 acertos e 6 quedas em 257 passos. A reprodução confere nos três relógios. Nas 12 sementes finais, 70 interseções (31 tórax, 1 abdômen, 2 pelve, 36 cabeça) e 302 saltos de cotovelo. `node ferramentas/referencia.cjs` passou nos 34 testes. Continuar pela 12. A 16 segue reservada.
+
+## 11.5 • Refinamento de movimento e rigidez
+
+Revisão sobre fabb411. A arma inteira gira pelo arco curto entre retratos, em torno da pegada quando disponível. O corte de movimento por vértice separava ponta e cabo. A meia volta agora tem eixo definido também na transição entre simulações. No duelo lateral a espada media 1,23 m até a ponta e o corpo físico terminava em 1,085 m. O desenho agora lê as medidas do Rapier.
+
+A troca de pegada move o apoio usado pela pose e pela colisão. A mão livre contorna o punho, acompanha a guarda e precisa chegar perto do alvo antes de contar como agarrada com adaga. A soltura da acha registra os pulsos e inicia a queda no campo. A trajetória é aproximada, sem simular o repouso da arma em pilhas. Ajustados o desvio do elmo e o apoio lateral no chão. O Rapier reforça a solução sob carga e o desenho reconstrói o braço a partir das juntas ativas, conservando o comprimento dos segmentos.
+
+### Como repetir
+
+- Rodar `node ferramentas/referencia.cjs` (35 de 35) e `python3 ferramentas/rigidez.py` com Playwright e Chromium. Em 175 amostras WebGL de cinco armas, variação máxima de comprimento inferior a 0,001 mm. Conferidos os dois extremos e o meio de um intervalo com oito espadachins, além de pausa e avanço no duelo lateral. A referência da semente 1415 foi gravada novamente no Chromium após a nova física. Em 257 passos houve 19 golpes, 13 acertos e 5 quedas. A reprodução confere a 30, 60 e 120 Hz.
+- Rodar `node ferramentas/autocolisao.cjs N --json` com 1415 e 1 a 11. Em 172800 amostras, interseções passaram de 70 para 38 (tórax 24, abdômen 4, pelve 2, cabeça 8). Saltos de cotovelo acima de 20 cm passaram de 302 para 225. O abdômen piorou em duas ocorrências.
+- Rodar `FIS=1 node ferramentas/armas.cjs 9 1,2,3 4` e repetir com 4,5,6. Para comparar, passar como quarto parâmetro a pasta proto3d de fabb411. A ferramenta mede as juntas ativas separadamente da palma desenhada. O maior afastamento físico da direita nos seis ensaios passou de 10 para 5,4 cm. O tempo com a lâmina dentro de um corpo passou de 0,46% para 0,38% no primeiro grupo e de 1,14% para 0,82% no segundo. Houve quatro travessias sem ferimento no total. Os resultados dependem das sementes e do equipamento.
+
+Restam trancos, principalmente em impactos e quedas, e contatos entre aliados. Rever esses casos com o autor antes de encerrar o refinamento. Etapa 12 ainda aberta e 16 reservada.
+
+## 11.6 • Medida, defesa e trajetória do punho
+
+[Referências, método e roteiro visual](revisao/golpes.md). A multidão dosa o impulso pelo alcance útil da pegada. O duelo e os corpos Rapier estimam a aproximação da lâmina em relação ao peito e à cabeça. A mão conduz o corte em arco e mantém a estocada alinhada. Corrigidos também o custo angular na passagem por ±π e o desvio do punho livre junto à bacia no chão.
+
+- Repetir com `node ferramentas/referencia.cjs`. O teste golpes inclui aproximação, afastamento, passagem transversal, rotação, meia-espada e passo a 30/60/120 Hz. A origem do Chromium foi regravada após a mudança do impulso, semente 1415, quatro por fileira e duas fileiras. Conferidos o duelo em câmera lateral e a batalha de espadas em Chromium local.
+- `python3 ferramentas/rigidez.py` mediu erro inferior a 0,001 mm em 175 amostras WebGL. `node ferramentas/aparo.cjs` registrou folga máxima de 1,73 cm no duelo de achas.
+- `FIS=1 node ferramentas/armas.cjs 9 1,2,3 4` registrou lâmina dentro de um corpo em 0,19% do tempo, uma travessia sem ferimento, desvio máximo de 5,2 cm da mão direita e nenhuma ponta saltando mais de 1,2 m num quadro. Amostra curta, com 15 acertos em aliados.
+- 36 de 36 testes passaram. Só com espadas, 170 ações e 69 contatos. Repetindo `node ferramentas/autocolisao.cjs N --json` com 1415 e 1 a 11, houve 37 interseções em 172800 amostras (26 no tórax, uma no abdômen, zero na pelve e dez na cabeça), e 221 deslocamentos de cotovelo acima de 20 cm por quadro. Antes eram 38 e 225. O total mudou pouco e aumentaram os contatos na cabeça e no tórax. As trajetórias das batalhas mudaram também.
+
+Próxima revisão de 11.6 deve isolar esses contatos e os trancos por fase, além de verificar saídas laterais da linha de ataque com aliados ao redor. Não avançar nas etapas reservadas por causa desta revisão.
+
+### Retomada após a união
+
+Conferir a versão unida com o autor. Depois seguir pela 12. A 16 segue reservada.

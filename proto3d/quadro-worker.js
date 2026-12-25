@@ -1,5 +1,4 @@
 'use strict';
-// Projeção visual e envio de dados. Não avança o relógio da batalha.
 function hudTexto(){const S=stats;let fo=0,me=0,n=0;const pe=[0,0];for(const m of men)if(!m.down){fo+=m.stam;me+=m.fear;n++;if(!m.flee)pe[m.team]++}
  const lista=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(' · ');
  return `soldados ${men.length}   tempo ${simT.toFixed(1)} s   simulação ${msMed.toFixed(1)} ms/passo (a batalha anda a ${Math.min(100,1e5/ritmo).toFixed(0)}% do tempo real)${ponte?`   corpo físico: ${ponte.fis.size} homens, ${ponte.ms.toFixed(1)} ms${ponte.W_?` em ${ponte.nucleos} de ${ponte.W_.length} núcleos`:''}`:''}
@@ -33,7 +32,7 @@ function escreverPose(m,bones,inicio){
   for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=inicio+(b*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
 }
 function enviar(){
- const inicioQuadro=perfil?performance.now():0;
+ const inicio=perfil?performance.now():0;
  ultimoTempo=simT;quadroVisual++;
  // Altura aproximada em pixels CSS na câmera ortográfica.
  const pixels=cam?.altura*1.8/(2*cam?.hh);
@@ -69,11 +68,11 @@ function enviar(){
  if(sel)selInfo=[sel.x,sel.z,sel.yaw,sel.down?1:0,sel.stam];if(sel&&!sel.down){if(P.arcos)arcos=sel.cands.map(c=>({pts:c.pts.map(pt=>cabecaW(sel,pt)),k:c.escolhido?3:c.hit&&c.V>4?2:c.hit?1:0,txt:c.hit&&c.V>4?`${c.nome} ${c.E|0} J`:''}));
   evs=eventos.filter(e=>Math.hypot(e.p[0]-sel.x,e.p[2]-sel.z)<4).map(e=>({p:e.p,txt:e.txt,cor:e.cor,t:e.t}))}
  {const a=performance.now(),d=simT-envioT;if(envio&&d>0){const r=(a-envio)/d;ritmo+=(Math.min(3e4,Math.max(1000,r))-ritmo)*.25}envio=a;envioT=simT}
- if(perfil)perfil.tempos.preparoQuadro.incluir(performance.now()-inicioQuadro);
  const fim=stats.resultado;
  const feridas=FER.d.slice(0,FER.n*SGL*4);
  const gotas=retratoGotas();
  // grupo de cada homem (par = vermelho, ímpar = azul) e as marchas em curso: [grupo, centro x, z, destino x, z, chegou]
  const grupo=new Int32Array(n);for(let i=0;i<n;i++)grupo[i]=men[i].team;const ordens=[];
  UNI.forEach((U,u)=>{const g=2*(u+1)+U.team;for(const m of U.ms)grupo[m.idx]=g;if(U.ordenada&&!fim)ordens.push([g,...centroOrdem(U),...U.destino,U.chegou?1:0,U.ataca?'ataca':U.modo||''])});
+ if(perfil)perfil.tempos.preparoQuadro.incluir(performance.now()-inicio);
  postMessage({rodada,grupo,ordens,ritmo,feridas,gotas,resultado:fim&&[fim.time,fim.reunidos,fim.aptos],ficha:fichaAtual(sel),tempo:simT,sg:drenaSangue(),bones,inst,pos,n,visN:q,aliveVis:alive,hud:hudTexto(),arcos,evs,selInfo,selIdx:sel?men.indexOf(sel):-1,jogIdx:jogador&&men.includes(jogador)?men.indexOf(jogador):-1,fisIdx:ponte?[...ponte.fis.keys()].map(m=>men.indexOf(m)):[]},[bones.buffer,inst.buffer,pos.buffer,feridas.buffer,gotas.buffer])}

@@ -39,7 +39,17 @@ function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
  function avaliar(e){
   let soma=0;
   for(const [c,r] of volumes)soma+=invasao(S,e,c,r)+invasao(e,H,c,r);
-  if(anterior)soma+=.025*Math.max(0,len(sub(e,anterior))-3.6*dt)**2;
+  // Penalizar mais a invasão profunda da couraça que um toque superficial.
+  if(soma>.0001){
+   const [peito,r]=volumes[1];
+   soma+=8*(invasao(S,e,peito,r-.014)+invasao(e,H,peito,r-.014));
+  }
+  // A proximidade do corpo pesa mais que a preferência pelo polo anterior.
+  soma*=4;
+  if(anterior){
+   const d=len(sub(e,anterior));
+   soma+=.025*Math.max(0,d-3.6*dt)**2+.85*Math.max(0,d-4.6*dt)**2;
+  }
   return soma;
  }
  if(!base&&avaliar(E)<1e-7)return 0;
@@ -59,14 +69,23 @@ function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
   const perto=Math.atan2(dot(alvo,v),dot(alvo,u));
   const delta=Math.atan2(Math.sin(ang+perto),Math.cos(ang+perto));
   const a=clampR(delta,-limite,limite)-ang;
-  const custoAnterior=custo(a)+.00008*(a-base)**2;
+  const custoAnterior=custo(a)+.00016*(1-Math.cos(a-base));
   if(custoAnterior<valor){valor=custoAnterior;melhor=a}
  }
  for(const passo of [.12,-.12,.27,-.27,.48,-.48,.72,-.72,1,-1]){
   const a=clampR(ang+passo,-limite,limite)-ang;
   if(a===base)continue;
-  const penalidade=custo(a)+.00008*(a-base)**2;
+  const penalidade=custo(a)+.00016*(1-Math.cos(a-base));
   if(penalidade<valor){valor=penalidade;melhor=a}
+ }
+ // Se a mão cruzou a linha do peito, procurar uma saída no círculo
+ // do cotovelo. A haste fica presa às duas mãos durante a correção.
+ if(valor>.00012&&dt>0&&anterior){
+  for(const delta of [-1.2,-.9,-.65,.65,.9,1.2]){
+   const a=clampR(delta,-34*dt,34*dt)-ang;
+   const v=custo(a)+.00008*delta**2;
+   if(v<valor){valor=v;melhor=a}
+  }
  }
  // Se o próprio eixo ombro–mão mudou muito, limitar só a rotação
  // relativa pode arremessar o cotovelo. Compara a distância no espaço.
@@ -74,8 +93,8 @@ function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
   const alvo=sub(anterior,meio);
   const perto=Math.atan2(dot(alvo,v),dot(alvo,u));
   const delta=Math.atan2(Math.sin(ang+perto),Math.cos(ang+perto));
-  const a=clampR(delta,-18*dt,18*dt)-ang;
-  const candidato=custo(a)+.00008*(a-base)**2;
+  const a=clampR(delta,-34*dt,34*dt)-ang;
+  const candidato=custo(a)+.00016*(1-Math.cos(a-base));
   if(candidato<valor){
    const e=add(meio,add(sc(u,Math.cos(a)),sc(v,Math.sin(a))));
    const [cabeca,raio]=volumes[0];
@@ -284,8 +303,8 @@ function poseVisual(m,p,r,t){
  const ant=m.visual,dt=ant?t-ant.t:0;
  // mdl compartilha as matrizes físicas até a primeira correção.
  if(q===p)for(let b=4;b<=7;b++)M[b]=M[b].slice();
- const volumes=[[M4.p(M[3],[0,.13,0]),.196],[M4.p(M[13],[0,.13,0]),.19],
-  [M4.p(M[2],[0,.11,0]),.16],[M[1].slice(12,15),.16]];
+ const volumes=[[M4.p(M[3],[0,.13,0]),.196],[M4.p(M[13],[0,.13,0]),.198],
+  [M4.p(M[2],[0,.11,0]),.16],[M[1].slice(12,15),.184]];
  const cabo=!m.down&&seguraHaste(q)?M[12].slice(4,7):null;
  m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes,!m.down,cabo),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes,!m.down,cabo)};
  if(q.toca)for(const t of q.toca)if(t.u>.5&&t.b>3&&t.b<8)seguraBraco(M,t);

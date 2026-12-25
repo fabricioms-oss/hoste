@@ -8,6 +8,9 @@ canvas{display:block;width:100%;height:100%}
 #ajuda b{color:#ffd58a}#ajuda.some{opacity:0;pointer-events:none}
 #log{position:fixed;right:16px;bottom:16px;max-width:420px;font-size:12px;line-height:1.35;background:rgba(16,18,22,.7);padding:8px 10px;border-radius:6px;display:none;white-space:pre-line}
 #carrega{position:fixed;inset:0;display:grid;place-items:center;font-size:16px}
+#revisao{position:fixed;top:10px;left:50%;transform:translateX(-50%);padding:6px;background:#16191de6;border-radius:10px;white-space:nowrap}
+#revisao button,#revisao select{color:#ffe3af;background:#292c30;border:1px solid #8a7a62;border-radius:7px;font:14px system-ui;padding:9px}
+#revisao output{font-variant-numeric:tabular-nums;padding:0 6px}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head><body>
@@ -22,11 +25,14 @@ Clique na tela para prender o mouse. Nada é animação: os músculos têm forç
 <b>1</b> espada · <b>2</b> acha · <b>R</b> recomeça · <b>H</b> esconde esta ajuda e mostra o registro · <b>Esc</b> solta o mouse
 </div>
 <div id="log"></div>
+<nav id="revisao" hidden><output></output>
+<select aria-label="Velocidade"><option value="1">1×</option><option value=".5">½×</option><option value=".25" selected>¼×</option></select>
+<button>Pausar</button> <button>+ Quadro</button></nav>
 <script type="module">
 import * as THREE from 'three';
 import RAPIER from './vendor/rapier.mjs';
-import * as F from './fisica.js?v=esforco1';
-import * as IA from './ia.js?v=esforco1';
+import * as F from './fisica.js?v=uniao1';
+import * as IA from './ia.js?v=uniao1';
 const qs=new URLSearchParams(location.search);
 try{await RAPIER.init()}catch(e){document.getElementById('carrega').textContent='A física (WebAssembly) não abriu neste navegador: '+e.message;throw e}
 document.getElementById('carrega').remove();
@@ -59,12 +65,20 @@ function malhaHomem(cor){const pano=new THREE.MeshStandardMaterial({color:cor,ro
  add('cabeca',new THREE.Mesh(new THREE.SphereGeometry(.1,20,14),pele),[0,-.005,.01],[.92,1.08,1]);
  {const elmo=new THREE.Mesh(new THREE.SphereGeometry(.112,20,12,0,Math.PI*2,0,Math.PI*.55),aco);elmo.position.set(0,.012,0);elmo.castShadow=true;g.cabeca.add(elmo);
   const nariz=new THREE.Mesh(new THREE.BoxGeometry(.018,.07,.02),aco);nariz.position.set(0,-.02,.105);g.cabeca.add(nariz)}
- for(const l of['D','E']){add('braco'+l,caps(.05,.18,pano));add('ante'+l,caps(.042,.16,pele));add('mao'+l,new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),couro),[0,0,0],[.9,1.1,.75]);
-  add('coxa'+l,caps(.065,.28,calca));add('perna'+l,caps(.05,.3,calca));add('pe'+l,new THREE.Mesh(new THREE.BoxGeometry(.1,.08,.26),couro))}
+ for(const l of['D','E']){add('braco'+l,caps(.05,.225,pano));add('ante'+l,caps(.042,.205,pele));add('mao'+l,new THREE.Mesh(new THREE.SphereGeometry(.045,12,10),couro),[0,0,0],[.9,1.1,.75]);
+  add('coxa'+l,caps(.065,.37,calca));add('perna'+l,caps(.05,.40,calca));add('pe'+l,new THREE.Mesh(new THREE.BoxGeometry(.1,.08,.26),couro))}
  return g}
 function malhaArma(tipo){const o=new THREE.Group(),m=(geo,mat,y)=>{const x=new THREE.Mesh(geo,mat);x.position.y=y;x.castShadow=true;o.add(x);return x};
- if(tipo==='espada'){m(new THREE.CylinderGeometry(.016,.016,.27,10),couro,.135);m(new THREE.SphereGeometry(.03,12,10),aco,-.01);m(new THREE.BoxGeometry(.22,.022,.03),aco,.27);
-  m(new THREE.BoxGeometry(.044,.86,.007),aco,.7);const pt=m(new THREE.ConeGeometry(.031,.1,4),aco,1.18);pt.scale.set(1,1,.16);pt.rotation.y=Math.PI/4}
+ if(tipo==='espada'){
+  const A=F.ARMAS.espada,guarda=A.col.find(c=>c.guarda),gume=A.col.find(c=>c.gume);
+  const inicio=guarda.y+guarda.f[2],ponta=.10,fim=A.ponta-ponta;
+  m(new THREE.CylinderGeometry(.016,.016,guarda.y,10),couro,guarda.y/2);
+  m(new THREE.SphereGeometry(.03,12,10),aco,0);
+  m(new THREE.BoxGeometry(...guarda.f.slice(1).map(x=>2*x)),aco,guarda.y);
+  m(new THREE.BoxGeometry(2*gume.f[1],fim-inicio,2*gume.f[3]),aco,(inicio+fim)/2);
+  const pt=m(new THREE.ConeGeometry(Math.SQRT2*gume.f[1],ponta,4),aco,fim+ponta/2);
+  pt.geometry.rotateY(Math.PI/4);pt.scale.z=gume.f[3]/gume.f[1];
+ }
  else{m(new THREE.CylinderGeometry(.018,.018,1.75,10),madeira,.875);m(new THREE.BoxGeometry(.04,.2,.12),aco,1.63);m(new THREE.BoxGeometry(.03,.12,.04),aco,1.72);
   const bico=m(new THREE.BoxGeometry(.025,.14,.03),aco,1.6);bico.position.z=-.1;bico.rotation.x=.6}
  cena.add(o);return o}
@@ -117,17 +131,40 @@ function controleJogador(dt){if(iaJ){IA.passoIA(iaJ,dt);ctl.yaw=J.yawC??J.quer.y
 let ult=performance.now(),acum=0,parado=qs.has('pausa'),primeiro=true;if(qs.has('semajuda'))ajuda.classList.add('some');
 function quadro(dt){controleJogador(dt);IA.passoIA(ia,dt);F.passo(M,dt)}
 function poe(g,h){const r=F.retrato(h);for(const n in g){const[p,q]=r[n];g[n].position.set(...p);g[n].quaternion.set(...q)}return r}
-function desenha(){const w=innerWidth,h=innerHeight;if(cv.width!==Math.round(w*ren.getPixelRatio())){ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+function desenha(){const w=innerWidth,h=innerHeight;if(cam.aspect!==w/h||cv.width!==Math.round(w*ren.getPixelRatio())||cv.height!==Math.round(h*ren.getPixelRatio())){ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
  poe(mJ,J);const rA=poe(mA,A);const rJ=F.retrato(J);
  for(const[o,r]of[[aJ,rJ],[aA,rA]])if(r.arma){o.position.set(...r.arma[0]);o.quaternion.set(...r.arma[1])}
  // câmera atrás do ombro direito, olhando para o meio da luta
  const pc=J.b.peito.translation(),yaw=ctl.yaw,fw=[Math.sin(yaw),0,Math.cos(yaw)],rt=[-Math.cos(yaw),0,Math.sin(yaw)];
  let alvo=new THREE.Vector3(pc.x+fw[0]*1.3,1.15,pc.z+fw[2]*1.3),pos=new THREE.Vector3(pc.x-fw[0]*3.0+rt[0]*1.0,2.1,pc.z-fw[2]*3.0+rt[2]*1.0);
- if(qs.get('vista')==='lado'){alvo=new THREE.Vector3(pc.x+fw[0]*1.3,1.1,pc.z+fw[2]*1.3);pos=new THREE.Vector3(alvo.x+rt[0]*4.2,1.5,alvo.z+rt[2]*4.2)}
+ if(qs.get('vista')==='lado'){
+  alvo=new THREE.Vector3(pc.x+fw[0]*1.3,1.1,pc.z+fw[2]*1.3);
+  let distancia=4.2;
+  if(revisao){
+   const outro=A.b.peito.translation();
+   alvo.set((pc.x+outro.x)/2,1.1,(pc.z+outro.z)/2);
+   const largura=Math.hypot(pc.x-outro.x,pc.z-outro.z)+1.45;
+   distancia=Math.max(distancia,largura/(2*cam.aspect*Math.tan(cam.fov*Math.PI/360)));
+  }
+  pos=new THREE.Vector3(alvo.x+rt[0]*distancia,1.5,alvo.z+rt[2]*distancia)
+ }
  if(primeiro){cam.position.copy(pos);primeiro=false}else cam.position.lerp(pos,.25);cam.lookAt(alvo);sol.position.set(pc.x-fw[0]*6+rt[0]*4,11,pc.z-fw[2]*6+rt[2]*4);sol.target.position.set(pc.x,0,pc.z);
  ren.render(cena,cam);
  if(log.style.display==='block')log.textContent=M.eventos.slice(-12).map(e=>`${e.h?'vermelho':'você'}: ${e.txt}`).join('\n')}
-function laco(t){const dt=Math.min(.05,(t-ult)/1000);ult=t;if(!parado){acum+=dt;while(acum>=1/60){quadro(1/60);acum-=1/60}}desenha();requestAnimationFrame(laco)}
+const barra=document.querySelector('#revisao'),revisao=qs.has('revisao');
+const [pausa,passo]=barra.querySelectorAll('button'),tempo=barra.querySelector('output');
+let velocidade=1;
+if(revisao){
+ barra.hidden=false;
+ const seletor=barra.querySelector('select');
+ seletor.onchange=()=>{velocidade=+seletor.value};
+ seletor.onchange();
+ const parar=v=>{parado=v;pausa.textContent=v?'Retomar':'Pausar';acum=0;ult=performance.now()};
+ parar(parado);
+ pausa.onclick=()=>parar(!parado);
+ passo.onclick=()=>{parar(true);quadro(1/60);desenha();tempo.value=M.t.toFixed(2)+' s'};
+}
+function laco(t){const dt=Math.min(.05,(t-ult)/1000);ult=t;if(!parado){acum+=dt*velocidade;while(acum>=1/60){quadro(1/60);acum-=1/60 }desenha();if(revisao)tempo.value=M.t.toFixed(2)+" s"}requestAnimationFrame(laco)}
 await comecar();setTimeout(()=>{if(!ajuda.classList.contains('some'))ajuda.classList.add('some')},14000);
-if(!parado)requestAnimationFrame(laco);else desenha();
+if(parado)desenha();if(!parado||revisao)requestAnimationFrame(laco);
 </script></body></html>
