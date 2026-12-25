@@ -85,6 +85,83 @@ function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
  return melhor;
 }
 
+// ================= limites combinados do braço =================
+// Ângulos da cadeia escápula–ombro–cotovelo–punho, em graus, cada um no referencial do segmento anterior.
+// Direita é x negativo no corpo. O y de cada osso aponta da ponta para a raiz e o z do úmero, para a ponta do cotovelo.
+//  elevacao, recuo   clavícula sobre o tórax. Recuo positivo leva o ombro para trás.
+//  abertura, plano   úmero sobre o tórax. Abertura 0 = pendurado. Plano 0 = para o lado, 90 = à frente.
+//  giro              úmero no próprio eixo, a partir do braço pendurado com o cotovelo para trás. Positivo = interno.
+//  flexao, dobradica cotovelo. Dobradiça é quanto a dobra desenhada foge do único eixo que ele tem.
+//  cabo              entre o antebraço (rumo à mão) e o cabo (rumo ao polegar). 90 = pegada de martelo.
+//  pronacao          giro do antebraço que a direção do cabo exige. 0 = polegar na linha da dobra. Negativo = supinação.
+//  frouxo            quanto a mão desenhada está girada em relação ao cabo.
+const GRAU=180/Math.PI;
+// Giro do úmero com o braço a 90°, amplitude passiva de McCully et al. 2005 (J Shoulder Elbow Surg), convertida para o
+// zero acima (soma o plano). Linhas: plano, externo, interno. Com o braço pendurado: 72 externo (medido), 90 interno (estimado).
+const GIRO_OMBRO=[[0,-118,90],[40,-77,115],[90,-30,139]];
+// Antebraço 80/80 (AAOS). O punho ajuda quando o cabo passa inclinado na palma: 60° para cada lado, com o cabo de 35° a 115°.
+const LIM_BRACO={elevacao:45,recuo:35,flexao:150,pronacao:80,punho:60,caboMin:35};
+const anguloEm=(e,a,c)=>Math.atan2(dot(e,crs(a,c)),dot(a,c))*GRAU;
+function limiteGiro(abertura,plano){
+ const p=clampR(plano,0,90),k=p<40?0:1,A=GIRO_OMBRO[k],B=GIRO_OMBRO[k+1],u=(p-A[0])/(B[0]-A[0]),v=clampR(abertura/90,0,1);
+ return[-72+(A[1]+(B[1]-A[1])*u+72)*v,90+(A[2]+(B[2]-A[2])*u-90)*v];
+}
+function limitePronacao(cabo){
+ const c=Math.abs(Math.cos(cabo/GRAU)),s=Math.sqrt(Math.max(1e-9,1-c*c));
+ const f=Math.min(LIM_BRACO.punho/GRAU,Math.acos(Math.min(1,c/Math.cos(LIM_BRACO.caboMin/GRAU))));
+ return LIM_BRACO.pronacao+Math.asin(Math.min(1,c/s*Math.tan(f)))*GRAU;
+}
+const excede=(v,a,b)=>v<a?v-a:v>b?v-b:0;
+// Giro do ombro e do antebraço que uma posição do cotovelo exige. y1, y2: eixos do braço e do antebraço; d: direção do cabo.
+function girosBraco(tor,lado,y1,y2,d){
+ const X=[tor[0],tor[1],tor[2]],Y=[tor[4],tor[5],tor[6]],Z=[tor[8],tor[9],tor[10]];
+ const local=v=>[dot(X,v),dot(Y,v),dot(Z,v)],x1=nrm(crs(y1,y2)),z1=local(crs(x1,y1)),u=local(sc(y1,-1));
+ // Caminho mais curto do braço pendurado até u; o que sobra em volta do próprio eixo é o giro.
+ const v=[-u[2],0,u[0]],w=[0,0,-1],a=crs(v,w),k=1/Math.max(1e-6,1-u[1]),zero=add(add(w,a),sc(crs(v,a),k));
+ const r={abertura:Math.acos(clampR(-u[1],-1,1))*GRAU,plano:Math.atan2(u[2],lado*u[0])*GRAU,giro:lado*anguloEm(u,zero,z1),pronacao:null,cabo:null};
+ if(d){r.cabo=Math.acos(clampR(-dot(d,y2),-1,1))*GRAU;r.pronacao=-lado*anguloEm(y2,crs(y2,x1),d)}
+ return r;
+}
+function excessosBraco(g){
+ const[a,b]=limiteGiro(g.abertura,g.plano);
+ let p=0;if(g.pronacao!==null){const l=limitePronacao(g.cabo);p=excede(g.pronacao,-l,l)}
+ return{giro:excede(g.giro,a,b),pronacao:p};
+}
+// Menor giro do cotovelo em volta da linha ombro–mão que devolve ombro e antebraço aos limites. Se os dois puxam para lados
+// opostos, fica no meio. A mão e os comprimentos não mudam.
+function giroPermitido(tor,lado,S,E,H,axis,d){
+ const meio=add(S,sc(axis,dot(sub(E,S),axis))),u=sub(E,meio),v=crs(axis,u);
+ const mede=a=>{const e=add(meio,add(sc(u,Math.cos(a)),sc(v,Math.sin(a))));return excessosBraco(girosBraco(tor,lado,nrm(sub(S,e)),nrm(sub(e,H)),d))};
+ let r=mede(0),custo=r.giro*r.giro+r.pronacao*r.pronacao,a=0;
+ for(let i=0;i<3&&custo>.25;i++){
+  const q=mede(a+.05),g=(q.giro-r.giro)/.05,p=(q.pronacao-r.pronacao)/.05,n=g*g+p*p;
+  if(n<1)break;
+  const b=clampR(a-clampR((g*r.giro+p*r.pronacao)/n,-.6,.6),-1.4,1.4),t=mede(b),c=t.giro*t.giro+t.pronacao*t.pronacao;
+  if(c>=custo)break;
+  a=b;r=t;custo=c;
+ }
+ return a;
+}
+// Reduz o desvio até ele não levar o braço mais para dentro do corpo do que já estava.
+function desvioLivre(a,S,E,H,axis,volumes){
+ if(!a||!volumes)return a;
+ const meio=add(S,sc(axis,dot(sub(E,S),axis))),u=sub(E,meio),v=crs(axis,u);
+ const toca=a=>{const e=add(meio,add(sc(u,Math.cos(a)),sc(v,Math.sin(a))));let s=0;for(const[c,r]of volumes)s+=invasao(S,e,c,r+.02)+invasao(e,H,c,r+.02);return s};
+ const antes=toca(0)+1e-6;
+ for(const f of [1,.75,.5,.25])if(toca(a*f)<=antes)return a*f;
+ return 0;
+}
+// Leitura completa das matrizes desenhadas, para o laboratório e os testes.
+function angulosBraco(M,b,cabo){
+ const lado=b===4?-1:1,T=M[13],y1=M[b].slice(4,7),z1=M[b].slice(8,11),y2=M[b+1].slice(4,7),z2=M[b+1].slice(8,11);
+ const d=cabo?cabo.slice(4,7):null,c=M4.v(M4.inv(T),sc(M[b===4?15:16].slice(0,3),lado)),g=girosBraco(T,lado,y1,y2,d);
+ const flexao=Math.acos(clampR(dot(y1,y2),-1,1))*GRAU,s=d&&sub(d,sc(y2,dot(d,y2)));
+ return{elevacao:Math.asin(clampR(c[1],-1,1))*GRAU,recuo:Math.atan2(-c[2],lado*c[0])*GRAU,...g,flexao,
+  // Com o braço quase reto o plano da dobra não existe; com o cabo na linha do antebraço, a mão gira livre.
+  dobradica:flexao>12?Math.abs(anguloEm(y1,z1,sub(y2,sc(y1,dot(y1,y2))))):0,
+  frouxo:s?(len(s)>.2?Math.abs(anguloEm(y2,s,z2)):0):null};
+}
+
 // Transporta o plano do cotovelo anterior para o novo eixo ombro–mão.
 // Uma rotação em torno desse eixo preserva as duas medidas e o ponto da mão.
 // Referência anatômica no espaço do tórax. Quando a mão baixa,
@@ -99,12 +176,25 @@ function poloNatural(tor,b,S,H,axis,polo){
  const peso=.78*baixo*clampR((len(proj)-.18)/.5,0,1);
  return peso?nrm(add(sc(polo,1-peso),sc(nrm(proj),peso))):polo;
 }
-function estabilizaBraco(M,b,ant,dt,volumes,natural=false){
+// Leva z de onde estava (ref) para o novo valor em volta de y, no máximo max radianos.
+function giroLimitado(ref,y,z,max){
+ const r=ortho(ref,y,z),a=clampR(Math.atan2(dot(y,crs(r,z)),dot(r,z)),-max,max);
+ return add(sc(r,Math.cos(a)),sc(crs(y,r),Math.sin(a)));
+}
+function estabilizaBraco(M,b,ant,dt,volumes,natural=false,cabo=null){
  const A=M[b],B=M[b+1],S=A.slice(12,15),E=B.slice(12,15);
  const H=sub(E,sc(B.slice(4,7),LB)),axis=nrm(sub(H,S));
  const polo=ortho(sub(E,S),axis,A.slice(8,11));
  const continuo=ant&&dt>=0&&dt<.16;
- const alvo=natural?poloNatural(M[13],b,S,H,axis,polo):polo;
+ let alvo=natural?poloNatural(M[13],b,S,H,axis,polo):polo,a=0;
+ if(natural){
+  const meio=add(S,sc(axis,dot(sub(E,S),axis))),ideal=add(meio,sc(alvo,len(sub(E,meio))));
+  a=giroPermitido(M[13],b===4?-1:1,S,ideal,H,axis,cabo);
+  // O desvio entra e sai aos poucos: a velocidade do cotovelo continua sendo a do movimento original.
+  if(continuo)a=ant.a+clampR(a-ant.a,-6*dt,6*dt);
+  a=desvioLivre(a,S,ideal,H,axis,volumes);
+  if(a)alvo=add(sc(alvo,Math.cos(a)),sc(crs(axis,alvo),Math.sin(a)));
+ }
  const prev=continuo?ortho(ant.polo,axis,alvo):alvo;
  const ang=Math.atan2(dot(axis,crs(prev,alvo)),dot(prev,alvo));
  const limite=continuo?9*dt:1;
@@ -123,16 +213,24 @@ function estabilizaBraco(M,b,ant,dt,volumes,natural=false){
   }
   const e=add(S,giro(sub(E,S)));for(let k=0;k<3;k++)B[12+k]=e[k];
  }
+ // O cotovelo é uma dobradiça: o úmero desenhado gira junto com o plano da dobra.
+ // Quase reto (menos de 12°) o plano some e vale o giro limitado de antes.
+ const y1=A.slice(4,7),y2=B.slice(4,7),dobra=sub(y2,sc(y1,dot(y1,y2))),dobrado=natural&&len(dobra)>.2;
+ if(dobrado){let z=nrm(dobra);if(continuo)z=giroLimitado(ant.za,y1,z,14*dt);const x=crs(y1,z);for(let k=0;k<3;k++){A[k]=x[k];A[8+k]=z[k]}}
+ // A mão fecha no cabo: o antebraço gira com ele, já na posição final do cotovelo.
+ if(cabo){const z=ortho(cabo,y2,B.slice(8,11)),x=crs(y2,z);for(let k=0;k<3;k++){B[k]=x[k];B[8+k]=z[k]}}
  if(continuo){
   // Limita a rotação axial do braço e do antebraço inclusive quando os eixos se alinham.
+  // Com a mão no cabo vale a velocidade de um antebraço de verdade em golpe (cerca de 1150°/s). Quando o cabo se alinha
+  // com o antebraço, a direção dele em volta do eixo deixa de contar e volta o limite menor.
   for(const mat of [A,B]){
-   const y=mat.slice(4,7),z=mat.slice(8,11),ref=ortho(mat===A?ant.za:ant.z,y,z);
-   const roll=clampR(Math.atan2(dot(y,crs(ref,z)),dot(ref,z)),-7*dt,7*dt);
-   const novo=add(sc(ref,Math.cos(roll)),sc(crs(y,ref),Math.sin(roll))),x=crs(y,novo);
+   if(mat===A&&dobrado)continue;
+   const y=mat.slice(4,7),max=mat===B&&cabo?7+5*clampR((len(crs(y,cabo))-.2)/.3,0,1):7;
+   const novo=giroLimitado(mat===A?ant.za:ant.z,y,mat.slice(8,11),max*dt),x=crs(y,novo);
    for(let k=0;k<3;k++){mat[k]=x[k];mat[8+k]=novo[k]}
   }
  }
- return {e:B.slice(12,15),za:A.slice(8,11),polo:ortho(sub(B.slice(12,15),S),axis,polo),z:B.slice(8,11)};
+ return {e:B.slice(12,15),za:A.slice(8,11),polo:ortho(sub(B.slice(12,15),S),axis,polo),z:B.slice(8,11),a};
 }
 
 // O pescoço cede um pouco quando a mão não pode sair do caminho.
@@ -188,7 +286,8 @@ function poseVisual(m,p,r,t){
  if(q===p)for(let b=4;b<=7;b++)M[b]=M[b].slice();
  const volumes=[[M4.p(M[3],[0,.13,0]),.196],[M4.p(M[13],[0,.13,0]),.19],
   [M4.p(M[2],[0,.11,0]),.16],[M[1].slice(12,15),.16]];
- m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes,!m.down),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes,!m.down)};
+ const cabo=!m.down&&seguraHaste(q)?M[12].slice(4,7):null;
+ m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes,!m.down,cabo),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes,!m.down,cabo)};
  if(q.toca)for(const t of q.toca)if(t.u>.5&&t.b>3&&t.b<8)seguraBraco(M,t);
  ajustarHaste(M,q);
  m.visual.cervical=recuoCervical(M,ant&&ant.cervical,dt,q.toca);

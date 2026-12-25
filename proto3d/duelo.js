@@ -28,7 +28,7 @@ const dueloLab=(()=>{
    const base=cache?cache.p:poseDe(m),p=poseRespirada(m,base);
    const r=cache&&p===base?cache.r:bake(p);
    const M=poseVisual(m,p,{mdl:r.mdl.slice()},simT);
-   const segura=!p.semAcha&&!p.hR&&!p.hL&&!p.hRb&&!p.hLb;
+   const segura=seguraHaste(p);
    return {m,M,bruta:segura?r.M:null};
   });
  }

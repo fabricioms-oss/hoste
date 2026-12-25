@@ -27,6 +27,9 @@ button{background:#ead1a0;color:#18160f;min-width:82px}
 <canvas id="c"></canvas>
 <canvas id="ossos" hidden></canvas>
 <aside id="leitura" hidden><small id="placar"></small><div><output></output><span>Direita</span><span>Esquerda</span></div>
+<div><span>Escápula</span><output></output><output></output></div>
+<div><span>Ombro</span><output></output><output></output></div>
+<div><span>Antebr.</span><output></output><output></output></div>
 <div><span>Cotovelo</span><output></output><output></output></div>
 <div><span>Joelho</span><output></output><output></output></div>
 <div><span>Pé</span><output></output><output></output></div>
@@ -42,10 +45,10 @@ button{background:#ead1a0;color:#18160f;min-width:82px}
 <nav><select id="view" aria-label="Vista"><option value="1.57">Perfil</option><option value="0">Frente</option><option value="0.75">Diagonal</option><option value="topo">Superior</option><option value="3.14">Costas</option></select>
 <select id="speed" aria-label="Velocidade"><option value="1">Normal</option><option value=".5">½×</option><option value=".25">¼×</option></select>
 <button id="pause">Pausar</button><button id="step">+ Quadro</button></nav>
-<script src="corpo.js?v=haste4"></script><script src="malha.js?v=haste4"></script><script src="render.js?v=haste4"></script>
-<script src="caixa.js?v=haste4"></script><script src="movimento.js?v=haste4"></script>
-<script src="../js/nomes.js"></script><script src="fichas.js?v=haste4"></script>
-<script src="apoio-lab.js?v=haste4"></script><script src="duelo.js?v=haste4"></script><script src="laboratorio.js?v=haste4"></script>
+<script src="corpo.js?v=limites1"></script><script src="malha.js?v=limites1"></script><script src="render.js?v=limites1"></script>
+<script src="caixa.js?v=limites1"></script><script src="movimento.js?v=limites1"></script>
+<script src="../js/nomes.js"></script><script src="fichas.js?v=limites1"></script>
+<script src="apoio-lab.js?v=limites1"></script><script src="duelo.js?v=limites1"></script><script src="laboratorio.js?v=limites1"></script>
 <script>
 'use strict';
 const mode=document.querySelector('#mode'),view=document.querySelector('#view'),speed=document.querySelector('#speed');

@@ -40,8 +40,8 @@ Na raiz, `python3 -m http.server 8765` e abrir `http://localhost:8765/proto3d/`.
 - `comandos.cjs [linha|igual|postura|acha]` e `ordem.cjs [0-7]` ordens de grupo.
 - `armas.cjs 25 1 22` armas dentro de corpos, fio e ponta; `FIS=1` mede o corpo físico.
 - `dor.cjs [semente]` mão na ferida · `arrasto.cjs` resgate.
-- `referencia.cjs` roda 27 testes. `reproduzir.cjs [relatório.json]` repete uma batalha com semente; com `?diag=1` o corpo físico fica desligado, porque depende da câmera e dos núcleos.
-- `autocolisao.cjs` já falhava antes na semente padrão. As medidas variam muito por batalha: comparar com 12 ou mais sementes.
+- `referencia.cjs` roda 28 testes. `limites.cjs` mede escápula, ombro, cotovelo e punho e aponta inversões. `reproduzir.cjs [relatório.json]` repete uma batalha com semente; com `?diag=1` o corpo físico fica desligado, porque depende da câmera e dos núcleos.
+- As medidas variam muito por batalha: comparar com 12 ou mais sementes.
 
 ## Pendente
 - No chão, cotovelo, joelho ou pé do corpo físico às vezes salta 20 a 40 cm num passo.

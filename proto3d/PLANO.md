@@ -10,7 +10,7 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 
 ## M2 • Um corpo convincente
 - [x] 04. Conferir proporções e pivôs de frente, lado e costas com as referências de 1415.
-- [ ] 05. Testar limites combinados de escápula, ombro, cotovelo e punho. Detectar inversões quadro a quadro.
+- [x] 05. Testar limites combinados de escápula, ombro, cotovelo e punho. Detectar inversões quadro a quadro.
 - [ ] 06. Modelar força, fadiga, torque e inércia pela distribuição de massa do conjunto corpo e arma.
 - [ ] 07. Coordenar olhar, tronco, transferência de peso e recuperação da guarda.
 - [ ] 08. Medir deslizamento dos pés, curvas, corrida, rastejo e mudanças de direção.
@@ -81,6 +81,34 @@ As referências frontais de Agincourt permitem estimar proporções pela altura 
 
 Repetir com node ferramentas/anatomia.cjs. O teste verifica os dois lados, segmentos, contato no chão e posição da mão na haste. A altura de 1,904 m inclui o elmo. Os limites do teste detectam regressões deste modelo e não representam limites médicos.
 
-### Retomada após 04
+## 05 • Limites combinados do braço
 
-Seguir a primeira etapa aberta da lista acima. Para 05, medir o giro de cada articulação no referencial do segmento anterior durante os três golpes e o duelo. Registrar quadro, lado e posição nas inversões. Conferir pegada e colisões antes e depois. Deixar a etapa 16 reservada até o autor retomá-la.
+Rodar `node ferramentas/limites.cjs`. Mede cada junta no referencial do osso anterior nos três golpes e em quatro duelos (sementes 1415, 42, 777 e 9), e lista as inversões com quadro, lado, junta e posição da mão. Com um movimento.js antigo como argumento, mede aquela versão com as mesmas réguas (só a correção visual, não o corpo.js). No laboratório, o painel mostra escápula, ombro e antebraço. O sinal ! marca o que passa do limite.
+
+Limites usados. Giro do ombro com o braço a 90°, amplitude passiva de [McCully et al. 2005](https://pages.uoregon.edu/biomech/obl/articles/2005_mccully_jses.pdf), que muda conforme o braço está ao lado ou à frente. O giro interno com o braço pendurado e a manutenção da faixa acima de 90° são estimativas. Antebraço 80° para cada lado. O punho soma até 60° quando o cabo passa inclinado na palma. Inversão é mais de 1350°/s entre um osso e o anterior.
+
+O que foi achado e corrigido.
+- A acha desenhada virava cerca de 150° num único quadro no martelo pelo lado direito e chegava a apontar 90° para fora da acha simulada. Cada mão se desviava do tórax sozinha e a haste seguia a linha entre elas. Agora `maosNaHaste` em corpo.js move as duas mãos juntas e mantém a direção da haste.
+- O úmero desenhado saía até 90° do plano da dobra do cotovelo, e o punho ficava girado 17° (mediana) em relação ao cabo.
+- A mão que cruza o peito leva a escápula à frente, até 23°. O braço não entra mais no tórax.
+- Ao ficar de pé, os pés subiam 25 cm por três quadros, porque a pilha ainda contava o corpo do próprio homem deitado.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Haste desenhada contra a simulada no golpe, p95 | 71° | 4° |
+| Viradas da haste num quadro, seis duelos | 8 | 0 |
+| Inversões de junta, quatro duelos | 10 | 6 |
+| Ombro fora do limite no duelo | 0,7% | 0% |
+| Antebraço e punho fora do limite no duelo | 7,5% | 3,8% |
+| Braço dentro do tórax em 14.400 amostras, sementes 1415, 42 e 777 | 18, 4 e 9 | 0, 0 e 0 |
+
+Em 16 batalhas de achas com 96 homens, golpes, quedas e mortes ficaram dentro da variação entre sementes. Com espada e adaga o resultado é idêntico. A simulação custa o mesmo. A pose visual passou de 1,0 para 1,2 ms por quadro com 96 homens, medido em Node. A referência origem-chromium.json foi gravada de novo no Chromium, porque os braços da acha mudaram de lugar.
+
+Limites conhecidos.
+- As inversões que restam duram um ou dois quadros, no preparo e no golpe rápido e ao levantar.
+- Nos três golpes de demonstração o antebraço ainda passa do limite em 37% a 50% das amostras, e no preparo do duelo também. A causa é a pegada: o martelo pelo lado direito deixa a mão direita atrás, cruza os braços e quase não gira o tronco. Tratar o tronco na etapa 07 e a troca das mãos na etapa 10.
+- Com uma arma de uma mão ou mão livre, o giro do antebraço ainda não segue a arma. O corpo físico (duelo/fisica.js) não foi medido aqui.
+
+### Retomada após 05
+
+Seguir a primeira etapa aberta. Para 06, `cargaCorporal` já soma corpo e arma: conferir torque e inércia contra a pegada (m.pgap, m.troca) antes de mudar. Deixar a etapa 16 reservada até o autor retomá-la.

@@ -1972,6 +1972,8 @@ function quadrilCorpos(m,dt){
 }
 function esperaPouso(m,i,f){return PILHA&&!m.recupera&&f.h1!=null&&m.hTot!=null&&f.t<f.dur+.35&&m.hTot>alcanceQuadril(m,i,f.para,f.h1)+.02}
 function apoioPes(m,dt){
+ // No passo em que o homem fica de pé, a pilha ainda conta o corpo dele deitado: sem isto os pés subiam 25 cm sobre ele mesmo.
+ if(m.tErgueu===simT){for(const f of m.pes)f.solo=m.hBase||0;return}
  if(PILHA){apoioCorpos(m,dt);return}
  for(const f of m.pes){
   const piso=pisoSola(f.p,f.yaw);

@@ -150,8 +150,39 @@ function cedeOssos(M,ced,P){
   const[e,h]=ik2(S,T,sub(E,sc(add(S,H),.5)),LA,LB,ROM.elbowMin);
   vira([r.a],S,S,sub(E,S),sub(e,S));vira([r.b],E,e,sub(H,E),sub(h,e))}
 }
+// Duas mãos numa haste rígida, no referencial do tórax. a = mão de trás, b = mão da frente, d = direção simulada da haste.
+// Cada mão respeita o corpo e o alcance do próprio braço; depois a haste volta para a direção pedida, com a mesma distância
+// entre as mãos. Antes cada mão se desviava sozinha e a linha entre elas chegava a apontar para o lado oposto ao do golpe.
+const PEITO_X=.31,PEITO_Z=.24,ALCANCE=.565;
+function limitaMaoHaste(p,lado){
+ // Tronco: a mão que cairia dentro ou atrás dele passa pela frente. A superfície é contínua (meia elipse no peito, que desce
+ // para trás ao lado do corpo), então a mão nunca troca de saída de repente. Some acima dos ombros.
+ const k=clampR((.52-p[1])/.18,0,1);
+ if(k>0){
+  // Do lado oposto a frente é reta: a mão que cruza leva o braço junto, e ele precisa passar por cima do peito.
+  const x=lado*p[0]/PEITO_X,z=x<-1?PEITO_Z+3*PEITO_X*(x+1):x<0?PEITO_Z:x<1?PEITO_Z*Math.sqrt(1-x*x):-5*PEITO_X*(x-1);
+  if(p[2]<z)p[2]+=(z-p[2])*k;
+ }
+ // Mão alta não passa para trás da cabeça: quem vai para trás é a acha.
+ const z=-.4+.36*clampR((p[1]-.05)/.3,0,1)+.06*clampR((p[1]-.35)/.2,0,1);
+ if(p[2]<z)p[2]=z;
+ if(p[1]>.78)p[1]=.78;
+ const v=[p[0]-lado*.22,p[1]-.24,p[2]],l=len(v);
+ if(l>ALCANCE){const e=ALCANCE/l;p[0]=lado*.22+v[0]*e;p[1]=.24+v[1]*e;p[2]=v[2]*e}
+}
+function maosNaHaste(a,b,d,ladoA){
+ const g=dot(sub(b,a),d);a=a.slice();b=b.slice();
+ for(let i=0;;i++){
+  limitaMaoHaste(a,ladoA);limitaMaoHaste(b,-ladoA);
+  if(i===8)break;
+  const m=sc(add(a,b),.5),e=sc(d,g/2);a=sub(m,e);b=add(m,e);
+ }
+ return[a,b];
+}
+// As duas mãos na haste da acha.
+const seguraHaste=p=>!(p.toca||p.semAcha||p.hR||p.hL||p.hRb||p.hLb);
 function ajustarHaste(M,p){
- if(p.toca||p.semAcha||p.hR||p.hL||p.hRb||p.hLb)return;
+ if(!seguraHaste(p))return;
  const A=M[12],d=A.slice(4,7),o=A.slice(12,15);
  const a=M4.p(M[5],[0,-LB,0]),b=M4.p(M[7],[0,-LB,0]);
  const v=sub(b,a),dist=len(v);
@@ -205,10 +236,13 @@ function bake(P){
  // as duas mãos ficam na haste: a de trás alcança o punho (senão a acha vem até ela); a da frente desliza pela haste
  // até um ponto que o braço alcança (como se faz com a acha); se nenhum ponto serve, a acha chega mais perto do corpo
  let g2=P.gap||GRIP2;const g2p=g2;
+ const tq=P.troca||0;   // troca: 0 = mão direita atrás, 1 = esquerda atrás (deslizam uma pela outra)
+ let maoD=null,maoE=null;   // de pé com a acha: os dois punhos já resolvidos sobre a haste
  if(!P.hRb&&!P.hR&&!P.hLb&&!P.hL){
   // ombro: com a mão acima dos ombros ela não passa para trás da cabeça (só com rotação externa impossível e o cotovelo
   // para trás); quem vai para trás é a acha, pelo ângulo do pulso e da haste, não a mão
-  {const ti=M4.inv(tor),Gl=M4.p(ti,G);let mud=false;
+  const rigida=!P.semAcha&&!P.noChao&&P.piso==null;   // também com uma das mãos indo para uma ferida: a haste não muda de regra no meio
+  if(!rigida){const ti=M4.inv(tor),Gl=M4.p(ti,G);let mud=false;
    if(Gl[1]>.15){const zmin=-.04*clampR((Gl[1]-.15)/.2,0,1)+(Gl[1]>.35?.06:0)*clampR((Gl[1]-.35)/.2,0,1);if(Gl[2]<zmin){Gl[2]=zmin;mud=true}}
    if(Gl[1]>.78){Gl[1]=.78;mud=true}{const sx=(P.troca||0)>.5?-1:1;if(Gl[0]*sx>.25){Gl[0]=.25*sx;mud=true}}
    if(mud)G=M4.p(tor,Gl)}
@@ -217,7 +251,13 @@ function bake(P){
   const w=sub(G,SL),b2=dot(w,D),c2=dot(w,w)-RCH*RCH,disc=b2*b2-c2;
   if(disc>=0){const t0=-b2-Math.sqrt(disc),t1=-b2+Math.sqrt(disc),lo=Math.max(.3,t0),hi=Math.min(.9,t1);
    if(lo<=hi)g2=Math.max(lo,Math.min(hi,g2p));else g2=Math.max(.3,Math.min(.9,-b2))}else g2=Math.max(.3,Math.min(.9,-b2));
-  const H2=add(G,sc(D,g2)),u=sub(H2,SL),du=len(u);if(du>RCH){const mv=sc(u,-(du-RCH)/du);G=add(G,mv)}}
+  const H2=add(G,sc(D,g2)),u=sub(H2,SL),du=len(u);if(du>RCH){const mv=sc(u,-(du-RCH)/du);G=add(G,mv)}
+  if(rigida){
+   const ti=M4.inv(tor),d=M4.v(ti,D),r=M4.p(ti,add(G,sc(D,g2*tq))),l=M4.p(ti,add(G,sc(D,g2*(1-tq)))),q=tq>.5;
+   const[a,b]=q?maosNaHaste(l,r,d,1):maosNaHaste(r,l,d,-1);
+   maoD=M4.p(tor,q?b:a);maoE=M4.p(tor,q?a:b);
+   G=sub(M4.p(tor,a),sc(D,g2*Math.min(tq,1-tq)));   // a haste vem com a mão de trás
+  }}
  M[12]=M4.B(crs(D,Z),D,Z,sub(G,sc(D,P.mao||0)));
  const fw=M4.v(tor,[0,0,1]),up=M4.v(tor,[0,1,0]);
  // braço: a clavícula sobe e recua quando a mão vai alto ou para trás (mão atrás da orelha), e o ombro vai junto
@@ -227,7 +267,8 @@ function bake(P){
   // Contorna a quina do peito no referencial do tórax. Um alvo atrás
   // do corpo deve passar pelo lado do próprio ombro.
   const Tl=M4.p(invTor,T),x=side*Tl[0],z=Tl[2];
-  if(P.naHaste){if(Math.abs(Tl[0])<.23&&Tl[1]<.36&&z<.165){Tl[2]=.165;T=M4.p(tor,Tl)}}
+  if(maoD){}   // já resolvida com a haste
+  else if(P.naHaste){if(Math.abs(Tl[0])<.23&&Tl[1]<.36&&z<.165){Tl[2]=.165;T=M4.p(tor,Tl)}}
   else if(x<.31&&z<.24&&Tl[1]<.52){
    const apoio=clampR(((P.fa||0)-1.1)/.3,0,1)*clampR((.25-T[1])/.09,0,1);
    const peso=(1-apoio)*clampR((.52-Tl[1])/.2,0,1);
@@ -239,7 +280,7 @@ function bake(P){
    T=M4.p(tor,Tl);
   }
   const limite=Math.min(.105,-Tl[1]*.55-.025)-Math.max(0,Tl[2]-.26)*2;
-  if(!P.naHaste&&side*Tl[0]<limite){Tl[0]=side*limite;T=M4.p(tor,Tl)}
+  if(!P.naHaste&&!maoD&&side*Tl[0]<limite){Tl[0]=side*limite;T=M4.p(tor,Tl)}
   // Na transição para o chão, as mãos passam pelos lados do abdômen.
   if(P.noChao){
    const local=M4.p(invTor,T);
@@ -257,7 +298,9 @@ function bake(P){
    const q=M4.p(invTor,T);Tl[0]=q[0];Tl[1]=q[1];Tl[2]=q[2]}
   const hi=clampR((dot(sub(T,S0),up)+.05)/.45,0,1),back=clampR(-dot(sub(T,S0),fw)/.35,0,1);
   const recuo=side===P.ladoOmbro?(P.reacaoOmbro||0):0;
-  const el=.42*hi+Math.abs(recuo)*.35,rt=.35*back+recuo;
+  // Mão na haste que cruza o peito: a escápula avança (até 23°) e tira o braço de cima do peitoral.
+  const avanco=maoD?.4*clampR((.04-side*Tl[0])/.22,0,1)*clampR(Tl[2]/.15,0,1):0;
+  const el=.42*hi+Math.abs(recuo)*.35,rt=.35*back+recuo-avanco;
   const cl=M4.mulA(tor,M4.TR(side*.04,.2+(P.ombrosResp||0),0,M4.mulA(M4.RY(side*rt+(P.clavicula||0)),M4.RZ(side*el))));M[cb]=cl;
   // cotovelo: com a mão baixa aponta para baixo e para trás; com a mão acima do ombro abre para o lado e sobe (como no golpe de cima real)
   // o cotovelo nunca aponta para dentro do corpo (abdução/adução horizontal do ombro): componente para fora mínima
@@ -301,11 +344,10 @@ function bake(P){
  // armas de uma mão: na mão (sw/dg = g,d,e no corpo) ou na bainha
  const um=(A,b,bain)=>{if(A){const Dd=nrm(A.d),Zz=ortho(A.e||[0,1,0],Dd,[0,0,1]);M[b]=M4.B(crs(Dd,Zz),Dd,Zz,A.g)}else M[b]=M4.mulA(pel,M4.TR(bain[0],bain[1],bain[2],M4.RX(Math.PI)))};
  // a arma vai com a mão direita: se o braço não chega ao ponto pedido, é a arma que fica na mão, nunca solta no ar
- const tq=P.troca||0;   // troca: 0 = mão direita atrás, 1 = esquerda atrás (deslizam uma pela outra)
  const mD=al=>{[M[4],M[5]]=arm(-1,al,[-.35,-.85,-.25],15)},mE=al=>{[M[6],M[7]]=arm(1,al,P.es&&P.es.n?POLO_ESC:[.35,-.85,-.25],16)};
- mD(P.hRb||(P.hR?M4.p(tor,P.hR):add(G,sc(D,g2*tq))));
+ mD(P.hRb||(P.hR?M4.p(tor,P.hR):maoD||add(G,sc(D,g2*tq))));
  let naMao=null;if(P.hRb&&(P.sw||P.dg||P.ml||P.lc))naMao=sub(M4.p(M[5],[0,-LB,0]),P.hRb);
- mE(P.hLb?(naMao&&P.naHaste?add(P.hLb,naMao):P.hLb):(P.hL?M4.p(tor,P.hL):add(G,sc(D,g2*(1-tq)))));
+ mE(P.hLb?(naMao&&P.naHaste?add(P.hLb,naMao):P.hLb):(P.hL?M4.p(tor,P.hL):maoE||add(G,sc(D,g2*(1-tq)))));
  // a esquerda não alcançou o cabo: a arma e a direita vêm até ela
  if(naMao&&P.naHaste){let falta=sub(M4.p(M[7],[0,-LB,0]),add(P.hLb,naMao));const lf=len(falta);if(lf>.015){if(lf>.15)falta=sc(falta,.15/lf);mD(add(add(P.hRb,naMao),falta));naMao=sub(M4.p(M[5],[0,-LB,0]),P.hRb);mE(add(P.hLb,naMao))}}
  // a direita que segura o braço esquerdo precisa dele já no lugar

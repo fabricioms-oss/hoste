@@ -40,7 +40,11 @@ const laboratorio=(()=>{
   ctx.clearRect(0,0,innerWidth,innerHeight);
   const tela=p=>projetar(m,p),ponto=(b,y=0)=>tela(M4.p(M[b],[0,y,0]));
   const ang=b=>Math.round(Math.acos(clampR(dot(M[b].slice(4,7),M[b+1].slice(4,7)),-1,1))*180/Math.PI)+'°';
-  const dados=[t.toFixed(2).replace('.',',')+' s',ang(4),ang(6),ang(8),ang(10)];
+  // Giro do ombro, giro do antebraço e escápula, cada um no osso anterior. O sinal ! marca o que passa do limite combinado.
+  const bracos=[4,6].map(b=>{const a=angulosBraco(M,b,bruta?M[12]:null),e=excessosBraco(a);
+   const marca=(v,fora)=>v===null?'–':Math.round(v)+'°'+(Math.abs(fora)>5?' !':'');
+   return[marca(a.elevacao,excede(a.elevacao,-LIM_BRACO.elevacao,LIM_BRACO.elevacao)),marca(a.giro,e.giro),marca(a.pronacao,e.pronacao)]});
+  const dados=[t.toFixed(2).replace('.',',')+' s',...[0,1,2].flatMap(i=>[bracos[0][i],bracos[1][i]]),ang(4),ang(6),ang(8),ang(10)];
   if(m!==anterior){trilha=[];anterior=m}
   info.querySelector('section').hidden=!bruta;
   if(bruta){
