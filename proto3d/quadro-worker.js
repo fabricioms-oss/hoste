@@ -31,15 +31,20 @@ function escreverPose(m,bones,inicio){
   semSalto(m,visual);
   for(let b=0;b<NB;b++){const M=visual[b];for(let k=0;k<3;k++){const o=inicio+(b*3+k)*4;bones[o]=M[k];bones[o+1]=M[4+k];bones[o+2]=M[8+k];bones[o+3]=M[12+k]}}
 }
+// homem (a 0,9 m do chão) nos eixos da câmera: lado, altura e quantas vezes a distância do alvo ele está (1 na ortográfica)
+function naCamera(c,m){const x=m.x-c.e[0],y=.9-c.e[1],z=m.z-c.e[2];
+ return[x*c.r[0]+y*c.r[1]+z*c.r[2],x*c.u[0]+y*c.u[1]+z*c.u[2],c.d?(x*c.f[0]+y*c.f[1]+z*c.f[2])/c.d:1]}
+// está na tela, com folga em metros? Em perspectiva o que cabe na tela cresce com a distância
+function noQuadro(c,m,folga){const q=naCamera(c,m),w=Math.max(0,q[2]),g=c.d?folga*1.25:folga;
+ return(!c.d||q[2]*c.d>-folga)&&Math.abs(q[0])<c.hw*w+g&&Math.abs(q[1])<c.hh*w+g}
 function enviar(){
  const inicio=perfil?performance.now():0;
  ultimoTempo=simT;quadroVisual++;
- // Altura aproximada em pixels CSS na câmera ortográfica.
+ // Altura aproximada em pixels CSS na câmera, para quem está na distância do alvo.
  const pixels=cam?.altura*1.8/(2*cam?.hh);
  const intervalo=1;   // qualidade máxima em qualquer zoom (regra do Fabricio): toda pose a cada quadro, de perto e de longe
  const n=men.length,pos=new Float32Array(n*3);let q=0,alive=0;
- const visivel=m=>{if(!cam)return true;const qx=m.x-cam.e[0],qy=.9-cam.e[1],qz=m.z-cam.e[2];
-  return Math.abs(qx*cam.r[0]+qy*cam.r[1]+qz*cam.r[2])<cam.hw+2.5&&Math.abs(qx*cam.u[0]+qy*cam.u[1]+qz*cam.u[2])<cam.hh+2.5};
+ const visivel=m=>!cam||noQuadro(cam,m,2.5);
  // Os índices da ficha são globais. As poses ocupam apenas as linhas visíveis.
  const vis=new Uint8Array(n);let linhas=0;
  men.forEach((m,i)=>{if(visivel(m)){vis[i]=1;linhas++}const L=m.fisU||m;pos[i*3]=L.x;pos[i*3+1]=L.z;pos[i*3+2]=m.down?1:0});

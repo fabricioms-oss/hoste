@@ -109,8 +109,14 @@ function campo(){
   a=Math.min(x,a);b=Math.max(x,b);c=Math.min(z,c);d=Math.max(z,d);
  }
  seguir=false;cam.x=(a+b)/2;cam.z=(c+d)/2;
- const co=Math.abs(Math.cos(cam.yaw)),si=Math.abs(Math.sin(cam.yaw));
- cam.zoom=.58*Math.max(((b-a)*co+(d-c)*si+2)*innerHeight/innerWidth,(d-c)*co+(b-a)*si+3);
+ // o menor zoom em que os quatro cantos do exército, do chão à cabeça, cabem na tela, com o conjunto no meio
+ const cantos=[a-1,b+1].flatMap(x=>[c-1,d+1].flatMap(z=>[[x,0,z],[x,2,z]])),h=cv.height;
+ for(let i=0;i<12;i++){
+  camera();const q=cantos.map(proj);if(q.some(p=>!p[2])){cam.zoom*=2;continue}
+  const y=q.map(p=>p[1]),alto=Math.min(...y),baixo=Math.max(...y),lado=Math.max(...q.map(p=>Math.abs(p[0]/cv.width*2-1)));
+  arrastaChao(innerWidth/2,(alto+baixo)/2/h*innerHeight,innerWidth/2,innerHeight/2);
+  cam.zoom=Math.min(180,Math.max(1.65,cam.zoom*Math.max(lado,(baixo-alto)/h)/.88));
+ }
 }
 function vista(){
  if(!S)return;
@@ -147,7 +153,7 @@ cv.onpointermove=e=>{
   const q=[...toques.values()].find(o=>o!==p);
   zoom(Math.hypot(q[0]-p[0],q[1]-p[1])/Math.max(1,Math.hypot(q[0]-x,q[1]-y)));
  }else if(!toque||Math.hypot(x-toque[0],y-toque[1])>5){
-  seguir=false;toque=null;pan(x-p[0],y-p[1]);
+  seguir=false;toque=null;pan(x-p[0],y-p[1],x,y);
  }
  toques.set(e.pointerId,[x,y]);
 };

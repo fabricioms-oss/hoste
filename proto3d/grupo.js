@@ -38,13 +38,10 @@ function grpAtualiza(){
 }
 function grpEscolhe(ids){grp.sel=ids;grp.time=ids.length&&ids.every(i=>(S.grupo[i]&1)===(S.grupo[ids[0]]&1))?S.grupo[ids[0]]&1:-1;destinoPendente=false;ordemDada=null;grpAtualiza()}
 function grpModo(v){grp.modo=v;grp.caixa=null;if(!v)grpEscolhe([]);else grpAtualiza()}
-// ponto do chão debaixo do cursor (câmera ortográfica: o raio anda na direção da vista)
-function chaoEm(x,y){const r=cv.getBoundingClientRect(),a=((x-r.left)/r.width*2-1)*halfW,b=(1-(y-r.top)/r.height*2)*halfH;
- const p=[0,1,2].map(k=>camE[k]+camR[k]*a+camU[k]*b),t=-p[1]/camF[1];return[p[0]+camF[0]*t,p[2]+camF[2]*t]}
 function naTela(i){const r=cv.getBoundingClientRect(),q=proj([S.pos[i*3],S.pos[i*3+2]?.22:.95,S.pos[i*3+1]]);return[q[0]*r.width/cv.width+r.left,q[1]*r.height/cv.height+r.top]}
 function grpManda(x,y){
  if(!grp.sel.length||!S||S.resultado||grp.time<0)return;   // com os dois lados escolhidos não há um destino só
- const p=chaoEm(x,y);W.postMessage({ordem:{ids:grp.sel,x:p[0],z:p[1]}});grp.sinal={p,t:performance.now()};destinoPendente=false;grpAtualiza();
+ const p=chaoEm(x,y);if(!p)return;W.postMessage({ordem:{ids:grp.sel,x:p[0],z:p[1]}});grp.sinal={p,t:performance.now()};destinoPendente=false;grpAtualiza();
 }
 function grpCerca(c){
  const x0=Math.min(c.x0,c.x),x1=Math.max(c.x0,c.x),y0=Math.min(c.y0,c.y),y1=Math.max(c.y0,c.y),lado=[[],[]];
@@ -90,14 +87,14 @@ function grpDesenha(){
  if(grp.sel.some(i=>i>=S.n||S.pos[i*3+2])){grp.sel=grp.sel.filter(i=>i<S.n&&!S.pos[i*3+2]);if(!grp.sel.length)grp.time=-1;grpAtualiza()}
  const now=performance.now(),sn=grp.sinal&&now-grp.sinal.t<700?grp.sinal:null;if(!grp.sel.length&&!grp.caixa&&!sn)return;
  if(!S.selInfo){if(ov.width!==cv.width||ov.height!==cv.height){ov.width=cv.width;ov.height=cv.height}ox2.clearRect(0,0,ov.width,ov.height);marcou=true}
- const k=cv.width/cv.getBoundingClientRect().width,m=cv.width/(2*halfW),ry=Math.sin(cam.pitch);
+ const k=cv.width/cv.getBoundingClientRect().width,ry=Math.sin(cam.pitch);
  ox2.save();ox2.lineWidth=1.5*k;ox2.strokeStyle=grpPostura()==='ataca'?'#ff8a5c':'#ffe28a';
  if(grp.sel.length){
-  const r=.36*m;ox2.globalAlpha=.85;ox2.beginPath();
-  for(const i of grp.sel){const q=proj([S.pos[i*3],0,S.pos[i*3+1]]);if(q[0]<-r||q[1]<-r||q[0]>cv.width+r||q[1]>cv.height+r)continue;ox2.moveTo(q[0]+r,q[1]);ox2.ellipse(q[0],q[1],r,r*ry,0,0,7)}
+  ox2.globalAlpha=.85;ox2.beginPath();
+  for(const i of grp.sel){const q=proj([S.pos[i*3],0,S.pos[i*3+1]]),r=.36*q[2];if(!r||q[0]<-r||q[1]<-r||q[0]>cv.width+r||q[1]>cv.height+r)continue;ox2.moveTo(q[0]+r,q[1]);ox2.ellipse(q[0],q[1],r,r*ry,0,0,7)}
   ox2.stroke();
   const meus=new Set(grp.sel.map(i=>S.grupo[i]));
-  for(const o of S.ordens){if(!meus.has(o[0])||o[5])continue;const a=proj([o[1],0,o[2]]),b=proj([o[3],0,o[4]]);
+  for(const o of S.ordens){if(!meus.has(o[0])||o[5])continue;const a=proj([o[1],0,o[2]]),b=proj([o[3],0,o[4]]);if(!a[2]||!b[2])continue;
    ox2.setLineDash([6*k,5*k]);ox2.beginPath();ox2.moveTo(a[0],a[1]);ox2.lineTo(b[0],b[1]);ox2.stroke();ox2.setLineDash([]);
    ox2.beginPath();ox2.moveTo(b[0],b[1]);ox2.lineTo(b[0],b[1]-22*k);ox2.lineTo(b[0]+13*k,b[1]-17*k);ox2.lineTo(b[0],b[1]-12*k);ox2.fillStyle='#ffe28a';ox2.fill();ox2.stroke()}
  }
