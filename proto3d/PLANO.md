@@ -13,7 +13,7 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 - [x] 05. Testar limites combinados de escápula, ombro, cotovelo e punho. Detectar inversões quadro a quadro.
 - [x] 06. Modelar força, fadiga, torque e inércia pela distribuição de massa do conjunto corpo e arma.
 - [x] 07. Coordenar olhar, tronco, transferência de peso e recuperação da guarda.
-- [ ] 08. Medir deslizamento dos pés, curvas, corrida, rastejo e mudanças de direção.
+- [x] 08. Medir deslizamento dos pés, curvas, corrida, rastejo e mudanças de direção.
 - [ ] 09. Tratar colisões entre membros, cabo, armadura, chão e caídos. Testar degraus e perda de equilíbrio.
 - [ ] 10. Validar transições entre pegadas, defesa, golpe, reação localizada e queda em câmera lenta.
 
@@ -97,4 +97,6 @@ Repetir com node ferramentas/anatomia.cjs. O teste verifica os dois lados, segme
 
 A referência Chromium da semente 1415 foi atualizada após mudar a simulação. Em 257 passos, 21 golpes, 14 acertos e 3 quedas passaram a 22, 14 e 6. Conferir com `node ferramentas/referencia.cjs`. Reprodução a 30, 60 e 120 Hz sem controle manual, ordens ou Rapier.
 
-Retomar pela validação restante de 08, 09 e 10 antes de 11. Manter 16 reservada.
+Manter 16 reservada.
+
+08 concluída. Rodar node ferramentas/passadas.cjs, locomocao.cjs, equilibrio.cjs e apoios.cjs na mesma pasta de testes. Nas curvas alternadas a 1,25 e 2,8 m por segundo o tornozelo plantado do corpo leve deslizou menos de 1 mm por quadro a 30, 60 e 120 Hz. Conferidos também frenagem, rastejos e subida de 31 cm. O teste de tornozelo em plano não mede derrapagem do Rapier. Seguir com 09.
