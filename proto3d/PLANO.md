@@ -11,7 +11,7 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 ## M2 • Um corpo convincente
 - [x] 04. Conferir proporções e pivôs de frente, lado e costas com as referências de 1415.
 - [x] 05. Testar limites combinados de escápula, ombro, cotovelo e punho. Detectar inversões quadro a quadro.
-- [ ] 06. Modelar força, fadiga, torque e inércia pela distribuição de massa do conjunto corpo e arma.
+- [x] 06. Modelar força, fadiga, torque e inércia pela distribuição de massa do conjunto corpo e arma.
 - [ ] 07. Coordenar olhar, tronco, transferência de peso e recuperação da guarda.
 - [ ] 08. Medir deslizamento dos pés, curvas, corrida, rastejo e mudanças de direção.
 - [ ] 09. Tratar colisões entre membros, cabo, armadura, chão e caídos. Testar degraus e perda de equilíbrio.
@@ -109,6 +109,27 @@ Limites conhecidos.
 - Nos três golpes de demonstração o antebraço ainda passa do limite em 37% a 50% das amostras, e no preparo do duelo também. A causa é a pegada: o martelo pelo lado direito deixa a mão direita atrás, cruza os braços e quase não gira o tronco. Tratar o tronco na etapa 07 e a troca das mãos na etapa 10.
 - Com uma arma de uma mão ou mão livre, o giro do antebraço ainda não segue a arma. O corpo físico (duelo/fisica.js) não foi medido aqui.
 
-### Retomada após 05
+O teste separa quem largou a acha. Nesse caso há um defeito aberto, anterior ao item 06: ao segurar com a mão direita o braço esquerdo ferido, o ombro passa do limite em parte dos quadros (`TETO['sem acha']`). O alvo da mão fica quase no fim do alcance; aproximá-lo da frente do braço ou girar o tronco (07).
 
-Seguir a primeira etapa aberta. Para 06, `cargaCorporal` já soma corpo e arma: conferir torque e inércia contra a pegada (m.pgap, m.troca) antes de mudar. Deixar a etapa 16 reservada até o autor retomá-la.
+## 06 • Força, cansaço, torque e inércia
+
+Rodar `node ferramentas/esforco.cjs`.
+
+- Inércia, centro de massa e torque do peso da acha dependem de onde as mãos estão no cabo. Antes eram fixos.
+- O binário das mãos cai quando elas se juntam (`alavanca`).
+- O cansaço dos braços sai do torque feito, não da velocidade da arma: segurar a acha deitada cansa, em pé quase não. Braço esgotado perde 32% da força e perna esgotada 28%, também no corpo físico.
+- O corpo gira mais devagar com a arma estendida (`cargaCorporal`, campo `giro`).
+
+| Medida | Valor |
+|---|---|
+| Golpe livre, descansado / braços esgotados | 9,39 / 7,58 rad/s; 276 / 180 J |
+| Cansaço do braço em 20 s, acha em pé / deitada | 0,026 / 0,188 |
+| Inércia de giro do corpo: sem arma / em pé / deitada | 2,20 / 2,99 / 10,63 kg·m² |
+
+Batalhas de 96 homens, 40 s, média ± erro padrão, antes e depois. Só achas, 16 sementes: golpes 228,6 ± 6,5 e 219,9 ± 8,7; mortos 20,4 ± 0,9 e 19,6 ± 1,0. Espada contra adaga, 6 sementes: caídos do lado da adaga 17,8 ± 0,75 e 14,7 ± 0,80, uma mudança real. Custo por passo igual.
+
+Estimativas, sem fonte medida: inércia do corpo no eixo vertical, curva de `alavanca` e as perdas de 32% e 28%.
+
+### Retomada após 06
+
+Seguir a primeira etapa aberta, 07. O giro do tronco também deve resolver o cruzamento dos braços no martelo pelo lado direito e a mão no braço ferido. Deixar a etapa 16 reservada até o autor retomá-la.

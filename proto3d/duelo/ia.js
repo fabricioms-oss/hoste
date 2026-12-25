@@ -1,7 +1,7 @@
 // Adversário: não tem golpe pronto nem animação. Decide só para onde a mão vai e para onde a arma aponta, e para onde
 // os pés andam (o mesmo que o mouse e o teclado fazem para o jogador). O corpo, a força, a inércia e o choque são os
 // mesmos de qualquer homem (fisica.js). Golpes do Liechtenauer/Fiore: de cima dos dois lados, de lado, de baixo, ponta.
-import {V,Q,v3,q4} from './fisica.js?v=limites1';
+import {V,Q,v3,q4} from './fisica.js?v=esforco1';
 const {add,sub,sc,dot,len,nrm}=V;
 
 // preparo (onde a mão e a lâmina ficam antes) e golpe (por onde a mão passa e para onde a lâmina vai), no espaço do rumo

@@ -345,6 +345,17 @@ function expressaoCorporal(m,q,r){
 
 // A fase acompanha o relógio da batalha inclusive fora da câmera.
 // Ganhos visuais de esforço, sem alterar contatos ou decisões.
+// Esforço dos braços desde o último passo, de 0 a 1: torque aplicado na arma sobre o máximo (somado nos subpassos).
+// No corpo físico a arma é dele: estima pela rapidez com que ela gira.
+function esforcoArma(m,dt){
+ if(m.fis&&m.fisM){
+  const o=m.sa?{espada:19,adaga:20,malho:21,lanca:23}[m.sa.tipo]:12,A=m.fisM[o],e=A&&nrm(A.slice(4,7)),v=m.eixoArma;
+  m.eixoArma=e||null;m.esfArma=0;
+  return e&&v?Math.min(1,Math.acos(clampR(dot(e,v),-1,1))/dt*.05):0;
+ }
+ const u=(m.esfArma||0)/dt;m.esfArma=0;m.eixoArma=null;
+ return Math.min(1,u);
+}
 function respirar(m,dt){
  if(m.chao==='morto'||m.chao==='ko')return;
  const animo=estadoCorporal(m,dt);
@@ -367,7 +378,7 @@ function respirar(m,dt){
  const f=m.fadiga||(m.fadiga={pernas:0,bracos:0});
  const arrasta=m.down&&m.chao==='arrasta',levanta=m.down&&m.chao==='levanta';
  const cargaP=m.down?(levanta?.85:arrasta?.25:0):Math.min(1,ritmo+.35*(m.tropeco>0));
- const cargaB=m.down?(arrasta?.9:levanta?.65:0):m.resgata?.95:Math.min(1,Math.abs(m.waz||0)*.12+Math.abs(m.wel||0)*.1+.08*ritmo);
+ const cargaB=m.down?(arrasta?.9:levanta?.65:0):m.resgata?.95:Math.min(1,esforcoArma(m,dt)+.08*ritmo);
  const taxa=1+.6*falta;
  function acumular(valor,carga){
   const subir=carga*taxa/24,descer=(1-carga)/36,k=subir+descer;

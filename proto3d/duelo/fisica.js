@@ -210,6 +210,8 @@ function musculo(h,n,qDes,dt,k=1,ang=null){const s=SEG[n],j=h.j[n],p=h.b[s.pai],
 function motor(h,n,alvos,kp,kd,T){const raw=h.M.world.impulseJoints.raw,hd=h.j[n].handle;
  for(let i=0;i<alvos.length;i++){raw.jointConfigureMotorPosition(hd,EIXOS[i],alvos[i],kp,kd);raw.jointSetMotorMaxForce(hd,EIXOS[i],T)}}
 function forcaDe(h,n){const v=h.vida,fol=.45+.55*h.folego,c=h.consc;let f=h.forca*fol*c;
+ // cansaço local, o mesmo da caixa: braços até -32%, pernas até -28%
+ if(/^(braco|ante|mao)/.test(n))f*=1-.32*(h.cansaBraco||0);else if(/^(coxa|perna|pe[DE])/.test(n))f*=1-.28*(h.cansaPerna||0);
  if(n.endsWith('D')&&(n.startsWith('braco')||n.startsWith('ante')||n.startsWith('mao')))f*=1-v.bracoD*.85;
  else if(n.endsWith('E')&&(n.startsWith('braco')||n.startsWith('ante')||n.startsWith('mao')))f*=1-v.bracoE*.85;
  else if(n==='coxaD'||n==='pernaD'||n==='peD')f*=1-v.pernaD*.8;else if(n==='coxaE'||n==='pernaE'||n==='peE')f*=1-v.pernaE*.8;
