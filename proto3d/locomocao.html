@@ -39,14 +39,14 @@ button{background:#ead1a0;color:#18160f;min-width:82px}
 <small style="color:#92ffc1">● Centro de massa estimado</small><br><small id="basePes"></small></aside>
 <aside id="dueloBtns" hidden><button id="lado">Inglês</button><button id="repetir">Reiniciar</button></aside>
 <header><strong>HOSTE</strong><select id="mode" aria-label="Movimento">
-<option value="ingles">Inspeção · inglês</option><option value="frances">Inspeção · francês</option><option value="duelo">Duelo · achas</option><option selected value="andar">Caminhar</option><option value="correr">Correr</option>
+<option value="ingles">Inspeção · inglês</option><option value="frances">Inspeção · francês</option><option value="duelo">Duelo · achas</option><option selected value="andar">Caminhar</option><option value="marcha">Acha · marcha</option><option value="cautela">Acha · guarda sob ameaça</option><option value="exausto">Acha · marcha cansada</option><option value="correr">Correr</option>
 <option value="quatro">Engatinhar</option><option value="brucos">Rastejar</option>
 <option value="umBraco">Arrastar com um braço</option><option value="costas">Arrastar de costas</option><option value="curva">Curvas alternadas</option><option value="frear">Correr e frear</option><option value="tropeco">Tropeço e apoio</option><option value="queda">Queda e retomada</option><option value="cansado">Queda com fadiga</option><option value="over">Acha · de cima</option><option value="side">Acha · lateral</option><option value="rise">Acha · ascendente</option></select><button id="medidas">Esqueleto</button></header>
 <nav><select id="view" aria-label="Vista"><option value="1.57">Perfil</option><option value="0">Frente</option><option value="0.75">Diagonal</option><option value="topo">Superior</option><option value="3.14">Costas</option></select>
 <select id="speed" aria-label="Velocidade"><option value="1">Normal</option><option value=".5">½×</option><option value=".25">¼×</option></select>
 <button id="pause">Pausar</button><button id="step">+ Quadro</button></nav>
-<script src="corpo.js?v=uniao1"></script><script src="malha.js?v=uniao1"></script><script src="render.js?v=uniao1"></script>
-<script src="caixa.js?v=uniao1"></script><script src="movimento.js?v=uniao1"></script>
+<script src="corpo.js?v=marcha12a"></script><script src="malha.js?v=marcha12a"></script><script src="render.js?v=marcha12a"></script>
+<script src="caixa.js?v=marcha12a"></script><script src="movimento.js?v=marcha12a"></script>
 <script src="../js/nomes.js"></script><script src="fichas.js"></script>
 <script src="apoio-lab.js?v=4"></script><script src="duelo.js"></script><script src="laboratorio.js?v=4"></script>
 <script>
@@ -60,6 +60,7 @@ let par,foco=0,configOriginal;
 trocar.onclick=()=>{foco=1-foco;trocar.textContent=foco?'Francês':'Inglês';desenhar()};
 document.querySelector('#repetir').onclick=()=>{iniciar();desenhar()};
 let sujeito,pausa=false,resto=0,anterior=performance.now();
+const marchaArmada=()=>['marcha','cautela','exausto'].includes(mode.value);
 const armado=()=>['over','side','rise'].includes(mode.value);
 const recuperacao=()=>['tropeco','queda','cansado'].includes(mode.value);
 function iniciar(aquecer=true){
@@ -74,8 +75,13 @@ function iniciar(aquecer=true){
   sujeito={x:0,z:0,yaw:0,team:mode.value==='frances'?1:0};
   return;
  }
- const tipo=mode.value,down=!armado()&&!recuperacao()&&!['andar','correr','curva','frear'].includes(tipo);
+ const tipo=mode.value,down=!marchaArmada()&&!armado()&&!recuperacao()&&!['andar','correr','curva','frear'].includes(tipo);
  sujeito=Object.assign(novo(0,0,0,0,0),{down,chao:down?'arrasta':null,arrTipo:tipo,nbw:[],queda:'frente',fall:1,cph:0});
+ if(marchaArmada()){
+  const guarda=tipo==='cautela',fadiga=tipo==='exausto'?.8:0;
+  Object.assign(sujeito,{idx:5,st:guarda?'guarda':'marcha',nb:[],nbi:[],stam:1-fadiga,
+   fear:guarda?.62:0,disc:.75,experiencia:.65,fadiga:{bracos:fadiga,pernas:fadiga}});
+ }
  if(tipo==='umBraco')sujeito.ff.bE=.8;
  if(recuperacao()){
   Object.assign(sujeito,{temp:1,diario:[],fall:0,stam:tipo==='cansado'?.18:1});
@@ -111,6 +117,14 @@ function avanco(){
  else{
   const fase=simT%5;
   let v=mode.value==='andar'?1.25:2.8;
+  if(marchaArmada()){
+   // Ensaio com velocidade e ameaça controladas, sem choques.
+   v=mode.value==='cautela'?.85:mode.value==='exausto'?.94:1.3;
+   if(m.st==='guarda')m.tgt={x:m.x,z:m.z+2};
+   estadoCorporal(m,dt);alvoAngulos(m);
+   const k=1-Math.exp(-dt*8);
+   m.az+=(m.tAz-m.az)*k;m.el+=(m.tEl-m.el)*k;m.ext+=(m.tExt-m.ext)*k;
+  }
   if(mode.value==='frear')v=2.5*clampR(Math.min(fase/.85,(3.4-fase)/.5),0,1);
   if(mode.value==='curva'){v=2.5;m.yaw=.85*Math.sin(simT*1.65)}
   m.vx=v*Math.sin(m.yaw);m.vz=v*Math.cos(m.yaw);
@@ -135,7 +149,7 @@ function preencherDuelo(){
 function fill(){
  if(emDuelo())return preencherDuelo();
  const m=sujeito,p=inspecao()?poseInspecao():armado()?sample(CLIPS[mode.value],(simT%2)/2):poseDe(m);
- if(!armado()&&!inspecao()){
+ if(!marchaArmada()&&!armado()&&!inspecao()){
  p.semAcha=true;
  if(!m.down&&m.ciclo){
   const g=m.ciclo,amplitude=.19+.135*g.corrida;
@@ -164,8 +178,8 @@ function desenhar(){
   render(1);return;
  }
  const baixo=sujeito.down&&!recuperacao(),aspecto=innerWidth/innerHeight;
- Object.assign(cam,{x:sujeito.x,yaw:+view.value||0,pitch:view.value==="topo"?1.54:.115,z:sujeito.z,y:armado()?1.1+Math.max(2.55,2.45/aspecto)*Math.min(.32,155/innerHeight):baixo?.41:.955,
-  zoom:armado()?Math.max(2.55,2.45/aspecto):recuperacao()?Math.max(1.54,1.28/aspecto):Math.max(baixo?.87:1.46,(baixo?1.24:.78)/aspecto)});
+ Object.assign(cam,{x:sujeito.x,yaw:+view.value||0,pitch:view.value==="topo"?1.54:.115,z:sujeito.z+(marchaArmada()?.34:0),y:marchaArmada()?1.29:armado()?1.1+Math.max(2.55,2.45/aspecto)*Math.min(.32,155/innerHeight):baixo?.41:.955,
+  zoom:marchaArmada()?Math.max(1.84,1.34/aspecto):armado()?Math.max(2.55,2.45/aspecto):recuperacao()?Math.max(1.54,1.28/aspecto):Math.max(baixo?.87:1.46,(baixo?1.24:.78)/aspecto)});
  render(1);
 }
 function parar(v){pausa=v;pauseBtn.textContent=v?'Retomar':'Pausar'}
@@ -182,7 +196,7 @@ function animar(now){
  anterior=now;requestAnimationFrame(animar);
 }
 const teste=new URLSearchParams(location.search).get('modo');
-if(['duelo','curva','frear','tropeco','queda','cansado'].includes(teste)){mode.value=teste;view.value=teste==='curva'?'0':'1.57';speed.value='.5'}
+if(['marcha','cautela','exausto','duelo','curva','frear','tropeco','queda','cansado'].includes(teste)){mode.value=teste;view.value=teste==='curva'?'0':'1.57';speed.value='.5'}
 if(teste==="ingles"||teste==="frances"){mode.value=teste;view.value="0"}
 resize();iniciar();desenhar();requestAnimationFrame(animar);
 </script></html>

@@ -327,7 +327,9 @@ function passou(m){const p=m.plan;if(!p)return true;if(p.linear)return m.ext>=p.
  const da=wrap(p.fim[0]-p.ini[0]),de=p.fim[1]-p.ini[1];return wrap(m.az-p.fim[0])*da+(m.el-p.fim[1])*de>0}
 function alvoAngulos(m){
  if(m.jog&&!m.sa){alvoJog(m);if(m.stun>0){m.tEl=-.3;m.tExt=0}return}
- if(m.flee||m.st==='marcha'){m.tAz=0;m.tEl=OMBRO;m.tExt=0;if(emRiste(m)){m.tEl=.06+.05*m.slot[1];m.tExt=.12}}
+ if(m.flee||m.st==='marcha'){const g=m.ciclo,a=m.animo;
+  // O cabo acompanha o apoio, amortecido pela inércia da própria arma.
+  m.tAz=.055*(g?.torax||0);m.tEl=OMBRO-.22*(a?.alerta||0)-.13*(m.fadiga?.bracos||0)+.045*(g?.alto||0);m.tExt=0;if(emRiste(m)){m.tEl=.06+.05*m.slot[1];m.tExt=.12}}
  else if(m.st==='guarda'||m.st==='volta'||!m.plan){m.tAz=0;m.tEl=GUARDA-(1-m.stam)*.6;m.tExt=-.18;if(emRiste(m)){m.tEl=.06+.05*m.slot[1];m.tExt=.12}
   // aparo: põe a acha entre si e a cabeça da acha de quem ameaça
   const a=m.st==='guarda'?ameaca(m):null;if(a){const h=toB(m,pontoW(a,a.az,a.el,a.ext,1.4)),bx=h[0]-PIV[0],bz=h[2]-PIV[2];
@@ -1021,6 +1023,16 @@ function poseDe(m){let p=m.down?poseChao(m):poseBase(m);if(m.down&&m.hBase&&m.ch
    if(a[k]&&!a[alvo]&&p[alvo])a[alvo]=M4.p(ta||(ta=bake(a).M[13]),a[k]);
    if(p[k]&&!p[alvo]&&a[alvo])p[alvo]=M4.p(tb||(tb=bake(p).M[13]),p[k]);
   }
+  // Ao levantar, a pose de partida tem mãos livres e o destino só traz
+  // a haste. Resolver os dois punhos antes de interpolar evita saltar à guarda.
+  if(!m.down&&simT-m.tErgueu<m.trans.dur&&seguraHaste(p)&&a.hL&&a.hR){
+   const M=bake(p).M;
+   ta=ta||bake(a).M[13];
+   for(const [k,b] of [['hR',5],['hL',7]]){
+    a[k+'b']=M4.p(ta,a[k]);
+    p[k+'b']=M4.p(M[b],[0,-LB,0]);
+   }
+  }
   const roll=a.roll+wrap(p.roll-a.roll);
   p=mistura(a,p,u*u*(3-2*u));
   if(Number.isFinite(roll))p.roll=a.roll+(roll-a.roll)*u*u*(3-2*u)}
@@ -1045,7 +1057,7 @@ function poseBase(m){const p=poseFerido(m,poseDePe(m));if(m.hPe)p.ry=(p.ry||0)+m
 function coordenaPasso(m,dt,sp,fc){
  const a=m.pes[0],b=m.pes[1],f=a.ar?a:b.ar?b:null;
  const livre=m.st==='marcha'||m.flee;
- const ganho=clampR((sp-.06)/.72,0,1)*(livre?1:.34);
+ const ganho=clampR((sp-.06)/.72,0,1)*(livre?1:m.st==='guarda'?.66:.34);
  const correr=livre?clampR((sp-1.5)/1.25,0,1):0;
  const apoio=f?(a.ar?1:-1)*Math.sin(Math.PI*f.t/f.dur):0;
  const frente=clampR((fc[1][2]-fc[0][2])/.53,-1,1);
@@ -1097,7 +1109,7 @@ function cadeiaPasso(m,p){
  {const curva=(an.tronco+.07*cansa)*anda;p.tp+=curva;p.np+=(an.cabeca+.1*cansa)*anda-curva*.6}
  p.cabecaLateral=-(p.obliquo+.065*c-lateral)*.7;
  // Flexão na recepção e extensão no meio do apoio. A IK mantém o pé no chão.
- p.py-=Math.max(0,.5*g.ritmo-g.alto)*(.032+.025*r)*an.mola;
+ p.py-=Math.max(0,.5*g.ritmo-g.alto)*(.019+.038*r)*an.mola;
  // Distribui a elevação pela fase de apoio. Evita levantar o pé
  // plantado com uma translação da raiz no último instante da passada.
  p.py+=(.018*r+(an.mola-1)*.02)*Math.max(0,g.alto+.5*g.ritmo);
@@ -2003,7 +2015,7 @@ function ritmoMarcha(m,atras,v){const a=andarDe(m);
  return v*a.vel}
 const PE_R=.74,PASSO_R=.58;   // PASSO_R: pé plantado mais longe que isso do centro já pede passo (o quadril não desce para alcançá-lo)
 // passada (calcanhar a calcanhar entre os dois pés) ~0,7 m andando; mais curta perto do inimigo
-function limPasso(m,p,o){const perto=m.tgt&&!m.flee&&hyp(m.tgt.x-m.x,m.tgt.z-m.z)<3.2,L=(m.st==='marcha'||m.flee) ? .86 : perto ? .5 : .72,dx=p[0]-o[0],dz=p[1]-o[1],d=hyp(dx,dz);return d<=L?p:[o[0]+dx*L/d,o[1]+dz*L/d]}
+function limPasso(m,p,o){const perto=m.tgt&&!m.flee&&hyp(m.tgt.x-m.x,m.tgt.z-m.z)<3.2,L=(m.st==='marcha'||m.flee) ? .86 : perto ? (m.st==='guarda'?.61:.5) : .72,dx=p[0]-o[0],dz=p[1]-o[1],d=hyp(dx,dz);return d<=L?p:[o[0]+dx*L/d,o[1]+dz*L/d]}
 function pesAlvo(m,x,z,sp,fr){const luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta',k=luta||m.ajoelha?0:Math.min(1,Math.max(0,(sp-.15)/.3));
  const a=andarDe(m),lp=.11*a.largura*(1-.15*clampR((sp-1.5)/1.25,0,1)*(a===ANDAR_IGUAL?0:1));
  const pf=.3+.35*m.passo,tr=-.36-.08*Math.max(0,-m.peso),R=[-.16+(.16-lp)*k,tr*(1-k)],L=[.14-(.14-lp)*k,pf*(1-k)];
@@ -2103,19 +2115,30 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;m.hTot=null;m.vTot=m.
  const corrida=clampR((sp-1.5)/1.25,0,1);
  // cansaço e medo encurtam o passo; o cansado fica mais tempo com os dois pés no chão. Correndo, as diferenças diminuem.
  const proprio=an!==ANDAR_IGUAL,cansa=proprio?clampR(1-m.stam,0,1):0,medo=proprio?clampR(m.fear||0,0,1):0;
- const tsw=Math.max(.15,Math.min(.4-.066*sp,.595/Math.max(sp,.1)))*placa/fp*(1+(an.tempo-1)*(1-.5*corrida))*(1-.08*cansa-.1*medo);
- const pes=m.pes,duplo=.058*(1-corrida)*(1+.8*cansa+.25*an.porte);
- const fluido=sp>.45&&(m.st==='marcha'||m.flee)&&!m.ajoelha;
+ const rapido=Math.max(.15,Math.min(.4-.066*sp,.595/Math.max(sp,.1)))*placa/fp*(1+(an.tempo-1)*(1-.5*corrida))*(1-.08*cansa-.1*medo);
+ // Período entre dois contatos alternados. Em marcha lenta cresce sobretudo
+ // o tempo sobre os dois pés. A velocidade vem da simulação, não de um relógio de animação.
+ const estado=m.animo,controle=estado?.controle??.5;
+ const carga=clampR(Math.max(cansa,m.fadiga?.pernas||0,1-fp),0,1);
+ const cautela=clampR(.55*(estado?.alerta||0)+medo*(1-.5*controle)+.4*(m.press||0),0,1);
+ const guarda=m.st==='guarda'&&!m.flee,livre=m.st==='marcha'||m.flee;
+ const marcha=(livre||guarda)&&!m.ajoelha&&!m.recupera?clampR((2.05-sp)/.55,0,1)*clampR((sp-.18)/.32,0,1):0;
+ const periodo=clampR((.715-.15*sp)*(1+.55*(an.tempo-1)+.35*(placa-1))*
+  (1-(guarda?.12:0)-.09*cautela-.07*carga-.04*(estado?.raiva||0)),.34,.76);
+ const apoio=periodo*(.18+.14*clampR(1.35-sp,0,1)+.08*carga+.05*cautela);
+ const pes=m.pes,duplo=marcha*apoio+(1-marcha)*.058*(1-corrida)*(1+.8*cansa+.25*an.porte);
+ const tsw=rapido*(1-marcha)+marcha*Math.min(periodo-apoio-.48*dt,.59/Math.max(.1,sp));
+ const fluido=sp>.45&&(livre||guarda)&&!m.ajoelha;
  // Estimar o tempo restante, não reiniciar a previsão a cada quadro.
  const voo=pes[0].ar?pes[0]:pes[1].ar?pes[1]:null;
  const falta=voo&&voo.t+dt<voo.dur?voo.dur-voo.t-dt:tsw;
- const frente=fluido?Math.min(.32,sp*(tsw+duplo)*.5)/sp:.1;
+ const frente=fluido?Math.min(guarda?.24:.35,sp*(tsw+duplo)*.5)/sp:.1;
  const alvo=pesAlvo(m,m.x+m.vx*falta,m.z+m.vz*falta,sp,frente),agora=pesAlvo(m,m.x,m.z,sp,0);
  const c=Math.cos(m.yaw),s=Math.sin(m.yaw),fw=[s,c];
  for(let i=0;i<2;i++){const f=pes[i];
   if(f.ar){f.t+=dt;const u=Math.min(1,f.t/f.dur);
    if(u<.6&&!m.recupera)f.para=limPasso(m,[f.para[0]+(alvo[i][0]-f.para[0])*Math.min(1,dt*8),f.para[1]+(alvo[i][1]-f.para[1])*Math.min(1,dt*8)],pes[1-i].p);
-   const w=u*u*(3-2*u),dl=hyp(f.para[0]-f.de[0],f.para[1]-f.de[1]);f.p=[f.de[0]+(f.para[0]-f.de[0])*w,f.de[1]+(f.para[1]-f.de[1])*w];
+   const w=u*u*(3-2*u)+marcha*.48*u*u*(1-u)*(1-u),dl=hyp(f.para[0]-f.de[0],f.para[1]-f.de[1]);f.p=[f.de[0]+(f.para[0]-f.de[0])*w,f.de[1]+(f.para[1]-f.de[1])*w];
    // O tornozelo não desce abaixo da altura exigida pela rotação do pé.
    const amplitude=Math.min(1,dl/.32),pico=(.31+.09*corrida)*amplitude;
    const fase=u<.2?u/.2:(u-.2)/.8,ease=fase*fase*(3-2*fase);
@@ -2943,8 +2966,13 @@ function escolheGuarda(m,sa){const W=WEAP[sa.tipo];if(emRiste(m)&&W.G.langort){f
  if(!perto)return'porte';const a=Math.random()*W.G2.length|0;for(let i=0;i<W.G2.length;i++){const k=W.G2[(a+i)%W.G2.length],G=W.G[k],[A,B]=noMundo(m,sa,G.h,nrm(G.v));if(!toca(m,A,B,'amigo'))return k}return'porte'}
 // ninguém segura a arma imóvel: respiração, peso, medo (treme) e cansaço (a ponta desce)
 function vivo(m,h,v){const s=(m.idx||0)*1.7+m.temp*9,t=simT*(.8+.4*m.temp),a=.014+.012*(1-m.stam),tr=.007*m.fear+.006*(m.sofre||0);
+ const g=m.ciclo,an=m.animo;
+ const solto=m.sa?.st==='guarda'&&!m.pux&&!emRiste(m)&&g?
+  (1-.65*(an?.alerta||0))*(1-.38*(an?.controle??.5)):0;
+ const bal=solto*(g?.torax||0),apoio=solto*(g?.carga||0);
+ const repouso=solto*(g?.ritmo||0)*(m.st==='marcha'?1:.18);
  const dx=a*(Math.sin(t*1.3+s)+.6*Math.sin(t*2.7+s*2)),dy=a*(Math.sin(t*1.7+s*3)+.5*Math.sin(t*3.1+s))+tr*Math.sin(simT*52+s),dz=a*Math.sin(t*1.1+s*5);
- return[add(h,[dx,dy-.05*(1-m.stam),dz]),nrm(add(v,[dx*5+tr*3*Math.sin(simT*47+s),dy*4-.18*(1-m.stam),dz*3]))]}
+ return[add(h,[dx+.025*apoio,dy-.05*(1-m.stam)-.105*repouso+.026*solto*(g?.alto||0),dz+.076*bal-.05*repouso]),nrm(add(v,[.045*bal+dx*5+tr*3*Math.sin(simT*47+s),dy*4-.18*(1-m.stam),dz*3]))]}
 // ---------- fio ----------
 // sa.e = para onde o fio aponta (perpendicular à lâmina). No golpe acompanha a velocidade da lâmina; armando, já vira para o
 // lado do golpe que vem; parada, olha para a frente. Espada e malho são simétricos (dois gumes, duas faces): vale o lado mais perto.

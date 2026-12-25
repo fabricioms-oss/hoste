@@ -304,7 +304,7 @@ function poseVisual(m,p,r,t){
  // mdl compartilha as matrizes físicas até a primeira correção.
  if(q===p)for(let b=4;b<=7;b++)M[b]=M[b].slice();
  const volumes=[[M4.p(M[3],[0,.13,0]),.196],[M4.p(M[13],[0,.13,0]),.198],
-  [M4.p(M[2],[0,.11,0]),.16],[M[1].slice(12,15),.184]];
+  [M4.p(M[2],[0,.11,0]),m.down?.196:.16],[M[1].slice(12,15),.184]];
  const cabo=!m.down&&seguraHaste(q)?M[12].slice(4,7):null;
  m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes,!m.down,cabo),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes,!m.down,cabo)};
  if(q.toca)for(const t of q.toca)if(t.u>.5&&t.b>3&&t.b<8)seguraBraco(M,t);

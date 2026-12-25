@@ -62,7 +62,7 @@ function teste(assert,antes){
    registrar(nome,nome,M,M[12],t,1/60);
   }
  }
- for(const seed of [1415,42,777,9]){
+ for(const seed of [1415,42,777,9,2]){
   dueloLab.iniciar(seed);const haste={};
   for(let i=0;i<360;i++)for(const [j,o] of dueloLab.avancar().entries()){
    if(o.m.down)continue;
@@ -84,6 +84,7 @@ function teste(assert,antes){
  for(const i of inversoes)console.log(JSON.stringify(i));
  console.log('Haste desenhada contra a simulada, em graus. Maior desvio',+desvioHaste.toFixed(1),'maior virada extra num quadro',+viradaHaste.toFixed(1));
  if(antes)return;
+ assert(r["sem acha"]?.amostras>0,"O duelo deve exercitar a soltura da acha");
  assert(desvioHaste<15&&viradaHaste<15);
  for(const [k,v] of Object.entries(r)){
   assert.equal(v['escápula %'],0);assert.equal(v['cotovelo %'],0);

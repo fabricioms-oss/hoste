@@ -207,3 +207,14 @@ Próxima revisão de 11.6 deve isolar esses contatos e os trancos por fase, alé
 ### Retomada após a união
 
 Conferir a versão unida com o autor. Depois seguir pela 12. A 16 segue reservada.
+
+## 12 • Marcha contextual, primeira parte
+
+Base integrada de Claude bc1ee67, incluindo 05 e 06 e a revisão 11.6. A etapa 12 continua aberta para decisões sob medo, raiva e disciplina. O trabalho aqui é a expressão dessas condições na marcha.
+
+- Período entre apoios conforme velocidade, estado de guarda, cautela, pressão, treino, fadiga e assimetria individual. A transferência de peso conduz o tórax e o porte da arma. Na batalha de perto, o planejador Rapier antecipa a posição de pouso pelo tempo que resta. O ajuste de marcha dele é para quem tem base da formação e está em guarda.
+- Em ferramentas/marcha.cjs, a 1,3 m/s, o soldado 5 passou de 49–54 cm por passo para 67–68 cm em marcha, 58–59 cm em guarda. A 0,65 m/s o passo livre foi de 27–29 cm para 40–42 cm. Testes a 30, 60 e 120 Hz. As medidas são de um trajeto controlado do corpo leve.
+- Conferir no navegador locomocao.html?modo=marcha e trocar para cautela e exausto. São ensaios sem choque com velocidades definidas e aproximação amortecida do alvo da acha. Na batalha vale o torque da simulação. Conferidas as três cenas e uma aproximação com espadas no Chromium.
+- Corrigida a passagem de mãos livres à guarda ao levantar e a proteção do abdômen na queda. No duelo de ferramentas/cadeia.cjs, o maior giro relativo caiu de 134° durante o desenvolvimento para 63°. Em ferramentas/limites.cjs a semente adicional 2 garante amostras sem acha. Os excessos do punho nos golpes isolados ainda exigem revisão.
+- Rodar node ferramentas/referencia.cjs (39 de 39). Origem regravada no Chromium com semente 1415, quatro por fileira, duas fileiras, passo 257. Repetir node ferramentas/autocolisao.cjs N --json com 1415 e 1 a 11. Em 172800 amostras, 10 interseções e 127 saltos de cotovelo acima de 20 cm ante 11 e 149 na união. Os combates mudaram de trajetória.
+- Próximo passo é testar as decisões da etapa 12 em cenários idênticos variando um traço por vez e conferir marcha lateral e recuos sob pressão. Etapa 16 reservada.

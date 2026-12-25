@@ -391,11 +391,19 @@ function mole(h,dt){const b=h.b,vivo=h.vivo!==false;h.tMole=(h.tMole||0)+dt;
   if(lim){h.j[n].setLocalFrame2(h.anc[n],o4(Q.conj(lim)));motor(h,n,[0,0,0],I*400,I*30,T*1.3);continue}   // ligamento: segura no fim do curso, com ou sem consciência
   const w=8*ton;h.j[n].setLocalFrame2(h.anc[n],o4(Q.conj(a||rel)));motor(h,n,[0,0,0],a?I*w*w:0,I*12,T*(.12+.25*ton))}}
 function passos(h,dt,pp,pv,qy,fw,lado){const P=h.pes,base=[pp[0],0,pp[2]];
+ const velocidade=Math.hypot(h.quer.vx,h.quer.vz);
+ const anda=Math.min(1,Math.max(0,(velocidade-.3)/.6));
+ const marcha=h.base&&!h.quer.corre&&(!h.ia||h.ia.st==='guarda')?anda:0;
+ const cautela=Math.min(1,(h.medo||0)+.6*(h.aperto||0));
+ const duracao=.46-.058*Math.min(1.6,velocidade)-.05*cautela+.025*(h.cansaPerna||0);
  for(const l of['D','E']){const s=l==='D'?-1:1,F=P[l];
   // onde o pé deveria estar: debaixo do quadril, um pouco à frente do lado da arma, e adiantado pela velocidade
   // parado ou lutando: base aberta, um pé à frente (h.base, a mesma da caixa); andando, os pés vêm para baixo do corpo
-  const b=h.base?h.base[l]:[s*.16,l==='E'?.08:-.06],k=h.base?Math.min(1,Math.max(0,(Math.hypot(h.quer.vx,h.quer.vz)-.3)/.6)):0,bx=b[0]+(s*.12-b[0])*k,bz=b[1]*(1-k);
-  const des=add(add(base,sc(lado,bx)),add(sc(fw,bz),[pv[0]*.16,0,pv[2]*.16]));des[1]=0;F.des=des;
+  const b=h.base?h.base[l]:[s*.16,l==='E'?.08:-.06],k=h.base?anda:0,bx=b[0]+(s*.12-b[0])*k,bz=b[1]*(1-k);
+  // Antecipar o pouso pelo tempo restante, sem perseguir um alvo móvel no fim.
+  const horizonte=.16+marcha*(.065+Math.max(0,F.planta?duracao:F.dur-F.t));
+  const ganho=Math.min(horizonte,.72/Math.max(.1,Math.hypot(pv[0],pv[2])));
+  const des=add(add(base,sc(lado,bx)),add(sc(fw,bz),[pv[0]*ganho,0,pv[2]*ganho]));des[1]=0;F.des=des;
   if(!F.planta){F.t+=dt;const u=Math.min(1,F.t/F.dur);// Corrigir a trajetória no começo e firmar o destino antes de tocar.
    if(u<.72)F.para=lerp(F.para,des,1-Math.exp(-dt*22));
    const q=lerp(F.de,F.para,u*u*(3-2*u));
@@ -405,7 +413,7 @@ function passos(h,dt,pp,pv,qy,fw,lado){const P=h.pes,base=[pp[0],0,pp[2]];
  // um pé de cada vez: o que está mais longe do lugar dá o passo, se o outro estiver plantado
  if(P.D.planta&&P.E.planta){const dD=len(sub(P.D.p,P.D.des)),dE=len(sub(P.E.p,P.E.des)),l=dD>dE?'D':'E',d=Math.max(dD,dE);
   if(d>(h.base?.21-.1*Math.min(1,Math.max(0,(Math.hypot(h.quer.vx,h.quer.vz)-.3)/.6)):.11)){   // base aberta aguenta o corpo balançar sem dar passinho; andando, passo curto e frequente
-  const F=P[l];F.planta=false;F.t=0;F.de=F.p.slice();F.para=F.des.slice();F.dur=Math.max(.2,.3-len(pv)*.04);F.ar=F.de}}}
+  const F=P[l];F.planta=false;F.t=0;F.de=F.p.slice();F.para=F.des.slice();F.dur=(1-marcha)*Math.max(.2,.3-len(pv)*.04)+marcha*duracao;F.ar=F.de}}}
 
 // braços: a mão direita é puxada para o alvo (força limitada do braço), o ombro recebe a reação.
 // Com duas mãos, a esquerda vai junto pela arma. Os músculos do braço só dão forma (cotovelo para baixo e para fora).

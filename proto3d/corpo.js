@@ -395,10 +395,10 @@ function bake(P){
   }
   // De lado, a restrição do piso pode anular o desvio anterior.
   // Corrigir o ponto alcançado, na horizontal, antes de orientar o antebraço.
-  if(P.noChao&&!tq&&!P.naHaste){
-   const c=pel.slice(12,15),v=sub(H,c),r2=.183**2-v[1]**2;
+  if(P.noChao&&!tq&&!P.naHaste)for(const osso of [abd,pel]){
+   const c=osso===pel?pel.slice(12,15):M4.p(abd,[0,.11,0]),v=sub(H,c),r2=.183**2-v[1]**2;
    if(r2>0&&dot(v,v)<.183**2){
-    const x=v[0]+.025*side*pel[0],z=v[2]+.025*side*pel[2];
+    const x=v[0]+.025*side*osso[0],z=v[2]+.025*side*osso[2];
     const k=Math.sqrt(r2)/(Math.hypot(x,z)||1);
     [E,H]=ik2(S,[c[0]+x*k,H[1],c[2]+z*k],plW,LA,LB,ROM.elbowMin);
    }
