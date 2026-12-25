@@ -126,3 +126,14 @@ A troca de pegada move o apoio usado pela pose e pela colisão. A mão livre con
 - Rodar `FIS=1 node ferramentas/armas.cjs 9 1,2,3 4` e repetir com 4,5,6. Para comparar, passar como quarto parâmetro a pasta proto3d de fabb411. A ferramenta mede as juntas ativas separadamente da palma desenhada. O maior afastamento físico da direita nos seis ensaios passou de 10 para 5,4 cm. O tempo com a lâmina dentro de um corpo passou de 0,46% para 0,38% no primeiro grupo e de 1,14% para 0,82% no segundo. Houve quatro travessias sem ferimento no total. Os resultados dependem das sementes e do equipamento.
 
 Restam trancos, principalmente em impactos e quedas, e contatos entre aliados. Rever esses casos com o autor antes de encerrar o refinamento. Etapa 12 ainda aberta e 16 reservada.
+
+## 11.6 • Medida, defesa e trajetória do punho
+
+[Referências, método e roteiro visual](revisao/golpes.md). A multidão dosa o impulso pelo alcance útil da pegada. O duelo e os corpos Rapier estimam a aproximação da lâmina em relação ao peito e à cabeça. A mão conduz o corte em arco e mantém a estocada alinhada. Corrigidos também o custo angular na passagem por ±π e o desvio do punho livre junto à bacia no chão.
+
+- Repetir com `node ferramentas/referencia.cjs`. O teste golpes inclui aproximação, afastamento, passagem transversal, rotação, meia-espada e passo a 30/60/120 Hz. A origem do Chromium foi regravada após a mudança do impulso, semente 1415, quatro por fileira e duas fileiras. Conferidos o duelo em câmera lateral e a batalha de espadas em Chromium local.
+- `python3 ferramentas/rigidez.py` mediu erro inferior a 0,001 mm em 175 amostras WebGL. `node ferramentas/aparo.cjs` registrou folga máxima de 1,73 cm no duelo de achas.
+- `FIS=1 node ferramentas/armas.cjs 9 1,2,3 4` registrou lâmina dentro de um corpo em 0,19% do tempo, uma travessia sem ferimento, desvio máximo de 5,2 cm da mão direita e nenhuma ponta saltando mais de 1,2 m num quadro. Amostra curta, com 15 acertos em aliados.
+- 36 de 36 testes passaram. Só com espadas, 170 ações e 69 contatos. Repetindo `node ferramentas/autocolisao.cjs N --json` com 1415 e 1 a 11, houve 37 interseções em 172800 amostras (26 no tórax, uma no abdômen, zero na pelve e dez na cabeça), e 221 deslocamentos de cotovelo acima de 20 cm por quadro. Antes eram 38 e 225. O total mudou pouco e aumentaram os contatos na cabeça e no tórax. As trajetórias das batalhas mudaram também.
+
+Próxima revisão de 11.6 deve isolar esses contatos e os trancos por fase, além de verificar saídas laterais da linha de ataque com aliados ao redor. Não avançar nas etapas reservadas por causa desta revisão.

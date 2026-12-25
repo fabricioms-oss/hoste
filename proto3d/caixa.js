@@ -2932,7 +2932,18 @@ function viraFio(m,sa,dt){let e=null;
  sa.e=rodaPara(a,e,(sa.st==='golpe'?32:sa.st==='arma'?18:9)*dt)}   // giro do punho (rad/s)
 // ---------- passo ----------
 function avancaCorpo(m,sa,T,P_,dt){// o passo do golpe é um empurrão das pernas em ~0,14 s, não um salto de velocidade
- if(sa.passoR==null)sa.passoR=T.passo*(.55+.55*sa.k);const q=Math.min(sa.passoR,T.passo*dt/.14);sa.passoR-=q;if(q<=0)return;const fw=nrm([P_[0]-m.x,0,P_[2]-m.z]);m.vx+=fw[0]*q;m.vz+=fw[2]*q}
+ const dx=P_[0]-m.x,dz=P_[2]-m.z,d=hyp(dx,dz);
+ // Reserva de passo pela parte útil da arma à frente da mão. Um alvo que
+ // se aproxima pode cancelar o restante do impulso, sem puxar o atacante atrás.
+ const util=T.cabo?.14:sa.tipo==='adaga'?ADG.L:sa.peg==='meia'?.55:
+  sa.peg==='mord'?apoioDireito(sa)+.1:Math.abs(WEAP[sa.tipo].D.L-apoioDireito(sa));
+ const falta=clampR((d-.42-util*(T.reto?.9:.75))/.36,0,1);
+ if(sa.passoR==null)sa.passoR=T.passo*(.55+.55*sa.k);
+ sa.passoR=Math.min(sa.passoR,T.passo*(.55+.55*sa.k)*falta);
+ if(!sa.passoR||d<.001)return;
+ const u=Math.min(1,sa.t/.14),a=clampR((sa.t-dt)/.14,0,1);
+ const q=sa.passoR*(u*u*(3-2*u)-a*a*(3-2*a));
+ m.vx+=dx/d*q;m.vz+=dz/d*q}
 function passoMao(m,sa,ht,vT,o,dt){// o: F força da mão, mMao massa que ela leva, kp, aMax, kg, cheio, I
  if(ht)ht=limitaMao(m,sa,ht,vT||sa.v);
  if(ht){const kd=2*Math.sqrt(o.kp),e=sub(ht,sa.g),el=len(e),am=o.F/o.mMao;let a;

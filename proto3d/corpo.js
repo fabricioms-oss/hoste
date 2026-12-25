@@ -339,6 +339,16 @@ function bake(P){
     [E,H]=ik2(S,alvo,plW,LA,LB,ROM.elbowMin);
    }
   }
+  // De lado, a restrição do piso pode anular o desvio anterior.
+  // Corrigir o ponto alcançado, na horizontal, antes de orientar o antebraço.
+  if(P.noChao&&!tq&&!P.naHaste){
+   const c=pel.slice(12,15),v=sub(H,c),r2=.183**2-v[1]**2;
+   if(r2>0&&dot(v,v)<.183**2){
+    const x=v[0]+.025*side*pel[0],z=v[2]+.025*side*pel[2];
+    const k=Math.sqrt(r2)/(Math.hypot(x,z)||1);
+    [E,H]=ik2(S,[c[0]+x*k,H[1],c[2]+z*k],plW,LA,LB,ROM.elbowMin);
+   }
+  }
   // orientação das caixas do braço pelo plano do cotovelo (antes era pela frente do tórax: com o braço apontado
   // para a frente a referência sumia e a caixa girava de repente — o "braço enrolando")
   // antebraço: a mão segura a haste, então o giro do antebraço (pronação/supinação) segue a haste
