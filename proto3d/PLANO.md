@@ -92,7 +92,7 @@ Contra a versão do Astra (f249cd5):
 | Interseções do braço em 172.800 amostras, 12 sementes | 37 | 11 |
 | Saltos de cotovelo acima de 20 cm | 221 | 149 |
 | Só achas, 12 batalhas: golpes / mortos | 241 ± 6 / 20,3 ± 1,0 | 223 ± 6 / 20,0 ± 1,3 |
-| Espada contra adaga, 12 batalhas: golpes / caídos da adaga | 901 ± 7 / 21,8 ± 0,5 | 909 ± 10 / 20,4 ± 0,5 |
+| Espada (em malha) contra adaga (em placa), 12 batalhas: golpes / caídos da espada | 901 ± 7 / 21,8 ± 0,5 | 909 ± 10 / 20,4 ± 0,5 |
 | Simulação, ms por passo com 96 homens (achas) | 13,8 | 13,7 |
 | Pose visual, ms por quadro com 96 homens (achas) | 2,1 | 2,6 |
 
@@ -141,7 +141,7 @@ Rodar `node ferramentas/esforco.cjs`.
 | Cansaço do braço em 20 s, acha em pé / deitada | 0,026 / 0,188 |
 | Inércia de giro do corpo: sem arma / em pé / deitada | 2,20 / 2,99 / 10,63 kg·m² |
 
-Batalhas de 96 homens, 40 s, média ± erro padrão, antes e depois. Só achas, 16 sementes: golpes 228,6 ± 6,5 e 219,9 ± 8,7; mortos 20,4 ± 0,9 e 19,6 ± 1,0. Espada contra adaga, 6 sementes: caídos do lado da adaga 17,8 ± 0,75 e 14,7 ± 0,80, uma mudança real. Custo por passo igual.
+Batalhas de 96 homens, 40 s, média ± erro padrão, antes e depois. Só achas, 16 sementes: golpes 228,6 ± 6,5 e 219,9 ± 8,7; mortos 20,4 ± 0,9 e 19,6 ± 1,0. Espada (em malha) contra adaga (em placa), 6 sementes: caídos do lado da espada 17,8 ± 0,75 e 14,7 ± 0,80, uma mudança real. Custo por passo igual.
 
 Estimativas, sem fonte medida: inércia do corpo no eixo vertical, curva de `alavanca` e as perdas de 32% e 28%.
 
@@ -218,3 +218,27 @@ Base integrada de Claude bc1ee67, incluindo 05 e 06 e a revisão 11.6. A etapa 1
 - Corrigida a passagem de mãos livres à guarda ao levantar e a proteção do abdômen na queda. No duelo de ferramentas/cadeia.cjs, o maior giro relativo caiu de 134° durante o desenvolvimento para 63°. Em ferramentas/limites.cjs a semente adicional 2 garante amostras sem acha. Os excessos do punho nos golpes isolados ainda exigem revisão.
 - Rodar node ferramentas/referencia.cjs (39 de 39). Origem regravada no Chromium com semente 1415, quatro por fileira, duas fileiras, passo 257. Repetir node ferramentas/autocolisao.cjs N --json com 1415 e 1 a 11. Em 172800 amostras, 10 interseções e 127 saltos de cotovelo acima de 20 cm ante 11 e 149 na união. Os combates mudaram de trajetória.
 - Próximo passo é testar as decisões da etapa 12 em cenários idênticos variando um traço por vez e conferir marcha lateral e recuos sob pressão. Etapa 16 reservada.
+
+## 12 • Decisões, segunda parte
+
+Rodar `node ferramentas/decisoes.cjs`. Em batalhas iguais, mudando um traço de cada vez no mesmo lado, a raiva não alterava nenhuma decisão e o treino não alterava nada com a acha. No corpo físico todos lutavam com o mesmo nível de treino.
+
+- `controleDe` junta treino e disciplina, como a postura. `furiaDe` vai de 0 a 1 e o autocontrole a reduz.
+- Raiva: pausa menor entre golpes, mais sequência, pior pontaria e aparo. Acima da disciplina (`rompe`), o homem larga o lugar atrás do inimigo ao alcance.
+- Treino: com a acha, perceber o golpe a tempo de aparar passa a depender de treino, medo, cansaço e raiva (`percebe`, uma decisão por golpe). O corpo físico recebe o treino e a raiva de cada um.
+- Autocontrole: muda o medo que faz fugir (0,67 a 0,83, antes 0,75 para todos) e a chance de travar. Medo e cansaço alongam a pausa da acha.
+
+| Lado com o traço fixo, 6 batalhas | Antes | Depois |
+|---|---|---|
+| Furioso com acha, tempo fora da formação | 24% | 80% |
+| Furioso com acha, caídos dele / do inimigo | 9,3 / 8,7 | 12,5 / 3,8 |
+| Furioso com espada, aparos por minuto | 6,0 | 2,4 |
+| Furioso com espada, tempo fora da formação | 0% | 80% |
+
+Batalhas comuns, 12 por caso, antes e depois: só achas, mortos 20,9 ± 0,8 e 20,6 ± 1,0. Adaga contra espada sem armadura, caídos 30,6 e 30,9 do lado da adaga, 13,8 ± 1,2 e 12,6 ± 1,9 do lado da espada. Custo igual. Os pesos são estimativas de jogo, sem fonte medida.
+
+Corrigido também o braço que ficava esticado para o alto em quem caía de lado: o desvio da bacia não contava a subida e erguia a mão até 80 cm.
+
+Interseções do braço nas 12 sementes: 21, das quais 16 em uma só batalha (semente 8), e 159 saltos de cotovelo. Na 12.1 eram 10 e 127, com outras trajetórias.
+
+Aberto: a mão direita que segura o braço esquerdo ferido ainda força o ombro. O teto da dobradiça desse caso em `limites.cjs` subiu de 4° para 6°, porque os duelos novos passam mais por ele. Faltam a marcha lateral e o recuo sob pressão, citados na primeira parte, e calibrar com fontes.

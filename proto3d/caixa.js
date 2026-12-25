@@ -47,7 +47,7 @@ function novo(team,x,z,yaw,rank){return{team,x,z,vx:0,vz:0,yaw,rank,az:0,el:OMBR
  poseFisica:_,_M:_,sgExt:_,_tx:_,_tz:_,dg:_,tToq:_,embebe:_,rastro:_,litrosIniciais:_,reservaArma:0,reservaBoca:0,gotaAc:_,pasD:_,ladoPasso:_,ladoAte:_,armaSg:_,pasAc:_,maoSg:_,
  autorQueda:_,senta:_,firme:_,ajoelha:_,recupera:_,velQueda:_,giroSolo:_,roll0:_,queda:_,ladoQ:_,qv:_,qT:_,giro:_,tq:_,vPe:_,npoca:_,pocaAc:_,rDist:_,
  hBase:_,desvioPiso:_,pasT:_,pasL:_,terra:_,obito:_,_ap:_,puxadoPor:_,resgata:_,f0:_,resT:_,res0:_,resIni:_,arrTipo:_,cph:_,peSujo:_,resCd:_,levDur:_,
- lx:_,lz:_,lyaw:_,posBatalha:_,destino:_,toque:_,ultimo:_,apC:_,_nu:_,semEsp:_,tAp:_,tLivre:_,chuva:_,hz:_,arq:_,arm:_,arqFase:_,tArco:_,semMalho:_,
+ lx:_,lz:_,lyaw:_,viuGolpe:_,percebeu:_,posBatalha:_,destino:_,toque:_,ultimo:_,apC:_,_nu:_,semEsp:_,tAp:_,tLivre:_,chuva:_,hz:_,arq:_,arm:_,arqFase:_,tArco:_,semMalho:_,
  massa:_,mata:_,mataG:_,mataModo:_,matador:_,soltouAcha:_,fis:_,fisM:_,fisU:_,fisSai:_,saiuT:_,tErgueu:_,vis:_,qdx:_,qdz:_,viraCab:0,olhaT:0,olhaL:0,olhaA:0,_cbF:_,jog:_,J:_,jogAgN:_,jogRearma:_,pega:_,qvx:_,qvz:_,qyaw:_,
  esc:0,es:null,tOusa:0,_esM:_,lcChao:null,escChao:null,apoio:_,tEspeta:_,rumoX:_,rumoZ:_}}
 // Cotas inteiras pelo método dos maiores restos, sem viés de fileira.
@@ -292,6 +292,16 @@ function temSaida(m,o){if(!o)return true;const ax=m.x-o.x,az=m.z-o.z,an=hyp(ax,a
 // quem me ameaça agora: inimigo em preparo/golpe mirando em mim
 function ameaca(m){for(const o of (m.nbi||m.nb))if(o.team!==m.team&&!o.down&&o.tgt===m&&(o.st==='preparo'||o.st==='golpe')&&hyp(o.x-m.x,o.z-m.z)<2.8)return o;return null}
 
+// ---------- treino, disciplina e raiva nas decisões ----------
+// Autocontrole: treino e disciplina juntos, o mesmo que a postura usa. 0,5 = homem comum.
+const controleDe=m=>.55*(m.experiencia??.5)+.45*(m.disc??.5);
+// Raiva que passa por cima do juízo. Encurralado ou ferido sem medo = 1; no resto, o que o autocontrole deixa passar.
+function furiaDe(m){return m.encurr||m.wounds>.3&&m.fear<.15?1:(m.animo?.furia||0)*(1-.6*controleDe(m))}
+// Com a acha: percebeu este golpe a tempo de pôr o cabo no caminho? Decide uma vez por golpe do outro.
+function percebe(m,a){
+ if(m.viuGolpe!==a.plan){m.viuGolpe=a.plan;m.percebeu=Math.random()<clampR(.72+.36*((m.experiencia??.5)-.1)-.2*m.fear-.2*(1-m.stam)-.35*furiaDe(m),.2,1)}
+ return m.percebeu;
+}
 function decide(m,dt){if(m.jog){decideJog(m,dt);return}if(m.arq&&decideArqueiro(m,dt))return;if(m.uni&&m.uni.ataca&&!m.flee)m.foe=alvoAtaque(m);else if(m.uni&&!m.solto&&!m.flee)m.foe=alvoFormacao(m);else if(!(m.papel==='duelista'&&m.foe&&!m.foe.down&&!m.foe.flee&&hyp(m.foe.x-m.x,m.foe.z-m.z)<4))m.foe=acharAlvo(m);const o=m.tgt=m.foe;const dist=o?hyp(o.x-m.x,o.z-m.z):99;
  let amigos=0,caidos=0,fugindo=0,inim=0,costas=0;
  for(const f of m.nb){const d=hyp(f.x-m.x,f.z-m.z);if(d>3.5)continue;
@@ -303,7 +313,7 @@ function decide(m,dt){if(m.jog){decideJog(m,dt);return}if(m.arq&&decideArqueiro(
  const alvoMedo=-aura+m.wounds*.6+(amigos?caidos/amigos:0)*.7+(amigos?fugindo/amigos:0)*1.3+costas*.25+Math.max(0,inim/(amigos-caidos-fugindo+1)-1)*.25+m.press*.2+(1-m.stam)*.25+(m.chuva||0)*.5+(m.sofre||0)*.15-cor*.6;
  m.fear+=(Math.max(0,Math.min(1,alvoMedo))-m.fear)*Math.min(1,dt*.8);
  const saida=temSaida(m,o);m.encurr=!saida&&inim>0&&m.fear>.5;   // encurralado com medo: luta com mais força
- if(!m.flee&&m.fear>.75&&saida){m.flee=true;stats.fuga++;m.st='marcha'}
+ if(!m.flee&&m.fear>.67+.16*controleDe(m)&&saida){m.flee=true;stats.fuga++;m.st='marcha'}
  if(m.flee&&m.fear<.3&&!m.larga)m.flee=false;
  if(fimLuta(m,dt))return;
  if(m.resgata||procuraResgate(m,dt))return;
@@ -313,12 +323,12 @@ function decide(m,dt){if(m.jog){decideJog(m,dt);return}if(m.arq&&decideArqueiro(
  if(m.sa){if(m.flee&&m.fear<.85)m.flee=false;if(!m.flee&&m.stun<=0&&m.vento<=0&&m.congela<=0)decideArma1(m,o,dist);return}
  if(m.larga){m.flee=true;let perto=0;for(const f of (m.nbi||m.nb))if(f.team!==m.team&&!f.down&&hyp(f.x-m.x,f.z-m.z)<1.6)perto++;if(perto&&(!saida||perto>1)){renderSe(m,o);return}}                                    // reagrupa se o medo passa
  m.trem=[(Math.random()-.5)*.14*m.fear,(Math.random()-.5)*.14*m.fear];
- if(m.congela>0){m.congela-=dt}else if(m.fear>.6&&!m.flee&&!m.encurr&&Math.random()<dt*.4){m.congela=.6+Math.random()*1.2}   // medo pode travar o corpo
+ if(m.congela>0){m.congela-=dt}else if(m.fear>.6&&!m.flee&&!m.encurr&&Math.random()<dt*.4*(1.5-controleDe(m))){m.congela=.6+Math.random()*1.2}   // medo pode travar o corpo
  if(m.flee||m.stun>0||m.congela>0||m.tropeco>0||m.vento>0||m.larga)return;
  if(m.st==='marcha'||m.st==='guarda'){m.st=o&&dist<4?'guarda':'marcha';
   if(m.st==='guarda'&&dist<2.6&&m.cool<=0){const pl=planejar(m,o);
    m.urg+=dt*(m.encurr?3:1);
-   if(m.cool<=0&&dist>1.0&&m.stam>.15&&!(m.papel==='cauteloso'&&vulneravel(m,o)<.5&&!m.encurr)&&!(ameaca(m)&&!m.encurr&&Math.random()<.6)){   // sob ameaça, prefere aparar a trocar golpe
+   if(m.cool<=0&&dist>1.0&&m.stam>.15&&!(m.papel==='cauteloso'&&vulneravel(m,o)<.5&&furiaDe(m)<.5)&&!(ameaca(m)&&!m.encurr&&Math.random()<clampR(.6+.4*((m.experiencia??.5)-.5)-.5*furiaDe(m),0,1))){   // sob ameaça, prefere aparar a trocar golpe
     if(pl){m.urg=0;m.plan=pl;m.face=pl.face||'lamina';m.st='preparo';m.t=0;m.hitThis=false;stats.golpes++;{const k=m.slot&&!m.solto?m.slot[1]:'solto';(stats.golpeRank=stats.golpeRank||{})[k]=(stats.golpeRank[k]||0)+1}stats.porTipo[pl.nome]=(stats.porTipo[pl.nome]||0)+1;m.stam=Math.max(0,m.stam-.07/P.folego)}
     else{stats.semEspaco++;m.cool=.25;m.aperto=.8;m.semEsp=(m.semEsp||0)+.5}}}}}
 
@@ -332,7 +342,7 @@ function alvoAngulos(m){
   m.tAz=.055*(g?.torax||0);m.tEl=OMBRO-.22*(a?.alerta||0)-.13*(m.fadiga?.bracos||0)+.045*(g?.alto||0);m.tExt=0;if(emRiste(m)){m.tEl=.06+.05*m.slot[1];m.tExt=.12}}
  else if(m.st==='guarda'||m.st==='volta'||!m.plan){m.tAz=0;m.tEl=GUARDA-(1-m.stam)*.6;m.tExt=-.18;if(emRiste(m)){m.tEl=.06+.05*m.slot[1];m.tExt=.12}
   // aparo: põe a acha entre si e a cabeça da acha de quem ameaça
-  const a=m.st==='guarda'?ameaca(m):null;if(a){const h=toB(m,pontoW(a,a.az,a.el,a.ext,1.4)),bx=h[0]-PIV[0],bz=h[2]-PIV[2];
+  let a=m.st==='guarda'?ameaca(m):null;if(a&&!percebe(m,a))a=null;if(a){const h=toB(m,pontoW(a,a.az,a.el,a.ext,1.4)),bx=h[0]-PIV[0],bz=h[2]-PIV[2];
    m.tAz=Math.max(-1.3,Math.min(1.3,Math.atan2(bx,bz)));m.tEl=Math.max(.2,Math.min(1.6,Math.atan2(h[1]-PIV[1],hyp(bx,bz))+.2));m.apara=a}else m.apara=null}
  else{const q=m.st==='preparo'?m.plan.ini:m.plan.fim;m.tAz=q[0];m.tEl=q[1];m.tExt=q[2];
   // estocada: primeiro aponta, depois empurra (a ponta só avança quando a direção está certa)
@@ -796,7 +806,7 @@ function passoCorpos(dt){
   if(m.st==='preparo'&&(m.t>.75||err<.25)&&m.plan&&!m.plan.linear&&hyp(wrap(m.plan.fim[0]-m.az)*Math.cos(m.el),m.plan.fim[1]-m.el)<.9){m.st='volta';m.t=0;stats.semEspaco++;m.semEsp=(m.semEsp||0)+.5}   // não conseguiu recuar a acha: não dá golpe sem força
   else if(m.st==='preparo'&&!m.regrip&&(m.t>.75||err<.25)){m.st='golpe';m.t=0;cadeiaDe(m);const f=m.pernas*(m.plan&&m.plan.linear?1.3:1);if(f>.6&&!P.espacoPessoal){m.vx+=Math.sin(m.yaw)*1.1*f;m.vz+=Math.cos(m.yaw)*1.1*f}}
   else if(m.st==='golpe'&&(m.t>.6||passou(m))){m.st='volta';m.t=0;if(!m.hitThis&&!m.toque)m.equil-=.12+.4*(m.cadeia-.5)}
-  else if(m.st==='volta'&&m.t>.45){m.st='guarda';m.cool=(.3+Math.random()*.8)/m.agr}
+  else if(m.st==='volta'&&m.t>.45){m.st='guarda';m.cool=(.3+Math.random()*.8)*(1+.5*(1-m.stam)+.5*m.fear)/(m.agr*(1+.8*furiaDe(m)))}
   if(m.senta)m.stam=Math.min(1,m.stam+dt*.05*P.folego);
   if((m.st==='guarda'||m.st==='marcha')&&!(P.lamaCansa&&lamaEm(m.x,m.z)>0&&hyp(m.vx,m.vz)>.3))m.stam=Math.min(1,m.stam+dt*.05*P.folego);
   corpoAtivo(m,dt);if(m.down)continue;alvoAngulos(m);
@@ -2221,12 +2231,14 @@ function passoUnidades(dt){passoCampo(dt);if(!UNI.length&&P.unidade&&men.length)
   for(const k in cols){const col=cols[k].sort((a,b)=>a.slot[1]-b.slot[1]);col.forEach((m,i)=>{if(m.slot[1]>i){m.slot=[m.slot[0],i];stats.cerra=(stats.cerra||0)+1}})}
   // homem por homem: solta-se ou volta; ondas (cansado recua, o de trás toma o lugar)
   for(const m of vivos){const p=slotPos(m),d=hyp(p[0]-m.x,p[1]-m.z);m.longe=d>(U.ordenada?12:3)?m.longe+dt:0;
-   const quebra=U.quebrada||U.tBand>3||m.fear>.45+.45*m.disc||m.longe>3;
+   const quebra=U.quebrada||U.tBand>3||m.fear>.45+.45*m.disc||m.longe>3||rompe(m);
    if(!m.solto&&quebra){m.solto=true;stats.soltos=(stats.soltos||0)+1}else if(m.solto&&!quebra&&m.fear<.3&&d<(U.ordenada?12:5)&&!m.flee){m.solto=false}
    if(m.recua>0){m.recua-=dt;if(m.stam>.65)m.recua=0}
    if(!m.solto&&m.slot[1]===0&&U.ordem==='luta'&&m.recua<=0&&m.stam<.25+.2*(1-m.disc)){m.recua=4+Math.random()*3;stats.recuos=(stats.recuos||0)+1;
     const tr=vivos.find(o=>!o.solto&&o.slot[0]===m.slot[0]&&o.slot[1]===1);
     if(tr&&tr.stam>.6&&Math.random()<.4+.6*m.disc){const s=m.slot;m.slot=tr.slot;tr.slot=s;m.recua=0;stats.trocaFileira=(stats.trocaFileira||0)+1}}}}}
+// Raiva contra disciplina: o indisciplinado larga o lugar para ir atrás do inimigo que está ao alcance.
+function rompe(m){const o=m.tgt;return !!o&&!o.down&&!m.flee&&(m.animo?.raiva||0)>.55+.55*m.disc&&hyp(o.x-m.x,o.z-m.z)<3.5}
 // amigo no caminho entre m e o alvo (a arma bate nele): fileiras de trás só golpeiam por um vão aberto
 function livreAte(m,o,dx,dz,d){const ux=dx/d,uz=dz/d;for(const f of m.nb){if(f.team!==m.team||f.down||f===m)continue;const fx=f.x-m.x,fz=f.z-m.z,a=fx*ux+fz*uz;
   if(a>.15&&a<d-.2&&Math.abs(fx*uz-fz*ux)<.5)return true}return false}
@@ -2916,13 +2928,12 @@ function abala(o,m,c,J,E){if(o.down||!isFinite(J))return;J=Math.min(J,60);const 
  o.dor=Math.min(1,(o.dor||0)+E/90);o.cool=Math.max(o.cool,Math.min(.9,E/80)*(.4+Math.random()*.6)*furia)}
 // ---------- cada golpe é um: força, ritmo, amplitude, pontaria, finta, sequência ----------
 function ameacaMao(m){for(const o of (m.nbi||m.nb))if(o.team!==m.team&&!o.down&&o.sa&&o.sa.o===m&&(o.sa.st==='golpe'||o.sa.st==='arma'&&o.sa.t>.08)&&hyp(o.x-m.x,o.z-m.z)<limiteAnimacao(o.sa.tipo)+.15)return o;return null}
-function furiaDe(m){return m.encurr||m.wounds>.3&&m.fear<.15?1:0}
 function carater(m,sa,serie){   // sorteia o jeito deste golpe
  const fat=1-m.stam,fu=furiaDe(m),r=Math.random();
  // muitos golpes são médios, alguns são toques para medir o outro, alguns vão com o corpo todo
  let k=.62+.42*Math.pow(r,.8)+(m.agr-1)*.3+.22*fu-.28*m.fear-.22*fat-.22*(m.sofre||0);if(!serie&&!fu&&Math.random()<.16*(1.2-Math.min(1,m.agr*.6)))k*=.68;
  sa.k=Math.max(.42,Math.min(1.18,k));sa.rit=Math.max(.6,Math.min(1.45,m.temp*(.84+.34*Math.random())*(1-.28*fat)*(1+.18*fu+.12*m.fear)));
- sa.amp=Math.max(.35,Math.min(1.1,(serie?.55:.75)*sa.k+.25*Math.random()));const e=.075*(1.25-(m.experiencia||0))*(1+m.fear+fat);
+ sa.amp=Math.max(.35,Math.min(1.1,(serie?.55:.75)*sa.k+.25*Math.random()));const e=.075*(1.25-(m.experiencia||0))*(1+m.fear+fat+.6*fu*(1-controleDe(m)));
  sa.erro=[(Math.random()-.5)*2*e,(Math.random()-.5)*2*e,(Math.random()-.5)*e];sa.golpeId=++golpeN;sa.passoR=null}
 // o arco do golpe pega um amigo? então escolhe outro golpe ou espera
 function arcoLivre(m,sa,T,o,ptB){if(sa.tipo==='lanca'){// na fileira o conto bateria em quem está atrás: arma menos, até onde houver espaço
@@ -2945,7 +2956,7 @@ function escolheGolpe(m,o,serie){const sa=m.sa,ad=sa.tipo==='adaga',TT=ad?TEC_A:
  sa.st=sa.peg!==T.peg?'troca':'arma';sa.t=0;sa.pegNova=T.peg;sa.serie=serie?(sa.serie||0)+1:0;if(serie)stats.series=(stats.series||0)+1;
  m.stam=Math.max(0,m.stam-(ad?.014:.026)*sa.k/P.folego);stats.golpes1=(stats.golpes1||0)+1;const sk=ad?'tecA':WEAP[sa.tipo].stat;(stats[sk]||(stats[sk]={}))[k]=(stats[sk][k]||0)+1;return true}
 function decideMao(m,o,dist){const sa=m.sa;if(sa.st!=='guarda'||m.cool>0||!o||o.down)return;if(dist>limiteAnimacao(sa.tipo))return;
- if(m.stam<.12&&!furiaDe(m)){m.cool=.3+Math.random()*.5;return}   // sem fôlego: segura a guarda
+ if(m.stam<.12&&furiaDe(m)<.5){m.cool=.3+Math.random()*.5;return}   // sem fôlego: segura a guarda
  if(hesita(m))return;
  if(m.esc&&dist<(sa.tipo==='lanca'?1.25:.95)&&(sa.tipo==='lanca'||Math.random()<.35)){if(Math.random()<.7){sa.st='escudada';sa.t=0;sa.acertou=false;sa.tec=null;m.stam=Math.max(0,m.stam-.03/P.folego)}else m.cool=.15+.3*Math.random();return}   // perto demais para a ponta
  if(!escolheGolpe(m,o,false))m.cool=.12+Math.random()*.2}
@@ -2958,7 +2969,7 @@ function fimGolpe(m){const sa=m.sa,o=sa.o,fu=furiaDe(m),ad=sa.tipo==='adaga';
  sa.st='volta';sa.t=0;sa.pausa=(.12+.95*Math.pow(Math.random(),1.7))*(1+.9*(1-m.stam)+.7*m.fear)/(m.agr*(1+.8*fu))}
 // aparo: vê o golpe vindo, reage no seu tempo e põe a lâmina no caminho; quem apara costuma responder
 function veGolpe(m,sa,dt){if(m.jog||m.esc||sa.tipo==='adaga'||sa.st==='golpe'||sa.st==='troca'||sa.st==='saca'||m.stun>0||m.flee)return;const a=ameacaMao(m);
- if(a&&sa.viu!==a.sa.golpeId){sa.viu=a.sa.golpeId;const p=.34+.42*(m.experiencia||0)-.25*m.fear-.3*(1-m.stam)-(sa.st==='arma'?.3:0);if(Math.random()<p){sa.apDe=a;sa.apT=m.reac*.55+Math.random()*.07}}
+ if(a&&sa.viu!==a.sa.golpeId){sa.viu=a.sa.golpeId;const p=.34+.42*(m.experiencia||0)-.25*m.fear-.3*(1-m.stam)-(sa.st==='arma'?.3:0)-.3*furiaDe(m);if(Math.random()<p){sa.apDe=a;sa.apT=m.reac*.55+Math.random()*.07}}
  if(sa.apDe&&sa.apT!=null){sa.apT-=dt;if(sa.apT<=0){sa.apT=null;if(sa.apDe.sa&&!sa.apDe.down){sa.st='apara';sa.t=0;stats.tentaAparar=(stats.tentaAparar||0)+1}else sa.apDe=null}}}
 function poseAparo(m,sa){const a=sa.apDe;if(!a||!a.seg)return null;const q=toB(m,a.seg[1]),x=Math.max(-.4,Math.min(.4,q[0]*.6)),y=Math.max(1,Math.min(1.6,q[1]));return{h:[x*.5-.05,y-.18,.38],v:nrm([x>0?.55:-.55,.75,.3])}}
 // guarda que cabe: no meio dos companheiros a arma vai em pé; com inimigo perto, uma guarda que não encoste em ninguém

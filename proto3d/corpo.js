@@ -344,7 +344,9 @@ function bake(P){
    const local=M4.p(M4.inv(pel),T);
    const margem=.235*clampR((.32-Math.abs(local[2]))/.12,0,1)*clampR((.42-local[1])/.2,0,1);
    if(margem>0&&local[0]*side<margem){
-    const k=(margem-local[0]*side)*side/Math.max(.25,pel[0]**2+pel[2]**2);
+    // A subida também afasta da bacia: sem contá-la, quem caía de lado ficava com o braço esticado para o alto.
+    const sobe=side*pel[1]>0?pel[1]**2:0;
+    const k=(margem-local[0]*side)*side/Math.max(.25,pel[0]**2+pel[2]**2+sobe);
     T=[T[0]+k*pel[0],T[1]+Math.max(0,k*pel[1]),T[2]+k*pel[2]];
    }
   }

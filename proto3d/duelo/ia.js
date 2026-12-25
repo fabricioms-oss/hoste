@@ -1,7 +1,7 @@
 // Adversário: não tem golpe pronto nem animação. Decide só para onde a mão vai e para onde a arma aponta, e para onde
 // os pés andam (o mesmo que o mouse e o teclado fazem para o jogador). O corpo, a força, a inércia e o choque são os
 // mesmos de qualquer homem (fisica.js). Golpes do Liechtenauer/Fiore: de cima dos dois lados, de lado, de baixo, ponta.
-import {V,Q,v3,q4} from './fisica.js?v=marcha12a';
+import {V,Q,v3,q4} from './fisica.js?v=decide12b';
 const {add,sub,sc,dot,len,nrm}=V;
 
 // preparo (onde a mão e a lâmina ficam antes) e golpe (por onde a mão passa e para onde a lâmina vai), no espaço do rumo
@@ -147,7 +147,7 @@ export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;corpoTodo(ia,dt);h.o
  if(ia.st==='apara'&&ia.t>.35){ia.st='guarda';ia.t=0;ia.esp=.2+Math.random()*.5}
  if(ia.st==='guarda'){const Gd=guardaDe(h);h.alvoMao=Gd.m;h.mira=Gd.a;
   // decide o golpe antes e entra na distância dele: golpe leve e curto só de perto; pesado e carregado alcança mais
-  if(ia.t>ia.esp&&dist<al+.7){if(!ia.plano){ia.golpe=escolhe(h,o,dist,al);ia.J=jeito(h,o,dist,al,!ia.golpe.via&&ia.golpe.passo);ia.pr=armacao(h,ia.golpe,ia.J);ia.plano=1;ia.fintaPlano=!h.curta&&Math.random()<.1+.2*ia.nivel}
+  if(ia.t>ia.esp*(1+.6*(h.medo||0))/(1+.8*(h.furia||0))&&dist<al+.7){if(!ia.plano){ia.golpe=escolhe(h,o,dist,al);ia.J=jeito(h,o,dist,al,!ia.golpe.via&&ia.golpe.passo);ia.pr=armacao(h,ia.golpe,ia.J);ia.plano=1;ia.fintaPlano=!h.curta&&Math.random()<.1+.2*ia.nivel}
    if(dist<alcanceDe(al,ia.J,h)+.12||ia.t>ia.esp+1.5){ia.plano=0;ia.st='prep';ia.t=0}}}
  else if(ia.st==='prep'){finta(ia,o,dt);if(!ia.J||!ia.pr||ia.pr.g!==ia.golpe){ia.J=ia.J&&ia.J.fixo?ia.J:jeito(h,o,dist,al,!ia.golpe.via&&ia.golpe.passo);ia.pr=armacao(h,ia.golpe,ia.J)}if(!ia.pr)ia.pr=armacao(h,ia.golpe,ia.J);const pr=ia.pr,c=ia.J.carga;h.alvoMao=pr.m;h.mira=pr.a;if(ia.golpe.lanca&&!ia.golpe.escudada)h.mira=miraLanca(h,o,ia.golpe);if(pesada(h)){// só solta quando a cabeça já está atrás (ou cansou de esperar)
    const q=q4(h.arma.b.rotation()),y=Q.rot(Q.yaw(-h.yawC),Q.rot(q,[0,1,0]));if(ia.t>.2+.15*c&&dot(y,pr.a)>.8||ia.t>.5+.35*c){ia.st='golpe';ia.t=0}}

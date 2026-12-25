@@ -87,10 +87,10 @@ document.getElementById('c').addEventListener('webglcontextlost',e=>{
  e.preventDefault();avisarFalha('O navegador interrompeu os gráficos 3D.');
 });
 </script>
-<script src="diagnostico.js?v=marcha12a"></script>
-<script src="corpo.js?v=marcha12a"></script>
-<script src="malha.js?v=marcha12a"></script>
-<script src="render.js?v=marcha12a"></script>
+<script src="diagnostico.js?v=decide12b"></script>
+<script src="corpo.js?v=decide12b"></script>
+<script src="malha.js?v=decide12b"></script>
+<script src="render.js?v=decide12b"></script>
 <script>
 'use strict';
 // A página só desenha. Física, decisões e poses rodam em caixa-worker.js (outro processo).
@@ -100,7 +100,7 @@ const valorSeed=parametrosTeste.get('seed');
 const seedTeste=/^\d{1,10}$/.test(valorSeed)&&+valorSeed<=4294967295?+valorSeed:
  diagnosticar?crypto.getRandomValues(new Uint32Array(1))[0]:null;
 let desenhoMs=janelaMs(),intervalosMs=janelaMs(),ultimoDesenho=0;
-const W=new Worker('caixa-worker.js?v=marcha12a');
+const W=new Worker('caixa-worker.js?v=decide12b');
 W.addEventListener('error',()=>avisarFalha('A simulação foi interrompida.'));
 // padrão escolhido pelo Fabricio (18/12): vermelhos só adaga, azuis só espada, sem armadura
 const P={porFileira:22,fileiras:5,col0:22,col1:22,fil0:5,fil1:5,espaco:.75,forca:450,massa:1,coragem:0,pressao:1,folego:1,tempo:1,arm:['nenhuma','nenhuma'],arcos:false,disciplina:.65,empurra:1,lama:.25,flechas:0,arqueiros:0};
@@ -139,7 +139,7 @@ let S=null,novo=false;
 const fila=[];let deveAck=false;
 function pedeOutro(){if(deveAck&&fila.length<2){deveAck=false;W.postMessage({ack:1})}}
 function recomeca(){sangueLimpa();fila.length=0;pedeOutro()}
-</script><script src="painel.js?v=marcha12a"></script><script>
+</script><script src="painel.js?v=decide12b"></script><script>
 'use strict';
 let inicial=true,ultimaVista='';
 if(diagnosticar){
@@ -221,4 +221,4 @@ function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
 resize();cam.zoom=7;cam.x=0;cam.z=0;requestAnimationFrame(loop);
 </script><script src="jogador.js?v=6"></script><script src="grupo.js?v=3"></script><button id="ui" title="mostrar/esconder painéis">☰</button>
 <script>{const b=document.getElementById('ui'),t=()=>document.body.classList.toggle('oculto');b.onclick=t;document.body.classList.add('oculto')}</script>
-<script src="visual.js?v=marcha12a"></script></body></html>
+<script src="visual.js?v=decide12b"></script></body></html>

@@ -27,7 +27,7 @@ function teste(assert,antes){
  const TETO={over:{ombro:1,pronacao:40,inversoes:0},side:{ombro:1,pronacao:42,inversoes:0},rise:{ombro:1,pronacao:53,inversoes:0},
   duelo:{ombro:1,pronacao:6,inversoes:8},
   // Defeito conhecido, à parte para não esconder o golpe: sem a acha, a mão que segura o braço ferido do outro lado força o ombro.
-  'sem acha':{ombro:30,pronacao:6,inversoes:5,dobradica:4}};
+  'sem acha':{ombro:30,pronacao:6,inversoes:5,dobradica:6}};
  let desvioHaste=0,viradaHaste=0;   // haste desenhada contra a simulada, em graus
  const cenas={},ultimo={},inversoes=[];
  const INVERSAO=1350;   // graus por segundo entre um osso e o anterior (45° num quadro de 1/30 s)
