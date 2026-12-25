@@ -128,6 +128,12 @@ function shaft(m,az,el,ext,mao=m.mao||0){const[g,d]=wgeo(az,el,ext,m);return[toW
 function segDist(p1,q1,p2,q2){return segDist6(p1[0],p1[1],p1[2],q1[0],q1[1],q1[2],p2[0],p2[1],p2[2],q2[0],q2[1],q2[2])}
 function segDist6(p1x,p1y,p1z,q1x,q1y,q1z,p2x,p2y,p2z,q2x,q2y,q2z,contato){const d1x=q1x-p1x,d1y=q1y-p1y,d1z=q1z-p1z,d2x=q2x-p2x,d2y=q2y-p2y,d2z=q2z-p2z,rx=p1x-p2x,ry=p1y-p2y,rz=p1z-p2z;
  const a=d1x*d1x+d1y*d1y+d1z*d1z,e=d2x*d2x+d2y*d2y+d2z*d2z,f=d2x*rx+d2y*ry+d2z*rz,c=d1x*rx+d1y*ry+d1z*rz,b=d1x*d2x+d1y*d2y+d1z*d2z,den=a*e-b*b;
+ // Uma ponta parada ou um ponto de contato também é um segmento válido.
+ if(a===0||e===0){
+  const s=a?clampR(-c/a,0,1):0,t=e?clampR(f/e,0,1):0;
+  if(contato)contato.u=s;
+  return hyp(rx+s*d1x-t*d2x,ry+s*d1y-t*d2y,rz+s*d1z-t*d2z)
+ }
  let s=den>1e-9?Math.min(1,Math.max(0,(b*f-c*e)/den)):0,t=(b*s+f)/e;if(t<0){t=0;s=Math.min(1,Math.max(0,-c/a))}else if(t>1){t=1;s=Math.min(1,Math.max(0,(b-c)/a))}
  if(contato)contato.u=s;
  return hyp(p1x+d1x*s-(p2x+d2x*t),p1y+d1y*s-(p2y+d2y*t),p1z+d1z*s-(p2z+d2z*t))}

@@ -294,6 +294,13 @@ function bake(P){
     T=[T[0]+k*pel[0],T[1]+Math.max(0,k*pel[1]),T[2]+k*pel[2]];
    }
   }
+  // Desviar a mão do elmo antes de resolver o braço e alinhar a haste.
+  const centroElmo=M4.p(head,[0,.13,0]),radial=sub(T,centroElmo);
+  if(dot(radial,radial)<.14**2&&!tq){
+   const livre=len(radial)>.001?radial:M4.v(tor,[side,0,.6]);
+   T=add(centroElmo,sc(nrm(livre),.14));
+   if(P.piso!=null)T[1]=Math.max(P.piso+.055,T[1]);
+  }
   const axis=nrm(sub(T,S));
   // Oriente a dobra pelo lado externo quando a direção da mão coincide
   // com o polo. A projeção pura troca de sinal nessa singularidade.

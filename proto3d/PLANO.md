@@ -14,7 +14,7 @@ Base preservada em `hoste-m1-base-21a2d45`. Cada item aberto inclui validar o qu
 - [x] 06. Modelar força, fadiga, torque e inércia pela distribuição de massa do conjunto corpo e arma.
 - [x] 07. Coordenar olhar, tronco, transferência de peso e recuperação da guarda.
 - [x] 08. Medir deslizamento dos pés, curvas, corrida, rastejo e mudanças de direção.
-- [ ] 09. Tratar colisões entre membros, cabo, armadura, chão e caídos. Testar degraus e perda de equilíbrio.
+- [x] 09. Tratar colisões entre membros, cabo, armadura, chão e caídos. Testar degraus e perda de equilíbrio.
 - [ ] 10. Validar transições entre pegadas, defesa, golpe, reação localizada e queda em câmera lenta.
 
 ## M3 • Um combatente que decide
@@ -100,3 +100,5 @@ A referência Chromium da semente 1415 foi atualizada após mudar a simulação.
 Manter 16 reservada.
 
 08 concluída. Rodar node ferramentas/passadas.cjs, locomocao.cjs, equilibrio.cjs e apoios.cjs na mesma pasta de testes. Nas curvas alternadas a 1,25 e 2,8 m por segundo o tornozelo plantado do corpo leve deslizou menos de 1 mm por quadro a 30, 60 e 120 Hz. Conferidos também frenagem, rastejos e subida de 31 cm. O teste de tornozelo em plano não mede derrapagem do Rapier. Seguir com 09.
+
+09 concluída no conjunto de regressão. node ferramentas/obstaculos.cjs cobre a recuperação em 4 cm e a queda em 65 cm a 30, 60 e 120 Hz, além de segmentos parados. A mão desvia do elmo antes da cinemática inversa. Nas mesmas 12 sementes, contra 956bbfe, 227 → 70 ocorrências (33 tórax, 1 abdômen, 2 pelve, 34 cabeça), saltos 309 → 303. Ainda há interseções. Conferir a seguir o contato dinâmico da arma em 10.
