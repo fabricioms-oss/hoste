@@ -34,7 +34,7 @@ function invasao(P,Q,C,r){
  const d2=(a-t*x)**2+(b-t*y)**2+(c-t*z)**2;
  return d2<r*r?(r-Math.sqrt(d2))**2:0;
 }
-function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
+function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt,junta){
  const base=clampR(ang,-limite,limite)-ang;
  function avaliar(e){
   let soma=0;
@@ -55,12 +55,16 @@ function desvioCotovelos(S,E,H,axis,ang,limite,volumes,anterior,dt){
  if(!base&&avaliar(E)<1e-7)return 0;
  const meio=add(S,sc(axis,dot(sub(E,S),axis)));
  const u=sub(E,meio),v=crs(axis,u);
+ let valor=9;
  function custo(a){
   const e=add(meio,add(sc(u,Math.cos(a)),sc(v,Math.sin(a))));
-  return avaliar(e);
+  let c=avaliar(e);
+  // Sair de cima do corpo não vale torcer o ombro além do que ele gira: 30° a mais pesam como uns 3 cm de invasão.
+  if(junta&&c<valor){const x=excessosBraco(girosBraco(junta[0],junta[1],nrm(sub(S,e)),nrm(sub(e,H)),junta[2]));c+=4e-6*(x.giro*x.giro+.5*x.pronacao*x.pronacao)}
+  return c;
  }
  // Busca local limitada pela velocidade da dobra anterior.
- let melhor=base,valor=custo(base);
+ let melhor=base;valor=custo(base);
  if(valor<1e-7)return base;
  // Projeta a posição anterior no círculo alcançável do cotovelo.
  // Evita escolher o lado oposto quando o eixo do braço muda depressa.
@@ -166,8 +170,8 @@ function desvioLivre(a,S,E,H,axis,volumes){
  if(!a||!volumes)return a;
  const meio=add(S,sc(axis,dot(sub(E,S),axis))),u=sub(E,meio),v=crs(axis,u);
  const toca=a=>{const e=add(meio,add(sc(u,Math.cos(a)),sc(v,Math.sin(a))));let s=0;for(const[c,r]of volumes)s+=invasao(S,e,c,r+.02)+invasao(e,H,c,r+.02);return s};
- const antes=toca(0)+1e-6;
- for(const f of [1,.75,.5,.25])if(toca(a*f)<=antes)return a*f;
+ const antes=toca(0)+6e-4;   // 6e-4 m²: ainda dentro da folga de 2 cm somada aos volumes, sem tocar o corpo
+ for(const f of [1,.85,.7,.55,.4,.25])if(toca(a*f)<=antes)return a*f;
  return 0;
 }
 // Leitura completa das matrizes desenhadas, para o laboratório e os testes.
@@ -205,6 +209,8 @@ function estabilizaBraco(M,b,ant,dt,volumes,natural=false,cabo=null){
  const H=sub(E,sc(B.slice(4,7),LB)),axis=nrm(sub(H,S));
  const polo=ortho(sub(E,S),axis,A.slice(8,11));
  const continuo=ant&&dt>=0&&dt<.16;
+ // No chão o rumo do homem e o lado da queda trocam de papel de um quadro para o outro: a memória do braço vale no referencial do tórax.
+ if(continuo&&!natural&&ant.T){const D=M4.mulA(M[13],M4.inv(ant.T));ant={...ant,e:M4.p(D,ant.e),polo:M4.v(D,ant.polo),za:M4.v(D,ant.za),z:M4.v(D,ant.z)}}
  let alvo=natural?poloNatural(M[13],b,S,H,axis,polo):polo,a=0;
  if(natural){
   const meio=add(S,sc(axis,dot(sub(E,S),axis))),ideal=add(meio,sc(alvo,len(sub(E,meio))));
@@ -223,7 +229,7 @@ function estabilizaBraco(M,b,ant,dt,volumes,natural=false,cabo=null){
   const meio=add(S,sc(axis,dot(sub(E,S),axis)));
   ideal=add(meio,sc(alvo,len(sub(E,meio))));
  }
- const cor=ajuste+(volumes?desvioCotovelos(S,ideal,H,axis,ang,limite,volumes,continuo&&ant.e,dt):clampR(ang,-limite,limite)-ang);
+ const cor=ajuste+(volumes?desvioCotovelos(S,ideal,H,axis,ang,limite,volumes,continuo&&ant.e,dt,natural&&[M[13],b===4?-1:1,cabo]):clampR(ang,-limite,limite)-ang);
  if(Math.abs(cor)>.0001){
   const c=Math.cos(cor),s=Math.sin(cor);
   const giro=v=>add(add(sc(v,c),sc(crs(axis,v),s)),sc(axis,dot(axis,v)*(1-c)));
@@ -249,7 +255,7 @@ function estabilizaBraco(M,b,ant,dt,volumes,natural=false,cabo=null){
    for(let k=0;k<3;k++){mat[k]=x[k];mat[8+k]=novo[k]}
   }
  }
- return {e:B.slice(12,15),za:A.slice(8,11),polo:ortho(sub(B.slice(12,15),S),axis,polo),z:B.slice(8,11),a};
+ return {e:B.slice(12,15),za:A.slice(8,11),polo:ortho(sub(B.slice(12,15),S),axis,polo),z:B.slice(8,11),a,T:natural?null:M[13]};
 }
 
 // O pescoço cede um pouco quando a mão não pode sair do caminho.
@@ -298,6 +304,33 @@ function seguraBraco(M,t){
  const z=ortho(A.slice(8,11),y,A.slice(0,3)),v=ortho(B.slice(8,11),w,B.slice(0,3));
  M[b]=M4.B(crs(y,z),y,z,S);M[b+1]=M4.B(crs(w,v),w,v,E2);
 }
+// Corpo físico: a mão e a arma ficam onde a física as pôs; o cotovelo roda em volta da linha ombro–mão até ombro e antebraço
+// caberem nos limites, e as dobradiças valem no desenho. Continua de quadro a quadro (m.cotFis).
+function acertaFisico(m,M,dt=1/30){
+ const deitado=!!m.down,c=deitado?[0,0]:cabosDaMao(m.sa),g=m.cotFis||(m.cotFis=[0,0]);
+ if(!deitado){
+  const volumes=[[M4.p(M[3],[0,.13,0]),.176],[M4.p(M[13],[0,.13,0]),.178],[M4.p(M[2],[0,.11,0]),.16],[M[1].slice(12,15),.184]];
+  for(const [i,b] of [[0,4],[1,6]]){
+   if(b===6&&m.esc)continue;   // o escudo está preso ao antebraço
+   const S=M[b].slice(12,15),E=M[b+1].slice(12,15),H=M4.p(M[b+1],[0,-LB,0]),axis=nrm(sub(H,S)),cabo=eixoCabo(M,c[i]);
+   let a=giroPermitido(M[13],b===4?-1:1,S,E,H,axis,cabo);
+   a=desvioLivre(g[i]+clampR(a-g[i],-7*dt,7*dt),S,E,H,axis,volumes);g[i]=a;
+   if(Math.abs(a)<.01)continue;
+   const gira=v=>add(add(sc(v,Math.cos(a)),sc(crs(axis,v),Math.sin(a))),sc(axis,dot(axis,v)*(1-Math.cos(a)))),e=add(S,gira(sub(E,S)));
+   for(const k of [b,b+1]){const A=M[k],n=[0,4,8].map(j=>gira(A.slice(j,j+3)));M[k]=M4.B(n[0],n[1],n[2],k===b?S:e)}
+  }
+ }else g[0]=g[1]=0;
+ dobraBraco(M,4,eixoCabo(M,c[0]));dobraBraco(M,6,eixoCabo(M,c[1]));
+ // Braço quase esticado, ou cabo na linha do antebraço: o plano deixa de existir e o giro do segmento físico é solto. Fica o de antes.
+ const z=m.zFis||(m.zFis=[]),dy=wrap((m.yaw||0)-(m.zFisY??m.yaw??0)),R=M4.RY(-dy);m.zFisY=m.yaw||0;
+ for(const b of [4,5,6,7])if(!(m.esc&&b>5)){
+  const A=M[b],y=A.slice(4,7);let n=A.slice(8,11);
+  if(z[b]&&simT-m.zFisT<.1){n=giroLimitado(M4.v(R,z[b]),y,n,22*dt);M[b]=M4.B(crs(y,n),y,n,A.slice(12,15))}
+  z[b]=n}
+ m.zFisT=simT;
+ for(const [k,p] of [[9,17],[11,18]])if(M[p])M[p]=pePreso(M[k],M[p],deitado?-ROM.ankleUp:ROM.ankleCarga);
+ return M;
+}
 function poseVisual(m,p,r,t){
  const q=respostaLocal(m,p,t),M=q===p?r.mdl:bake(q).mdl;
  const ant=m.visual,dt=ant?t-ant.t:0;
@@ -306,7 +339,10 @@ function poseVisual(m,p,r,t){
  const volumes=[[M4.p(M[3],[0,.13,0]),.196],[M4.p(M[13],[0,.13,0]),.198],
   [M4.p(M[2],[0,.11,0]),m.down?.196:.16],[M[1].slice(12,15),.184]];
  const cabo=!m.down&&seguraHaste(q)?M[12].slice(4,7):null;
- m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes,!m.down,cabo),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes,!m.down,cabo)};
+ // armas de uma mão: a mão fecha no cabo do mesmo jeito
+ const mao=!m.down&&!cabo&&q.hRb&&!q.toca?cabosDaMao(m.sa):[0,0];
+ const cD=cabo||eixoCabo(M,mao[0]),cE=cabo||eixoCabo(M,mao[1]);
+ m.visual={t,d:estabilizaBraco(M,4,ant&&ant.d,dt,volumes,!m.down,cD),e:estabilizaBraco(M,6,ant&&ant.e,dt,volumes,!m.down,cE)};
  if(q.toca)for(const t of q.toca)if(t.u>.5&&t.b>3&&t.b<8){
   seguraBraco(M,t);
   // O novo alvo da mão também precisa respeitar o plano de flexão.

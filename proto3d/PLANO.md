@@ -300,3 +300,17 @@ Medido, 22×5 contra 22×5, espada contra espada: homens da frente recuados osci
 Limite: no trecho fraco o centro quebra (26% a 93% fugiram até 60 s, 6 sementes), mas o pânico quase não corre para os lados: vizinhos 13% contra 6% sem o trecho, longe 11% contra 13%. Tempos, pesos e limiares são estimativas. A ordem de recuar do contato ficou em média mais lenta em parte das sementes (cerca de 12 m contra 14 m em 20 s), com mais homens de pé.
 
 Repetir com `node ferramentas/lacos.cjs`.
+
+## Passo lateral, defesa, flanco, olhadas e régua de anatomia (pedido do Fabricio, 29/12/2026)
+
+**Anatomia** (`ferramentas/anatomia-batalha.cjs`, `FIS=1` para o corpo físico): mede em batalha, no corpo desenhado, toda junta contra a amplitude normal, com 10° de folga. % do tempo fora, antes → depois (semente 3, 10 s, adaga×espada + acha + malho):
+- de pé, corpo leve: ombro 7,0 → 0,6; antebraço e punho 5,3 → 2,4; tornozelo 1,6 → ~0; joelho 0,3 → ~0.
+- de pé, corpo físico: tornozelo 5,2 → ~0; cotovelo torto 4,2 → 0,4; antebraço e punho 6,0 → 7,5 (não melhorou).
+- caído, corpo leve: tornozelo 50 → 2; pé 22 → ~0; ombro 2,7 → 4,1.
+- **Aberto:** no corpo físico, durante a queda (~2 s), quadril fora em ~20–26% do tempo e pescoço em ~20%. Endurecer os ligamentos em `mole()` não ajudou e soltou a mão do cabo; desfeito.
+
+Causas: a coxa virava 180° quando passava da horizontal (`ossosPerna`); o pé ficava chato num chão imaginário em quem estava deitado (`pePreso`); a mão de espada e adaga não girava com o cabo (`cabosDaMao`); o cotovelo saía de cima do corpo torcendo o ombro (custo em `desvioCotovelos`); segmentos físicos giram soltos no próprio eixo (`acertaFisico`, só no desenho e nas caixas).
+
+**Comportamento** (tudo em `caixa.js`): `giroLateral` (passo de lado em guarda; rodeia quem olha para outro), `decideFlanco`/`vontadeFlanco` (quem sobra na ponta dá a volta; até 20% do lado; não vale sob ordem do jogador), `vigia` (olhada de até 65°; quem olha para o lado percebe menos o golpe de frente), `poseAparo` (lâmina atravessada na linha do golpe; a adaga também apara). Teste: `ferramentas/manobras.cjs`.
+
+Medidas (14×4, 30 s, 2 sementes): de lado 7–13% → 18–37% do tempo de luta; defesas, espada×espada, 65 → 78–104; só ~1 em cada 5 defesas toca a arma. 22×5 em 60 s: mais fuga no lado que perde (20–31 → 50–57 homens). Custo: 27,4 → 29,0 ms/passo com 400 homens (uma batalha, sem tela).

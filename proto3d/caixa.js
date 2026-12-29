@@ -48,9 +48,9 @@ function novo(team,x,z,yaw,rank){return{team,x,z,vx:0,vz:0,yaw,rank,az:0,el:OMBR
  autorQueda:_,senta:_,firme:_,ajoelha:_,recupera:_,velQueda:_,giroSolo:_,roll0:_,queda:_,ladoQ:_,qv:_,qT:_,giro:_,tq:_,vPe:_,npoca:_,pocaAc:_,rDist:_,
  hBase:_,desvioPiso:_,pasT:_,pasL:_,terra:_,obito:_,_ap:_,puxadoPor:_,resgata:_,f0:_,resT:_,res0:_,resIni:_,arrTipo:_,cph:_,peSujo:_,resCd:_,levDur:_,
  lx:_,lz:_,lyaw:_,viuGolpe:_,percebeu:_,posBatalha:_,destino:_,toque:_,ultimo:_,apC:_,_nu:_,semEsp:_,tAp:_,tLivre:_,chuva:_,hz:_,arq:_,arm:_,arqFase:_,tArco:_,semMalho:_,
- massa:_,mata:_,mataG:_,mataModo:_,matador:_,soltouAcha:_,fis:_,fisM:_,fisU:_,fisSai:_,saiuT:_,tErgueu:_,vis:_,qdx:_,qdz:_,viraCab:0,olhaT:0,olhaL:0,olhaA:0,_cbF:_,jog:_,J:_,jogAgN:_,jogRearma:_,pega:_,qvx:_,qvz:_,qyaw:_,
+ massa:_,mata:_,mataG:_,mataModo:_,matador:_,soltouAcha:_,fis:_,fisM:_,fisU:_,fisSai:_,saiuT:_,tErgueu:_,vis:_,qdx:_,qdz:_,viraCab:0,olhaT:0,olhaL:0,olhaA:0,cotFis:_,zFis:_,zFisY:_,zFisT:-9,_cbF:_,jog:_,J:_,jogAgN:_,jogRearma:_,pega:_,qvx:_,qvz:_,qyaw:_,
  esc:0,es:null,tOusa:0,_esM:_,lcChao:null,escChao:null,apoio:_,tEspeta:_,rumoX:_,rumoZ:_,
- amigos:[],irado:0,vinga:null,tenso:Math.random()*.4,recuaT:0,caca:null,cacaT:0,medroso:0}}
+ amigos:[],irado:0,vinga:null,tenso:Math.random()*.4,recuaT:0,caca:null,cacaT:0,medroso:0,giraT:Math.random()*2,giraL:0,giraV:0,giraF:false,giraO:null,flancoY:0,flanco:null,flancoL:0,flancoT:0,flancoP:0}}
 // Cotas inteiras pelo método dos maiores restos, sem viés de fileira.
 function distribuirEquipamentos(grupo,percentuais){
  const tipos=['acha','espada','adaga','malho','lanca'];
@@ -325,7 +325,7 @@ function percebe(m,a){
  if(m.viuGolpe!==idAcao(a)){m.viuGolpe=idAcao(a);m.percebeu=Math.random()<clampR(.72+.36*((m.experiencia??.5)-.1)-.2*m.fear-.2*(1-m.stam)-.35*furiaDe(m),.2,1)}
  return m.percebeu;
 }
-function decide(m,dt){if(m.jog){decideJog(m,dt);return}if(m.arq&&decideArqueiro(m,dt))return;decideCaca(m,dt);if(m.uni&&m.uni.ataca&&!m.flee)m.foe=alvoAtaque(m);else if(m.caca)m.foe=m.caca;else if(m.uni&&!m.solto&&!m.flee)m.foe=alvoFormacao(m);else if(!(m.papel==='duelista'&&m.foe&&!m.foe.down&&!m.foe.flee&&hyp(m.foe.x-m.x,m.foe.z-m.z)<4))m.foe=acharAlvo(m);const o=m.tgt=m.foe;const dist=o?hyp(o.x-m.x,o.z-m.z):99;
+function decide(m,dt){if(m.jog){decideJog(m,dt);return}if(m.arq&&decideArqueiro(m,dt))return;decideCaca(m,dt);decideFlanco(m,dt);if(m.uni&&m.uni.ataca&&!m.flee)m.foe=alvoAtaque(m);else if(m.caca)m.foe=m.caca;else if(m.flanco)m.foe=m.flanco;else if(m.uni&&!m.solto&&!m.flee)m.foe=alvoFormacao(m);else if(!(m.papel==='duelista'&&m.foe&&!m.foe.down&&!m.foe.flee&&hyp(m.foe.x-m.x,m.foe.z-m.z)<4))m.foe=acharAlvo(m);const o=m.tgt=m.foe;const dist=o?hyp(o.x-m.x,o.z-m.z):99;
  let amigos=0,caidos=0,fugindo=0,inim=0,costas=0;
  for(const f of m.nb){const d=hyp(f.x-m.x,f.z-m.z);if(d>3.5)continue;
   if(f.team===m.team){amigos++;if(f.down)caidos++;else if(f.flee)fugindo++}
@@ -648,6 +648,7 @@ function vontade(m,fw){if(m.jog)return vontadeJog(m);const o=m.tgt;let dvx=0,dvz
  if(m.senta){m.obj='sentado, sem fôlego';return[0,0]}
  if(m.firme){const dx=m.firme[0]-m.x,dz=m.firme[1]-m.z,d=hyp(dx,dz);if(d<.2||(m.quieto||0)<.5){m.firme=null}else{m.obj='sai de cima dos corpos';return[dx/d*.6,dz/d*.6]}}
  if(m.caca&&!m.flee&&!m.mata)return vontadeCaca(m);
+ if(m.flanco&&!m.flee&&!m.mata&&!(m.recua>0)){const v=vontadeFlanco(m);if(v)return v}
  if(m.uni&&!m.solto&&!m.flee&&!m.mata)return vontadeFormacao(m,fw);
  if(m.recua>0&&!m.flee&&!m.mata&&!(m.congela>0))return vontadeRecua(m);
  if(m.mata){m.obj='acaba com o caído';if(m.ajoelha)return[0,0];const q=lugarMata(m,m.mata),dx=q[0]-m.x,dz=q[1]-m.z,d=hyp(dx,dz);
@@ -728,7 +729,29 @@ function folgaColetiva(m,vx,vz){
  }
  return [vx,vz];
 }
+// ---------- passo lateral e flanco ----------
+// Em guarda, na distância da arma, ninguém fica plantado: anda de lado alguns passos, para, e anda de novo, cada um no seu tempo.
+// Contra quem olha para outro, segue girando até sair do campo de visão dele. Quem guarda fileira só se mexe perto do seu lugar.
+// Devolve a velocidade lateral (m/s); positivo = sentido (−z, x), em que o ângulo visto pelo adversário cresce.
+function giroLateral(m,o,x,z,d,alvo,firme){
+ const st=m.sa?m.sa.st:m.st,dt=1/30;m.giraF=false;
+ if(d>alvo+.7||o.flee||m.stam<.2||m.fPerna<.5||m.press>.35||m.jog||seguraPosto(m)&&m.uni.modo||!(st==='guarda'||st==='marcha'||st==='volta')||emRiste(m)){m.giraL=0;return 0}
+ const a=wrap(Math.atan2(-x,-z)-o.yaw),exp=m.experiencia??.5,livre=!firme&&o.tgt!==m;
+ if(livre&&Math.abs(a)<2.3){   // ele está ocupado com outro: rodeia
+  const s=m.giraL&&Math.abs(a)<.25?Math.sign(m.giraL):a>=0?1:-1;m.giraL=s;m.giraT=.4;m.giraF=true;if(m.giraO!==o&&stats){m.giraO=o;stats.rodeios=(stats.rodeios||0)+1}
+  return s*(.6+.45*exp)*(.6+.4*m.stam)}
+ m.giraT-=dt;
+ if(m.giraT<=0){
+  if(m.giraL){m.giraL=0;m.giraT=(.5+1.5*Math.random())*(1.35-.6*exp)*(1+.6*m.fear)}
+  else{
+   let s=Math.abs(a)>.3&&Math.random()<.75?Math.sign(a):Math.random()<.5?1:-1;
+   if(firme){const p=slotPos(m),l=(p[0]-m.x)*-z+(p[1]-m.z)*x;if(Math.abs(l)>.22)s=Math.sign(l)}   // volta para o lado do seu lugar
+   m.giraL=s;m.giraT=(firme?.3:.4)+.45*Math.random();if(stats)stats.laterais=(stats.laterais||0)+1}
+ }
+ return m.giraL*(firme?.42:.5+.35*exp)*(.6+.4*m.stam);
+}
 function regulaEspaco(m,vx,vz){
+ m.giraV=0;
  if(m.down||m.flee||m.senta||m.ajoelha||m.resgata||m.mata||m.recupera||m.firme||
     m.congela>0||m.stun>0||m.tropeco>0||m.recua>0||m.arq&&m.arqFase==='atira')return [vx,vz];   // quem recua para respirar já sabe para onde vai
  let o=m.tgt;
@@ -756,8 +779,9 @@ function regulaEspaco(m,vx,vz){
  if(m.recuoT>0)andar=Math.min(andar,radial);
  let lateral=vz*x-vx*z;
  // Mantém a escolha por alguns quadros para não trocar de lado a cada passo.
- const desvia=m.recuoT>0||erro<-.12||m.apara;
- if((desvia||andar<0)&&andar<=0&&!m.encurr){
+ const desvia=m.recuoT>0||erro<-.12||m.apara||m.sa?.st==='apara';
+ const gira=giroLateral(m,o,x,z,d,alvo,firme);
+ if((desvia||andar<0||gira)&&andar<=0&&!m.encurr||gira&&andar<.5){
   let tras=true,esq=true,dir=true;
   for(const f of m.nb){
    if(f===m||f===o||f.down)continue;
@@ -768,7 +792,8 @@ function regulaEspaco(m,vx,vz){
    if(l>.32)dir=false;
    if(l<-.32)esq=false;
   }
-  if(!tras)andar=0;
+  if(!tras&&andar<0)andar=0;
+  if(gira){const s=gira>0?dir:esq;if(s)lateral=gira;else{m.giraL=0;m.giraT=.2+.4*Math.random()}m.giraV=s?gira:0}
   if(!dir&&lateral>0||!esq&&lateral<0)lateral=0;
   if((!tras||m.recuoT>0||m.apara)&&Math.abs(lateral)<.15&&(esq||dir)){
    if(!(m.ladoAte>simT)||!dir&&m.ladoPasso>0||!esq&&m.ladoPasso<0){
@@ -777,7 +802,8 @@ function regulaEspaco(m,vx,vz){
    lateral=m.ladoPasso*(.28+.37*experiencia);
   }
  }
- if(andar<-.1)m.obj='recua';
+ if(gira&&Math.abs(lateral)>.2)m.obj=m.giraF?'procura o flanco':'passo lateral';
+ else if(andar<-.1)m.obj='recua';
  else if(desvia&&Math.abs(lateral)>.2)m.obj='passo lateral';
  else if(Math.abs(erro)<=margem&&Math.abs(andar)<.05)m.obj='mantém distância';
  return [andar*x-lateral*z,andar*z+lateral*x];
@@ -935,7 +961,7 @@ function verificarResultado(dt){
  const time=ativos-1;
  stats.resultado={time,reunidos:0,aptos:0};
  for(const m of men){
-  m.posBatalha=true;m.caca=m.vinga=null;m.recua=0;
+  m.posBatalha=true;m.caca=m.vinga=m.flanco=null;m.recua=0;
   if(m.mata)terminaMata(m);
   m.tgt=m.foe=m.apara=m.plan=null;m.recuoT=0;
   if(m.down)continue;
@@ -2320,7 +2346,7 @@ function passoUnidades(dt){passoCampo(dt);if(!UNI.length&&P.unidade&&men.length)
    if(i&&!U.modo)abreAtras(m,col[i-1],dt)})}
   // homem por homem: solta-se ou volta; ondas (cansado recua, o de trás toma o lugar)
   for(const m of vivos){const p=slotPos(m),d=hyp(p[0]-m.x,p[1]-m.z);m.longe=d>(U.ordenada?12:3)?m.longe+dt:0;
-   const quebra=U.quebrada||U.tBand>3||m.fear>.45+.45*m.disc||m.longe>3||rompe(m)||!!m.caca;
+   const quebra=U.quebrada||U.tBand>3||m.fear>.45+.45*m.disc||m.longe>3||rompe(m)||!!m.caca||!!m.flanco;
    if(!m.solto&&quebra){m.solto=true;stats.soltos=(stats.soltos||0)+1}else if(m.solto&&!quebra&&m.fear<.3&&d<(U.ordenada?12:5)&&!m.flee){m.solto=false}
    if(!m.solto&&m.slot[1]===0&&U.ordem==='luta'&&m.recua<=0&&m.stam<.25+.2*(1-m.disc)){comecaRecuo(m);stats.recuos=(stats.recuos||0)+1;
     const tr=vivos.find(o=>!o.solto&&o.slot[0]===m.slot[0]&&o.slot[1]===1);
@@ -2372,6 +2398,38 @@ function decideCaca(m,dt){
   m.caca=b;m.cacaT=0;if(m.uni)m.solto=true;stats.cacas=(stats.cacas||0)+1;registrarPessoa(m,'Saiu atrás de',b)}
 }
 function vontadeCaca(m){const c=m.caca,dx=c.x-m.x,dz=c.z-m.z,d=hyp(dx,dz)||1,v=d>m.alc?(1.5+1.1*(1-(m.disc??.5)))*(.6+.4*m.stam):0;m.obj='persegue quem foge';return[dx/d*v,dz/d*v]}
+// ---------- flanco do grupo: quem sobra na ponta dá a volta ----------
+// Quem está perto da ponta da própria linha, sem inimigo ao alcance, tenta dar a volta na ponta da linha inimiga: primeiro passa ao
+// largo dela, depois entra de lado. Decide sozinho, de novo a cada um ou dois segundos; treino e raiva animam, medo e cansaço seguram.
+function decideFlanco(m,dt){
+ const c=m.flanco;
+ if(c){m.flancoT+=dt;
+  if(c.down||c.flee||m.flee||m.mata||m.resgata||m.caca||m.stam<.25||m.fear>.55||m.flancoT>16||seguraPosto(m)||hyp(c.x-m.x,c.z-m.z)>14){m.flanco=null;m.flancoP=0;m.flancoT=1.5+2*Math.random();m.longe=-8}
+  return}
+ if((m.flancoT-=dt)>0)return;
+ m.flancoT=1+Math.random();
+ if(stats.resultado||m.jog||m.flee||m.recua>0||m.mata||m.resgata||m.senta||m.larga&&!m.sa||m.arq||m.fear>.4||m.stam<.5||m.wounds>.45||m.bandeira||m.medroso||m.papel==='cauteloso'||m.uni&&m.uni.ordenada||inimigoFirme(m,2.3))return;
+ // eixo de lado da própria frente
+ const y=m.uni&&!m.solto?m.uni.yaw:m.team?Math.PI:0,lx=Math.cos(y),lz=-Math.sin(y),fx=Math.sin(y),fz=Math.cos(y),lat=o=>(o.x-m.x)*lx+(o.z-m.z)*lz;
+ let e=0,d=0,perto=99,ja=0,n=0,oe=null,od=null,le=1e9,ld=-1e9;   // amigos além de mim de cada lado; inimigos das pontas
+ for(const o of men){if(o.down||o.flee)continue;const l=lat(o);
+  if(o.team===m.team){n++;if(o.flanco)ja++;if(o!==m){if(l<-.4)e++;else if(l>.4)d++}}
+  else{const g=hyp(o.x-m.x,o.z-m.z);if(g>12||(o.x-m.x)*fx+(o.z-m.z)*fz<-2)continue;if(g<perto)perto=g;if(l<le){le=l;oe=o}if(l>ld){ld=l;od=o}}}
+ if(!oe||perto>7||ja>=Math.max(1,.2*n))return;
+ const lado=e<=d?-1:1,fora=Math.min(e,d);if(fora>.2*n)return;   // só quem está nas pontas acha caminho livre
+ const p=(.25+.35*(m.experiencia??.5)+.3*(m.animo?.raiva||0)+(m.papel==='cacador'?.35:0))*(1-1.2*m.fear);
+ if(Math.random()>p)return;
+ m.flanco=lado<0?oe:od;m.flancoL=lado;m.flancoP=0;m.flancoT=0;m.flancoY=y;if(m.uni)m.solto=true;
+ stats.flancos=(stats.flancos||0)+1;registrarPessoa(m,'Deu a volta para atacar de lado',m.flanco)}
+function vontadeFlanco(m){const o=m.flanco,s=m.flancoL,y=m.flancoY,lx=Math.cos(y)*s,lz=-Math.sin(y)*s,fx=Math.sin(y),fz=Math.cos(y),dx=o.x-m.x,dz=o.z-m.z,d=hyp(dx,dz)||1,
+  v=(1.2+.3*(m.experiencia??.5))*(.6+.4*m.stam);
+ if(!m.flancoP){// ao largo da ponta, fora do alcance das armas, até ficar na altura dele
+  const tx=o.x+lx*2.6+fx*.3-m.x,tz=o.z+lz*2.6+fz*.3-m.z,t=hyp(tx,tz)||1;m.obj='dá a volta pelo flanco';
+  if(t<.8||dx*fx+dz*fz<.4&&-(dx*lx+dz*lz)>1.4){m.flancoP=1;stats.flancoChega=(stats.flancoChega||0)+1}
+  else{let ax=tx/t,az=tz/t;   // primeiro sai de lado, depois avança: não corta por dentro da linha
+   const falta=dx*lx+dz*lz+2;if(falta>.3){const k=clampR(falta/1.5,0,1);ax=ax*(1-k)+lx*k;az=az*(1-k)+lz*k}
+   const l=hyp(ax,az)||1;return[ax/l*v,az/l*v]}}
+ if(d<m.alc+.6)return null;m.obj='ataca pelo flanco';return[dx/d*v,dz/d*v]}
 // ---------- trecho fraco: um grupo medroso no meio da linha ----------
 // P.trecho: 0 nenhum, 1 vermelhos, 2 azuis. Os homens do quarto central das colunas têm pouca coragem, disciplina e treino. Se o pânico
 // corre para os lados é pelo contágio de sempre (amigos fugindo e caindo por perto).
@@ -2532,7 +2590,7 @@ function alvoFormacao(m){const U=m.uni,sx=Math.sin(U.yaw),cz=Math.cos(U.yaw),p=s
   }
   const s=d+lat;if(s<bd){bd=s;best=o}}
  // grupo mandado pelo jogador chega por qualquer lado: quem tem um inimigo ao alcance da arma no flanco ou nas costas vira-se para ele
- if(!best)for(const o of (m.nbi||m.nb)){if(o.team===m.team||o.down||!U.ordenada&&!(o.uni&&o.uni.ordenada))continue;
+ if(!best)for(const o of (m.nbi||m.nb)){if(o.team===m.team||o.down||!U.ordenada&&!(o.uni&&o.uni.ordenada)&&!o.flanco)continue;
   const dx=o.x-m.x,dz=o.z-m.z,d=hyp(dx,dz);if(d>m.alc+.6||d>=bd||livreAte(m,o,dx,dz,d))continue;bd=d;best=o}
  return best}
 // um grupo com ordem atravessa outra tropa amiga pelos vãos: quem passa procura o vão, quem está parado abre a fileira de lado
@@ -3117,12 +3175,19 @@ function fimGolpe(m){const sa=m.sa,o=sa.o,fu=furiaDe(m),ad=sa.tipo==='adaga';
  if(o&&!o.down&&!m.jog&&m.stun<=0&&!(m.dor>.5)&&hyp(o.x-m.x,o.z-m.z)<limiteAnimacao(sa.tipo)-.05&&Math.random()<p&&escolheGolpe(m,o,true))return;
  sa.st='volta';sa.t=0;sa.pausa=(.12+.95*Math.pow(Math.random(),1.7))*(1+.9*(1-m.stam)+.7*m.fear)/(m.agr*(1+.8*fu))}
 // aparo: vê o golpe vindo, reage no seu tempo e põe a lâmina no caminho; quem apara costuma responder
-function veGolpe(m,sa,dt){if(m.jog||m.esc||sa.tipo==='adaga'||sa.st==='golpe'||sa.st==='troca'||sa.st==='saca'||m.stun>0||m.flee)return;const a=ameacaMao(m)||ameaca(m);
- if(a&&sa.viu!==idAcao(a)){sa.viu=idAcao(a);const p=.34+.42*(m.experiencia||0)-.25*m.fear-.3*(1-m.stam)-(sa.st==='arma'?.3:0)-.3*furiaDe(m);if(Math.random()<p){sa.apDe=a;sa.apT=m.reac*.55+Math.random()*.07}}
+function veGolpe(m,sa,dt){if(m.jog||m.esc||sa.st==='golpe'||sa.st==='troca'||sa.st==='saca'||m.stun>0||m.flee)return;const a=ameacaMao(m)||ameaca(m);
+ if(a&&sa.viu!==idAcao(a)){sa.viu=idAcao(a);const p=.5+.42*(m.experiencia||0)-.25*m.fear-.3*(1-m.stam)-(sa.st==='arma'?.3:0)-.3*furiaDe(m)-(sa.tipo==='adaga'?.06:0);if(Math.random()<p){sa.apDe=a;sa.apT=m.reac*.35+Math.random()*.06}}
  if(sa.apDe&&sa.apT!=null){
   if(!riscoDe(m,sa.apDe)||idAcao(sa.apDe)!==sa.viu){sa.apDe=null;sa.apT=null;return}
   sa.apT-=dt;if(sa.apT<=0){sa.apT=null;sa.st='apara';sa.t=0;stats.tentaAparar=(stats.tentaAparar||0)+1}}}
-function poseAparo(m,sa){const a=sa.apDe;if(!a||!a.seg||!riscoDe(m,a)||idAcao(a)!==sa.viu)return null;const q=toB(m,a.seg[1]),x=Math.max(-.4,Math.min(.4,q[0]*.6)),y=Math.max(1,Math.min(1.6,q[1]));return{h:[x*.5-.05,y-.18,.38],v:nrm([x>0?.55:-.55,.75,.3])}}
+// Onde pôr a lâmina: a uns 30 cm do ponto que ele mira, na linha entre esse ponto e o ombro dele, atravessada no plano em que a arma
+// dele vem (corte de cima: lâmina deitada; corte de lado: em pé; estocada: cruzada na linha). Quem segura o golpe é o contato.
+function poseAparo(m,sa){const a=sa.apDe;if(!a||!a.seg||!riscoDe(m,a)||idAcao(a)!==sa.viu)return null;const q=toB(m,a.seg[1]),x=Math.max(-.4,Math.min(.4,q[0]*.6)),y=Math.max(1,Math.min(1.6,q[1]));
+ const mira=a.sa&&a.sa.ptB&&pontoMira(a);if(!mira)return{h:[x*.5-.05,y-.18,.38],v:nrm([x>0?.55:-.55,.75,.3])};
+ const alvo=toB(m,mira),c=Math.cos(a.yaw),s=Math.sin(a.yaw),L=nrm(sub(toB(m,[a.x-.18*c,1.42,a.z+.18*s]),alvo)),B=add(alvo,sc(L,.3)),e=sub(q,alvo),lado=sub(e,sc(L,dot(e,L)));
+ let v=a.sa.tg==='furo'||len(lado)<.12?ortho([B[0]>-.05?.45:-.45,.85,.1],L,[0,1,0]):nrm(crs(L,lado));
+ if(Math.abs(v[1])>.45?v[1]<0:v[0]<0)v=sc(v,-1);   // a ponta sobe; deitada, vai da direita para a esquerda, que é de onde o punho direito a segura
+ const meio=sa.tipo==='adaga'?ADG.L*.55:WEAP[sa.tipo].D.L*.42;return{h:sub(B,sc(v,meio)),v}}
 // guarda que cabe: no meio dos companheiros a arma vai em pé; com inimigo perto, uma guarda que não encoste em ninguém
 function escolheGuarda(m,sa){const W=WEAP[sa.tipo];if(emRiste(m)&&W.G.langort){for(const k of['langort','fila2','rasa']){const G=W.G[k];if(!G)continue;const[A,B]=noMundo(m,sa,G.h,nrm(G.v));if(!toca(m,A,B,'amigo'))return k}return'porte'}let perto=false;for(const o of (m.nbi||m.nb))if(o.team!==m.team&&!o.down&&hyp(o.x-m.x,o.z-m.z)<(sa.tipo==='lanca'?4:2.7)){perto=true;break}
  if(!perto)return'porte';const a=Math.random()*W.G2.length|0;for(let i=0;i<W.G2.length;i++){const k=W.G2[(a+i)%W.G2.length],G=W.G[k],[A,B]=noMundo(m,sa,G.h,nrm(G.v));if(!toca(m,A,B,'amigo'))return k}return'porte'}
@@ -3191,12 +3256,30 @@ function corpoGolpe(m,p,sa){const hw=sa.hw||0,tw=sa.tw||0;
  const c=Math.cos(p.pyaw),s=Math.sin(p.pyaw);for(const[q,g,hx]of[[p.fR,m.pes[0],-.1],[p.fL,m.pes[1],.1]]){if(g.ar)continue;const d=hyp(q[0]-(p.px||0)-c*hx,q[2]-p.pz+s*hx),need=Math.sqrt(Math.max(.05,.895*.895-d*d))-.86+(q[1]-.07);if(need<p.py)p.py=Math.max(need,-.3)}}
 // Quem foge olha para onde corre. De tempos em tempos dá uma olhada rápida por cima do ombro (0,35 a 0,6 s, cabeça e um pouco do
 // tronco) para ver se vem alguém: mais vezes com o perseguidor perto, nenhuma quando ninguém vem atrás. m.viraCab: ângulo (rad)
+// Olhada para os lados: de tempos em tempos, entre uma ação e outra, o homem confere o que tem ao lado: um inimigo que não é o seu,
+// se houver, ou um dos lados. Quem está golpeando, aparando ou vendo um golpe vir não tira os olhos. Só o que o pescoço alcança sem
+// virar os pés (até 65°). Enquanto olha para o lado vê o que vem de lá e percebe menos o que vem de frente (riscoDe).
+const VIRA_MAX=1.13;
+function vigia(m,dt){
+ const st=m.sa?m.sa.st:m.st;
+ if(!(st==='guarda'||st==='marcha')||m.stun>0||m.ko>0||m.mata||m.resgata||m.ajoelha||m.senta||m.posBatalha||m.congela>0){m.olhaL=0;return 0}
+ if(m.olhaL>0){m.olhaL-=dt;if(!(m.idx+frameN&3)&&(ameaca(m)||ameacaMao(m)))m.olhaL=0;return m.olhaA}
+ m.olhaT-=dt;if(m.olhaT>0)return 0;
+ let b=0,s=1e9,perto=9;
+ for(const o of m.nbi||[]){if(o.down)continue;const d=hyp(o.x-m.x,o.z-m.z);if(o===m.tgt){perto=d;continue}
+  const a=wrap(Math.atan2(o.x-m.x,o.z-m.z)-m.yaw),g=Math.abs(a);if(g<.45||g>2.3||d>6)continue;const w=d-(o.tgt===m||o.flanco?2:0);if(w<s){s=w;b=a}}
+ const alerta=m.animo?.alerta||0;
+ m.olhaT=(1.6+3*Math.random())*(1.25-.6*alerta)*(m.calmo?1.8:1)*(perto<m.alc+.3?1.4:1);
+ m.olhaL=(b?.4:.28)+.35*Math.random();if(perto<m.alc+.3)m.olhaL*=.6;   // com o inimigo ao alcance, só um relance
+ m.olhaA=b?clampR(b,-VIRA_MAX,VIRA_MAX):(Math.random()<.5?-1:1)*(.45+.6*Math.random());
+ stats.olhadas=(stats.olhadas||0)+1;return m.olhaA}
 function olhaTras(m,dt){let q=0;
  if(m.flee&&!m.down){m.olhaT-=dt;
   if(m.olhaT<=0){let b=null,bd=12;for(const o of men){if(o.team===m.team||o.down||o.flee)continue;const d=hyp(o.x-m.x,o.z-m.z);if(d<bd){bd=d;b=o}}
    if(b){const a=wrap(Math.atan2(b.x-m.x,b.z-m.z)-m.yaw);if(Math.abs(a)>.9){m.olhaL=.35+Math.random()*.25;m.olhaA=Math.sign(a)*Math.min(1.25,Math.abs(a)*.5+.2)*(.8+.2*Math.random())}}
    m.olhaT=m.olhaL+(b?.9+.22*bd:2.5)*(.6+Math.random()*.9)}
   if(m.olhaL>0){m.olhaL-=dt;q=m.olhaA}}
+ else if(!m.down&&!m.jog)q=vigia(m,dt);
  else m.olhaL=0;
  const v=m.viraCab||0;m.viraCab=v+Math.max(-7*dt,Math.min(7*dt,(q-v)*Math.min(1,dt*14)))}
 // golpe em curso, para o corpo físico continuar (duelo/ponte.js); null = em guarda
@@ -3289,7 +3372,7 @@ function passoEspada(m,dt){const sa=m.sa,W=WEAP[sa.tipo],D=W.D,TT=W.T;sa.t+=dt;i
   if(sa.inv){sa.v=sc(sa.v,-1);sa.inv=false}
   if(sa.st==='volta'&&sa.t>.16/sa.rit){sa.st='guarda';sa.t=0;m.cool=Math.max(m.cool,sa.pausa??.3)}}
  else if(sa.st==='jog'){const q=jogMao(m,sa,dt);ht=q.h;vT=q.v;twT=q.tw;cheio=q.cheio;kg=140;if(cheio)kp=450}
- else if(sa.st==='apara'){const q=poseAparo(m,sa);if(!q||sa.t>.42){sa.st='volta';sa.t=0;sa.apDe=null;sa.pausa=.05+Math.random()*.3}else{ht=q.h;vT=q.v;kg=170;kp=330;forca=1.2;twT=q.h[0]}}
+ else if(sa.st==='apara'){const q=poseAparo(m,sa);if(!q||sa.t>.42){sa.st='volta';sa.t=0;sa.apDe=null;sa.pausa=.05+Math.random()*.3}else{ht=q.h;vT=q.v;kg=240;kp=380;forca=1.4;twT=q.h[0]*.7}}
  else if(sa.st==='escudada'){ht=G.h;vT=nrm(G.v);twT=sa.t<.15?.2:-.3;tpT=sa.t<.15?-.05:.22;escudada(m,dt)}
  else if(sa.st==='troca'){ht=sa.g;vT=sa.v;if(sa.t>(W.livre?.24:.35)){sa.peg=sa.pegNova;sa.st='arma';sa.t=0;stats.trocaEsp=(stats.trocaEsp||0)+1}}
  else{const P_=pontoMira(m);if(!P_||!T){sa.st='volta';sa.t=0}else{const pb=toB(m,P_),inv=sa.peg==='mord'||!!T.cabo;if(inv!==sa.inv){sa.v=sc(sa.v,-1);sa.om=[0,0,0];sa.inv=inv}
@@ -3319,10 +3402,12 @@ function passoEspada(m,dt){const sa=m.sa,W=WEAP[sa.tipo],D=W.D,TT=W.T;sa.t+=dt;i
  if(sa.st!=='jog'&&(c.vn>1||sa.t>.2))fimGolpe(m)}
 function passoAdaga(m,dt){const sa=m.sa;sa.t+=dt;if(m.dor>0)m.dor=Math.max(0,m.dor-dt*1.3);if(m.jog&&sa.sacada&&sa.st!=='saca'&&sa.st!=='jog'){sa.st='jog';sa.tec='seu golpe'}
  if(!sa.v){sa.v=sa.d;sa.om=[0,0,0];sa.w=0;sa.peg=sa.peg||'baixo';sa.tw=0;sa.tpp=0;sa.rit=1;sa.k=.8}
+ veGolpe(m,sa,dt);
  const T=sa.tec?TEC_A[sa.tec]:null,riste=emRiste(m)&&(sa.st==='guarda'||sa.st==='volta');if(riste&&sa.peg==='baixo')sa.peg='cima';const G=riste&&sa.peg==='cima'?RISTE_A:GUARD_A[sa.peg];let ht=null,vT=null,twT=0,tpT=0,cheio=false,kg=110,kp=140,forca=1;
  if(sa.st==='saca'){if(sa.t<.25){ht=PUNHO.adaga;vT=[0,-1,0]}else{if(!sa.sacada){sa.sacada=true;sa.v=[0,-1,0];sa.om=[0,0,0]}ht=G.h;vT=nrm(G.v)}if(sa.t>.5){sa.st='guarda';sa.t=0}}
  else if(sa.st==='guarda'||sa.st==='volta'){{const g=m.pux?GUARDA_PUXA:G;[ht,vT]=vivo(m,g.h,nrm(g.v))}if(sa.st==='volta'&&sa.t>.14/sa.rit){sa.st='guarda';sa.t=0;m.cool=Math.max(m.cool,(sa.pausa??.3)*.8)}}
  else if(sa.st==='jog'){const q=jogMao(m,sa,dt);ht=q.h;vT=q.v;twT=q.tw;cheio=q.cheio;if(cheio)kp=520;kg=260}
+ else if(sa.st==='apara'){const q=poseAparo(m,sa);if(!q||sa.t>.42){sa.st='volta';sa.t=0;sa.apDe=null;sa.pausa=.05+Math.random()*.25}else{ht=q.h;vT=q.v;kg=260;kp=360;forca=1.3;twT=q.h[0]}}
  else if(sa.st==='troca'){ht=G.h;vT=nrm(GUARD_A[sa.pegNova].v);if(sa.t>.3){sa.peg=sa.pegNova;sa.st='arma';sa.t=0;stats.trocaAdg=(stats.trocaAdg||0)+1}}
  else{const P_=pontoMira(m);if(!P_||!T){sa.st='volta';sa.t=0}else{const pb=toB(m,P_);
   if(sa.st==='arma'){const a=Math.min(1,sa.amp+.1);ht=alcM(add(sc(G.h,1-a),sc(T.h,a)));vT=nrm(T.v);twT=T.tw[0]*a;tpT=T.tp[0]*a;kp=300*sa.rit;kg=220;

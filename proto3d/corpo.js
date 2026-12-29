@@ -90,7 +90,7 @@ function ik(S,T,pole){let dv=sub(T,S),d=len(dv);const n=sc(dv,1/(d||1));d=Math.m
 //  pescoço: flexão 45°, extensão 55°, rotação 70°; ombro: flexão 180° com elevação da escápula (ritmo escápulo-umeral ~2:1)
 //  cotovelo: flexão 150°, sem hiperextensão; quadril: flexão 120°, extensão 30°; joelho: flexão 135°; tornozelo: dorsiflexão 20°, plantar 50°
 const ROM={twist:.79,flex:1.4,ext:-.44,side:.61,nYaw:1.22,nFlex:.79,nExt:-.96,elbowMin:.17,kneeMax:2.36,hipMin:-.52,hipMax:2.094,
- ankleUp:-.349,ankleDown:.87,footYaw:.78,nSide:.65};
+ ankleUp:-.349,ankleCarga:.7,ankleDown:.87,footYaw:.78,nSide:.65};
 // Distância mínima quadril–tornozelo derivada do limite da dobradiça.
 const minPerna=Math.sqrt(LC*LC+LS*LS+2*LC*LS*Math.cos(ROM.kneeMax));
 const clampR=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -217,6 +217,37 @@ function maosNaHaste(a,b,d,ladoA,elmo){
 }
 // As duas mãos na haste da acha.
 const seguraHaste=p=>!(p.toca||p.semAcha||p.hR||p.hL||p.hRb||p.hLb);
+// Joelho é dobradiça: coxa e canela dividem o mesmo eixo, tirado do plano em que a perna dobra. Tirar a frente de cada osso em
+// separado virava a coxa 180° quando ela passava da horizontal (joelho alto, agachado, ajoelhado).
+function ossosPerna(Q,K,A,fwd,pel){
+ const y1=nrm(sub(Q,K)),y2=nrm(sub(K,A)),n=crs(sub(K,Q),sub(A,K)),dir=pel.slice(0,3);
+ // quase esticada o plano da dobra some: vale o eixo do quadril
+ const u=clampR((len(n)/(LC*LS)-.05)/.15,0,1),ref=ortho(dir,y1,crs(y1,fwd)),x=u?nrm(add(sc(nrm(n),u),sc(ref,1-u))):ref,x1=ortho(x,y1,ref),x2=ortho(x,y2,ref);
+ return[M4.B(x1,y1,crs(x1,y1),Q),M4.B(x2,y2,crs(x2,y2),K)];
+}
+// O pé acompanha a canela dentro do que o tornozelo deixa. carga = limite para cima (com peso em cima dobra mais).
+// Quem está deitado ficava com o pé chato no chão imaginário, quebrado em até 180°.
+function pePreso(C,F,carga){
+ const L=M4.mulA(M4.inv(C),F),z=[L[8],L[9],L[10]],p=Math.atan2(-z[1],Math.sqrt(z[0]*z[0]+z[2]*z[2])),g=Math.atan2(z[0],z[2]),up=[L[4],L[5],L[6]];
+ // inclinação da sola em volta do próprio comprimento do pé
+ const cp=Math.cos(p),sp=Math.sin(p),cg=Math.cos(g),sg=Math.sin(g),r=Math.atan2(-(up[0]*cg-up[2]*sg),up[0]*sg*sp+up[1]*cp+up[2]*cg*sp);
+ const vira=Math.abs(g)>1.6,p2=clampR(vira?Math.PI-p:p,-carga,ROM.ankleDown),g2=vira?0:clampR(g,-ROM.footYaw,ROM.footYaw),r2=vira?0:clampR(r,-.5,.5);
+ if(!vira&&Math.abs(p2-p)+Math.abs(g2-g)+Math.abs(r2-r)<1e-3)return F;
+ const R=M4.mulA(C,M4.mulA(M4.RY(g2),M4.mulA(M4.RX(p2),M4.RZ(r2))));R[12]=F[12];R[13]=F[13];R[14]=F[14];return R;
+}
+// Cotovelo é dobradiça: o osso do braço gira com o plano da dobra. O antebraço gira com o cabo que a mão segura.
+function dobraBraco(M,b,cabo){
+ const A=M[b],B=M[b+1],y1=[A[4],A[5],A[6]],y2=[B[4],B[5],B[6]],d=sub(y2,sc(y1,dot(y1,y2)));
+ if(len(d)>.2){const z=nrm(d);M[b]=M4.B(crs(y1,z),y1,z,A.slice(12,15))}
+ const y=cabo&&len(crs(y2,cabo))>.2?ortho(cabo,y2,B.slice(8,11)):null;if(y)M[b+1]=M4.B(crs(y2,y),y2,y,B.slice(12,15));
+}
+// direção do cabo do lado do polegar de cada mão (null: mão livre, ou pegada em que os dois sentidos valem)
+function cabosDaMao(sa){
+ if(!sa||!sa.sacada||sa.inv)return[0,0];
+ const b=sa.tipo==='adaga'?20:sa.tipo==='malho'?21:sa.tipo==='lanca'?23:19;
+ return[sa.tipo==='adaga'&&sa.peg==='baixo'?-b:sa.peg==='mord'?0:b,sa.peg==='duas'&&sa.st!=='troca'?b:0];
+}
+const eixoCabo=(M,k)=>k&&M[Math.abs(k)]?sc(M[Math.abs(k)].slice(4,7),Math.sign(k)):null;
 function bake(P){
  const {pel,abd,tor}=colunaPose(P);
  const neck=M4.mulA(tor,M4.TR(0,.28,0,M4.mulA(M4.RY(clampR(P.nk||0,-ROM.nYaw,ROM.nYaw)),M4.RX(clampR((P.np||0),ROM.nExt,ROM.nFlex)*.5))));
@@ -226,17 +257,20 @@ function bake(P){
  const M=new Array(NB);M[0]=M4.id();M[1]=pel;M[2]=abd;M[13]=tor;M[14]=neck;M[3]=head;
  // pernas: com pés dados, IK (joelho para a frente, pé chato no chão); sem, ângulos (passada e quedas)
  const pyw=P.pyaw,fwd=[Math.sin(pyw)*.3,0,Math.cos(pyw)];
- const pe=(sx,f,s,k)=>{const Hp=M4.p(pel,[sx,-.02,0]);if(f){const[K,A]=ik2(Hp,f,fwd,LC,LS,minPerna);
-   const y1=nrm(sub(Hp,K)),z1=ortho(fwd,y1,[0,0,1]),y2=nrm(sub(K,A)),z2=ortho(fwd,y2,[0,0,1]);
-   return[M4.B(crs(y1,z1),y1,z1,Hp),M4.B(crs(y2,z2),y2,z2,K),A]}
+ const calcanhar=[0,0];
+ const pe=(sx,f,s,k)=>{const Hp=M4.p(pel,[sx,-.02,0]);if(f){let[K,A]=ik2(Hp,f,fwd,LC,LS,minPerna);
+   // o tornozelo com peso dobra até 40°: daí em diante é o calcanhar que sai do chão
+   // (a planta gira na bola do pé, 16 cm à frente do tornozelo)
+   const p0=Math.max(0,(sx<0?P.fpR:P.fpL)||0),y0=A[1];let sobe=0;for(let i=0;i<3;i++){const e=Math.atan2(dot(sub(K,A),fwd)/.3,K[1]-A[1])-ROM.ankleCarga-p0-sobe;if(e<=.01)break;sobe=Math.min(.87-p0,sobe+e);if(sobe<=0)break;[K,A]=ik2(Hp,[A[0],y0+.16*(Math.sin(p0+sobe)-Math.sin(p0))-.07*(Math.cos(p0)-Math.cos(p0+sobe)),A[2]],fwd,LC,LS,minPerna)}
+   if(sobe>0)calcanhar[sx<0?0:1]=p0+sobe;
+   return[...ossosPerna(Hp,K,A,fwd,pel),A]}
   s=clampR(s,ROM.hipMin,ROM.hipMax);k=clampR(k,0,ROM.kneeMax);
   const th=M4.mulA(pel,M4.TR(sx,-.02,0,M4.RX(-s))),sh=M4.mulA(th,M4.TR(0,-LC,0,M4.RX(k)));const A=M4.p(sh,[0,-LS,0]);
   if(P.piso!=null&&A[1]<P.piso+.07){
    A[1]=P.piso+.07;
    const [K,H]=ik2(Hp,A,fwd,LC,LS,minPerna);
    if(K[1]>=P.piso+.054){
-    const a=nrm(sub(Hp,K)),b=nrm(sub(K,H)),u=ortho(fwd,a,[0,0,1]),v=ortho(fwd,b,[0,0,1]);
-    return [M4.B(crs(a,u),a,u,Hp),M4.B(crs(b,v),b,v,K),H];
+    return [...ossosPerna(Hp,K,H,fwd,pel),H];
    }
    // Em genuflexão mantém o joelho no lugar e acomoda a canela.
    const J=sh.slice(12,15),dy=A[1]-J[1],d=Math.sqrt(Math.max(0,LS*LS-dy*dy));
@@ -252,7 +286,8 @@ function bake(P){
  const ft=(A,hl)=>M4.TR(A[0],A[1],A[2],M4.mulA(M4.RY(pyw*.6),M4.RX(-clampR(hl,0,.87))));
  // pé com inclinação e rumo próprios (marcha): fp > 0 = ponta para baixo (calcanhar sobe), < 0 = ponta para cima (calcanhar toca)
  const ft2=(A,fp,fy)=>M4.TR(A[0],A[1],A[2],M4.mulA(M4.RY(pyw+clampR(fy-pyw,-ROM.footYaw,ROM.footYaw)),M4.RX(clampR(fp,ROM.ankleUp,ROM.ankleDown))));
- M[17]=P.fpR!=null?ft2(aR,P.fpR,P.fyR||0):ft(aR,P.fR?Math.max(0,aR[1]-.07)*4:0);M[18]=P.fpL!=null?ft2(aL,P.fpL,P.fyL||0):ft(aL,P.fL?Math.max(0,aL[1]-.07)*4:0);
+ M[17]=P.fpR!=null?ft2(aR,Math.max(P.fpR,calcanhar[0]),P.fyR||0):ft(aR,calcanhar[0]||(P.fR?Math.max(0,aR[1]-.07)*4:0));M[18]=P.fpL!=null?ft2(aL,Math.max(P.fpL,calcanhar[1]),P.fyL||0):ft(aL,calcanhar[1]||(P.fL?Math.max(0,aL[1]-.07)*4:0));
+ {const c=P.fa||P.rp||P.roll?-ROM.ankleUp:ROM.ankleCarga;M[17]=pePreso(M[9],M[17],c);M[18]=pePreso(M[11],M[18],c)}
  // acha: no corpo (gb/db/eb, vindo da física) ou relativa ao tórax (poses antigas)
  let G=P.gb||M4.p(tor,P.g);const D=P.db?nrm(P.db):nrm(M4.v(tor,P.d)),Z=ortho(P.eb||M4.v(tor,P.e),D,M4.v(tor,[0,0,1]));
  // as duas mãos ficam na haste: a de trás alcança o punho (senão a acha vem até ela); a da frente desliza pela haste

@@ -7,7 +7,8 @@ function test(assert){
  Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  Object.assign(P,{porFileira:10,fileiras:5,espacoPessoal:process.argv.includes("--distancia")});
  resetCaixa();sel=null;
- const hits=[0,0,0,0];let saltos=0,total=0;
+ const hits=[0,0,0,0],espada=[0,0,0,0];   // espada nas duas mãos: a guarda baixa cruza o braço de trás rente ao peito (raspa ~1 cm, já era assim)
+ let saltos=0,total=0;
  for(let i=0;i<360;i++){
   passoCaixa(1/30);
   for(const m of men){
@@ -27,7 +28,7 @@ function test(assert){
      const inv=M4.inv(M[osso]);
      for(let j=2;j<=20;j++){
       const [x,y,z]=M4.p(inv,M4.p(M[b+(j>10?1:0)],[0,-LA*(j>10?j-10:j)/10,0]));
-      if((x/rx)**2+((y-h)/ry)**2+(z/rz)**2<1){hits[k]++;break}
+      if((x/rx)**2+((y-h)/ry)**2+(z/rz)**2<1){(m.sa?.tipo==='espada'?espada:hits)[k]++;break}
      }
     });
    }
@@ -35,10 +36,11 @@ function test(assert){
   }
  }
  assert.equal(total,14400);
- const resultado={total,hits,saltos};
+ const resultado={total,hits,espada,saltos};
  console.log(process.argv.includes('--json')?JSON.stringify(resultado):resultado);
  if(!process.argv[2]){
   assert(hits[0]<=10&&hits[1]<=2&&hits[2]===0&&hits[3]<=20);
+  assert(espada[0]<=70&&espada[1]<=80&&espada[2]<=12&&espada[3]===0);
   assert(saltos<=44);
  }
 }

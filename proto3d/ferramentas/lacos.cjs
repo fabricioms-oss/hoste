@@ -27,7 +27,7 @@ function test(assert){
  const pulsos=stats.pulsos;assert(pulsos>5&&voltou>5&&lutou>2,'pulsos '+[pulsos,voltou,lutou]);
  // ordem de segurar a linha: ninguém recua por conta própria
  cena(3);ordenar(men.map((m,i)=>i).filter(i=>men[i].team===0),null,null,'parede');
- for(let i=0;i<600;i++){passo();assert(!men.some(m=>m.team===0&&m.recua>0&&!m.solto&&m.stam>.45))}
+ for(let i=0;i<600;i++){const ja=new Set(men.filter(m=>m.recua>0));passo();assert(!men.some(m=>m.team===0&&m.recua>0&&!ja.has(m)&&!m.solto&&m.stam>.45))}   // quem começou exausto pode terminar o recuo já descansado
  // perseguição: mesmo inimigo em fuga, só a disciplina muda
  const caca=disc=>{let n=0;for(const s of[4,5]){cena(s,{disc:[disc,.65],composicao:[[0,100,0,0,0],[0,100,0,0,0]]});for(let i=0;i<240;i++)passo();const c=stats.cacas||0;
    for(let i=0;i<180;i++){for(const m of men)if(m.team&&!m.down){m.fear=1;m.flee=true}stats.fimT=0;passo()}n+=(stats.cacas||0)-c}return n};

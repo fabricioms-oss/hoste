@@ -305,7 +305,7 @@ export function controlar(M,h,dt){
  const alvoV=h.olhar?sub(h.olhar,v3(b.cabeca.translation())):h.alvo?sub(v3(h.alvo.b.cabeca.translation()),v3(b.cabeca.translation())):fw;
  // a cabeça gira até ~65° para cada lado do tronco. Alvo mais para trás do que isso não prende o olhar: quem foge olha para
  // onde corre, com olhadas rápidas por cima do ombro (h.viraCab)
- const yT=Math.atan2(fw[0],fw[2]),aC=Math.atan2(alvoV[0],alvoV[2])-yT,rC=Math.atan2(Math.sin(aC),Math.cos(aC)),alC=h.foge?(h.viraCab||0):Math.abs(rC)>2?0:Math.max(-1.15,Math.min(1.15,rC));
+ const yT=Math.atan2(fw[0],fw[2]),aC=Math.atan2(alvoV[0],alvoV[2])-yT,rC=Math.atan2(Math.sin(aC),Math.cos(aC)),alC=h.foge||!h.olhar&&Math.abs(h.viraCab||0)>.15?(h.viraCab||0):Math.abs(rC)>2?0:Math.max(-1.15,Math.min(1.15,rC));
  h.cabY=(h.cabY||0)+Math.max(-7*dt,Math.min(7*dt,(alC-(h.cabY||0))*Math.min(1,dt*14)));const yc=yT+h.cabY,arf=h.foge||Math.abs(rC)>2?.05:-Math.atan2(alvoV[1],Math.hypot(alvoV[0],alvoV[2]));
  h.olharV+=(Math.max(-.4,Math.min(.5,arf))-h.olharV)*(1-Math.exp(-dt*(h.olhar?23:12)));
  if(!X.cabeca)musculo(h,'cabeca',Q.mul(Q.yaw(yc),Q.axis([1,0,0],h.olharV)),dt,h.olhar?1.6:1);

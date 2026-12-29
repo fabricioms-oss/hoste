@@ -7,8 +7,8 @@
 //  - quem é físico aparece para a caixa com as caixas de colisão dos segmentos (as armas da caixa batem no corpo real)
 //    e com a arma física como haste (aparo);
 //  - todo ferimento passa pelo ferir() da caixa (feridas, sangue, queda e morte são os mesmos).
-import * as F from './fisica.js?v=lacos2';
-import * as IA from './ia.js?v=lacos2';
+import * as F from './fisica.js?v=manobra1';
+import * as IA from './ia.js?v=manobra1';
 const {V,Q,v3,q4}=F;const {add,sub,sc,len,nrm}=V;
 
 const R_ENTRA=3.5,R_SAI=5,MAX=6,R_SOMBRA=2.6,R_SOMBRA_SAI=3.2,SUB=10;   // sombra: só quem um corpo físico alcança (braço + arma mais longa ≈ 2,4 m)   // SUB: subpassos por passo de 1/30 s (passo físico de 1/360 s)
@@ -156,7 +156,7 @@ export async function criarPonte(RAPIER,api){
   h.quieto=q?(h.quieto||0)+dt:0;h.pousou=h.quieto>.3&&h.tChao>.9||h.tChao>3.5}
  function controle(m,h,dt){const J=m.J;if(!m.esc&&h.esc){h.esc=false;F.tirarEscudo(M,h);h.escAlvo=null}if(h.escudo)maoEscudo(m,h);h.riste=!!(api.emRiste?api.emRiste(m):m.riste);h.naFila=!!(api.posto?api.posto(m):m.posto);maoNaDor(m,h);
   {const G=m.dg||[0,0,0,0,0,0],cb=1-.85*(m.colado||0),s=m.jog?0:1;h.curva=s*Math.min(.6,(.3*(m.encolhe||0)*cb+(.4*G[1]+.18*G[0]+.12*Math.max(G[2],G[3],G[4],G[5]))*(.45+.55*cb)));h.agacha=s*(.07*(m.encolhe||0)+.04*Math.max(G[1],G[4],G[5]))}
-  h.vivo=m.vivo??vivoNoChao(m);h.foge=!m.jog&&m.flee;h.viraCab=m.viraCab||0;h.consc=m.down?0:Math.max(.3,1-(m.stun>0?.35:0)-(m.ko>0?1:0));h.folego=Math.max(0,Math.min(1,m.stam??1));h.cansaBraco=m.fadiga?.bracos||0;h.cansaPerna=m.fadiga?.pernas||0;h.aperto=Math.min(1,m.press||0);h.medo=Math.min(1,m.fear||0);h.furia=m.furia??api.furia?.(m)??0;if(h.ia)h.ia.nivel=.3+.6*(m.experiencia??.5);
+  h.vivo=m.vivo??vivoNoChao(m);h.foge=!m.jog&&m.flee;h.gira=m.giraV||0;h.viraCab=m.viraCab||0;h.consc=m.down?0:Math.max(.3,1-(m.stun>0?.35:0)-(m.ko>0?1:0));h.folego=Math.max(0,Math.min(1,m.stam??1));h.cansaBraco=m.fadiga?.bracos||0;h.cansaPerna=m.fadiga?.pernas||0;h.aperto=Math.min(1,m.press||0);h.medo=Math.min(1,m.fear||0);h.furia=m.furia??api.furia?.(m)??0;if(h.ia)h.ia.nivel=.3+.6*(m.experiencia??.5);
   const f=m.ff||{};h.vida={cabeca:Math.min(.9,(f.cab||0)/1.8),tronco:Math.min(.9,f.tro||0),bracoD:Math.min(.9,f.bD||0),bracoE:Math.min(.9,f.bE||0),pernaD:Math.min(.9,f.pD||0),pernaE:Math.min(.9,f.pE||0)};
   const t=tipoArma(m);if(t!==h.armaTipo){h.armaTipo=t;if(t)F.darArma(M,h,t);else if(h.arma){M.world.removeRigidBody(h.arma.b);h.arma=null;h._m=0}}
   const o=inimigoPerto(m,m.jog?5:3);h.alvo=alvoDe(o);pegada(m,h);
@@ -173,7 +173,7 @@ export async function criarPonte(RAPIER,api){
   if(!m.flee){if(h.ia.st==='guarda'&&(api.emRiste?api.emRiste(m):m.riste)){if(h.armaTipo==='lanca'){h.alvoMao=[-.26,1.58,.14];h.mira=o&&h.alvo?IA.miraLanca(h,h.alvo,IA.LANCEIRO.cimaPeito):[.02,-.05,.998]}else{if(!(h.arma&&h.arma.A.guarda&&h.armaTipo==='acha'))h.alvoMao=[-.04,1.24,.5];h.mira=[0,.09,.996]}}   // falange: ponta para a frente
    // segura o posto: a mais de meio passo do lugar, volta em vez de seguir o adversário
    const p=o&&(api.posto?api.posto(m):m.posto);if(p){const dx=p[0]-m.x,dz=p[1]-m.z,d=Math.hypot(dx,dz);if(d>.45){const fora=h.quer.vx*dx+h.quer.vz*dz<0?0:1,k=Math.min(1,(d-.45)*2);h.quer.vx=h.quer.vx*fora+dx/d*k;h.quer.vz=h.quer.vz*fora+dz/d*k}}}
-  if(!o||m.flee||(m.corre||m.caca)&&h.ia.st==='guarda'){h.quer.vx=m.qdx??m.qvx??m.vx;h.quer.vz=m.qdz??m.qvz??m.vz;h.quer.yaw=m.qyaw??m.yaw}}
+  if(!o||m.flee||(m.corre||m.caca||m.flanco)&&h.ia.st==='guarda'){h.quer.vx=m.qdx??m.qvx??m.vx;h.quer.vz=m.qdz??m.qvz??m.vz;h.quer.yaw=m.qyaw??m.yaw}}
 
  function centro(){const j=api.jogador(),s=api.sel();const c=j&&!j.down?j:s&&!s.down?s:null;return c}
  // arrastar um ferido e acabar com um caído são movimentos que só a caixa sabe fazer: nesse tempo o homem volta para ela
@@ -239,6 +239,7 @@ export async function criarPonte(RAPIER,api){
      }
      m.seg=[pa,add(pa,Q.rot(qa,[0,h.arma.A.ponta,0]))]}else m.seg=null;
     if(!m.down&&m.maosDor)for(const t of m.maosDor)if(t.lado>0&&!F.temMao(h,'E'))fechaMao(m,base,t);
+    if(api.acerta)api.acerta(m,base,dt);
     m.fisM=base;assenta(m,h,dt);
     if(api.cair){if(h.caido>0&&!m.down)api.cair(m,'tomba','consciente',null);if(h.pousou&&m.down&&m.chao!=='cai'&&vivoNoChao(m))sair(m)}}   // com processos próprios, quem faz isto é corpos.js
    ms+=(performance.now()-t0-ms)*.1},

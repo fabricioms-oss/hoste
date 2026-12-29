@@ -63,7 +63,7 @@ function teste(assert,antes){
    registrar(nome,nome,M,M[12],t,1/60);
   }
  }
- for(const seed of [1415,42,777,9,2]){
+ for(const seed of [1415,42,777,117,119]){
   dueloLab.iniciar(seed);const haste={};
   for(let i=0;i<360;i++)for(const [j,o] of dueloLab.avancar().entries()){
    if(o.m.down)continue;

@@ -1,7 +1,7 @@
 // Adversário: não tem golpe pronto nem animação. Decide só para onde a mão vai e para onde a arma aponta, e para onde
 // os pés andam (o mesmo que o mouse e o teclado fazem para o jogador). O corpo, a força, a inércia e o choque são os
 // mesmos de qualquer homem (fisica.js). Golpes do Liechtenauer/Fiore: de cima dos dois lados, de lado, de baixo, ponta.
-import {V,Q,v3,q4} from './fisica.js?v=lacos2';
+import {V,Q,v3,q4} from './fisica.js?v=manobra1';
 const {add,sub,sc,dot,len,nrm}=V;
 
 // preparo (onde a mão e a lâmina ficam antes) e golpe (por onde a mão passa e para onde a lâmina vai), no espaço do rumo
@@ -135,7 +135,7 @@ export function passoIA(ia,dt){const h=ia.h,o=ia.o;ia.t+=dt;corpoTodo(ia,dt);h.o
  // pés: fica na distância da arma, de lado de vez em quando; entra só se faltar alcance
  const al=(h.arma&&h.arma.A.alc)||1.55,ideal=ia.J&&(ia.st==='golpe'||ia.st==='prep'||ia.plano)?alcanceDe(al,ia.J,h)*.92:al*(h.curta?.62:1),lado=[dir[2],0,-dir[0]];
  let v=sc(dir,Math.max(-1,Math.min(1,(dist-ideal)*1.6)));
- if(ia.st==='guarda'&&dist<al+.65)v=add(v,sc(lado,.35*ia.lado*Math.sin(ia.t*.7)));
+ if(ia.st==='guarda'&&dist<al+.65)v=add(v,sc(lado,h.gira?-h.gira:h.gira===undefined?.35*ia.lado*Math.sin(ia.t*.7):0));   // h.gira: passo lateral decidido na caixa (giroLateral)
  if(ia.golpe&&ia.st==='golpe'){
   const falta=Math.max(0,dist-ideal),u=Math.min(1,ia.t/.24);
   v=add(v,sc(dir,Math.min(falta*3,ia.golpe.passo?.8:.2+.5*ia.J.peso)*Math.sin(Math.PI*u)));
