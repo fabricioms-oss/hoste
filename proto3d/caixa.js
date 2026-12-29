@@ -1218,7 +1218,7 @@ function poseDePe(m){
  const sp=hyp(m.vx,m.vz),luta=m.st==='preparo'||m.st==='golpe'||m.st==='volta'||m.tropeco>0,k=luta?0:Math.min(1,sp/.6);
  // quadril gira primeiro, o tronco vem depois e ainda acompanha a acha; o tronco inclina com o golpe e com o peso da acha
  const pyaw=m.hip,ty=m.torc-m.hip+.2*m.az+.03*m.waz;
- const tp=m.lean+(m.flee?.15:m.stun>0?.25:m.congela>0?-.12:0)-.03*m.wel;
+ const tp=m.lean+(m.flee?.06:m.stun>0?.25:m.congela>0?-.12:0)-.03*m.wel;
  const[g,d]=wgeo(m.az,m.el,m.ext,m),d2=wgeo(m.az+m.waz*.02,m.el+m.wel*.02,m.ext,m)[1];let e=sub(d2,d);if(len(e)<.01)e=[0,0,1];
  {const a=m.faceAng||0;e=add(sc(e,Math.cos(a)),sc(crs(d,e),Math.sin(a)))}   // haste girada nas mãos: lâmina (0) ou martelo (π)
  const comum={gap:m.pgap||GRIP2,troca:m.troca||0,mao:m.mao,pyaw,ty,tp,tr:-.15*m.torc,hp:m.stun>0?.4:0,nk:-(pyaw+ty)*.85,np:-tp*.6,gb:g,db:d,eb:e};
@@ -2096,20 +2096,21 @@ function espadaPose(m){
 // Jeito de andar de cada homem: sai do seu número (a mesma semente que o desenho usa para a altura e a largura do corpo), então é
 // sempre o mesmo homem e não consome sorteios da batalha. A cada passo o estado (fôlego, medo) encurta, arrasta e curva.
 function sorteAndar(s,k){let h=(Math.imul(s,747796405)+Math.imul(k,2891336453|0)+12345)>>>0;h=(h^(h>>>16))>>>0;h=Math.imul(h,2246822519|0)>>>0;h=(h^(h>>>13))>>>0;h=Math.imul(h,3266489917|0)>>>0;h=(h^(h>>>16))>>>0;return(h&65535)/65535}
-const ANDAR_IGUAL={porte:0,vel:1,tempo:1,largura:1,abre:0,pe:1,quadril:1,ombro:1,mola:1,tronco:0,cabeca:0,coxo:0,espelho:false,folga:.3,atraso:0};
+const ANDAR_IGUAL={porte:0,vel:1,tempo:1,largura:1,abre:0,pe:1,quadril:1,ombro:1,mola:1,tronco:0,cabeca:0,coxo:0,braco:.55,espelho:false,folga:.3,atraso:0};
 function andarDe(m){if(m.andar)return m.andar;if(P.andarIgual||m.idx==null)return ANDAR_IGUAL;
  const s=m.idx%2048,u=k=>sorteAndar(s,k),n=k=>(u(k)+u(k+1)+u(k+2)-1.5)/1.5;   // n: -1..1, a maioria perto da média
  const alto=u(5)*2-1,porte=u(6)*2-1;   // os mesmos números do shader (alt e gx em render.js): baixo/alto, estreito/largo
  return m.andar={porte,
   vel:1+.2*n(40)-.03*porte+.03*alto,    // ritmo preferido
-  tempo:1+.23*n(43)+.03*porte+.04*alto,  // duração do passo: na mesma velocidade, maior = passada longa e lenta; menor = curta e ligeira
+  tempo:1+.32*n(43)+.03*porte+.04*alto,  // duração do passo: na mesma velocidade, maior = passada longa e lenta; menor = curta e ligeira
   largura:1+.35*n(46)+.2*porte,          // distância lateral entre os pés
   abre:.1+.11*n(49)+.03*porte,           // ponta dos pés para fora (rad)
   pe:1+.4*n(52)-.12*porte,               // altura do pé no balanço
   quadril:1+.5*n(55)+.25*porte,          // balanço do quadril para o lado do apoio
   ombro:1+.55*n(58),                     // contrarrotação do tronco
   mola:1+.45*n(61),                      // sobe e desce
-  tronco:.075*n(64),cabeca:.09*n(67),    // curvado ou ereto; cabeça baixa ou alta
+  tronco:.13*n(64),cabeca:.14*n(67),     // curvado ou ereto; cabeça baixa ou alta
+  braco:.55+.45*n(76),                   // quanto o braço livre balança
   coxo:.06*n(70),                        // uma perna sempre um pouco mais lenta que a outra
   espelho:u(73)<.5,                      // pé que fica à frente e pé que sai primeiro
   folga:.16+.22*u(74),atraso:.5*u(75)}}  // quanto se deixa sair do lugar antes de corrigir (m); demora para arrancar (s)
@@ -2241,7 +2242,7 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;m.hTot=null;m.vTot=m.
  // Rumo do passo no corpo. De lado são precisos dois passos para andar um: passos curtos e rápidos. De costas, um pouco mais curtos.
  const rf=sp>.05?(m.vx*Math.sin(m.yaw)+m.vz*Math.cos(m.yaw))/sp:1,rl=sp>.05?(m.vx*Math.cos(m.yaw)-m.vz*Math.sin(m.yaw))/sp:0;
  const lado=Math.abs(rl),atras_=Math.max(0,-rf);
- const periodo=clampR((.715-.15*sp)*(1+.55*(an.tempo-1)+.35*(placa-1))*
+ const periodo=clampR((.715-.15*sp)*(1+.75*(an.tempo-1)+.35*(placa-1))*
   (1-(guarda?.12:0)-.09*cautela-.07*carga-.04*(estado?.raiva||0))*(1-.36*lado*lado-.1*atras_),.26,.76);
  const apoio=periodo*(.18+.14*clampR(1.35-sp,0,1)+.08*carga+.05*cautela);
  const pes=m.pes,duplo=marcha*apoio+(1-marcha)*.058*(1-corrida)*(1+.8*cansa+.25*an.porte);
@@ -2250,7 +2251,7 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;m.hTot=null;m.vTot=m.
  // Estimar o tempo restante, não reiniciar a previsão a cada quadro.
  const voo=pes[0].ar?pes[0]:pes[1].ar?pes[1]:null;
  const falta=voo&&voo.t+dt<voo.dur?voo.dur-voo.t-dt:tsw;
- const frente=fluido?Math.min(guarda?.24:.35,sp*(tsw+duplo)*.5)/sp:.1;
+ const frente=fluido?Math.min(guarda?.3:.41,sp*(tsw+1.7*duplo)*.5)/sp:.1;
  const alvo=pesAlvo(m,m.x+m.vx*falta,m.z+m.vz*falta,sp,frente);
  // O pé do lado para onde o corpo vai abre mais: carrega também o passo do que só fecha.
  if(fluido&&lado>.2){const a=alvo[rl>0?1:0],k=lado*lado*Math.min(.2,sp*(tsw+duplo)*.5)/sp;a[0]+=m.vx*k;a[1]+=m.vz*k}
@@ -2291,6 +2292,8 @@ function passoPes(m,dt){if(m.down){m.pes=null;m.ciclo=null;m.hTot=null;m.vTot=m.
  // quadril: altura pelo pé de apoio (joelho quase reto), desloca para o lado dele; suavizado
  apoioPes(m,dt);
  const fc=pesCorpo(m);coordenaPasso(m,dt,sp,fc);let pyT=.04,pxT=0,nA=0;
+ // o quadril já vem descendo para a perna que vai pousar aberta, em vez de cair de uma vez no toque do calcanhar
+ for(const f of pes)if(f.ar&&marcha>0){const u=clampR((f.t/f.dur-.25)/.5,0,1),r=Math.max(0,f.dur-f.t),d=hyp(f.para[0]-m.x-m.vx*r,f.para[1]-m.z-m.vz*r);pyT=Math.min(pyT,.04+(Math.sqrt(Math.max(.05,.893*.893-d*d))-.86-.04)*u*marcha)}
  for(let i=0;i<2;i++){const f=pes[i];if(f.ar)continue;nA++;const q=fc[i],hx=i?.1:-.1,d=hyp(q[0]-hx,q[2]);
   const tras=q[2]<-.1?Math.min(.06,(-q[2]-.1)*.25):0;pyT=Math.min(pyT,Math.sqrt(Math.max(.05,.893*.893-d*d))-.86+(q[1]-.07)+tras);pxT+=q[0]}
  // Transfere o peso ao pé que fica plantado e amortece a troca de apoio.

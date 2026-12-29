@@ -314,3 +314,15 @@ Causas: a coxa virava 180° quando passava da horizontal (`ossosPerna`); o pé f
 **Comportamento** (tudo em `caixa.js`): `giroLateral` (passo de lado em guarda; rodeia quem olha para outro), `decideFlanco`/`vontadeFlanco` (quem sobra na ponta dá a volta; até 20% do lado; não vale sob ordem do jogador), `vigia` (olhada de até 65°; quem olha para o lado percebe menos o golpe de frente), `poseAparo` (lâmina atravessada na linha do golpe; a adaga também apara). Teste: `ferramentas/manobras.cjs`.
 
 Medidas (14×4, 30 s, 2 sementes): de lado 7–13% → 18–37% do tempo de luta; defesas, espada×espada, 65 → 78–104; só ~1 em cada 5 defesas toca a arma. 22×5 em 60 s: mais fuga no lado que perde (20–31 → 50–57 homens). Custo: 27,4 → 29,0 ms/passo com 400 homens (uma batalha, sem tela).
+
+## Andar: passo inteiro, corpo sobre os pés (pedido do Fabricio, 29/12/2026)
+
+Queixa: passinhos arrastados, pernas para trás do corpo, todos iguais. Era o corpo físico (quem aparece de perto): o pé pousava só 0,16 s à frente do quadril e, no ar, era freado por um amortecimento contra o chão; quem fugia ou corria não usava a marcha e ficava preso em 1,4 m/s.
+
+Agora (`passos()` em `duelo/fisica.js`): o pé pousa à frente tanto quanto vai ficar para trás (v × apoio ÷ 2), calcanhar primeiro, sai pela ponta; o quadril sobe no meio do apoio; pelve e peito giram ao contrário; correr vai até 3,2 m/s; com a perna ruim, manca. `caixa.js`: passada do corpo leve mais à frente, quadril desce antes do toque, fuga menos inclinada, `andarDe` com mais variação (cadência, postura, cabeça, braço livre).
+
+Medido no corpo físico, batalha de 48 × 48, 3 sementes, antes → depois: dois pés atrás do quadril 28–33% → 10–14% do tempo; pé rente ao chão arrastando 40–42% → 15–16%; passo mediano 33–41 → 44–52 cm. Cadência na marcha: 90–120 → 82–120 passos/min. Custo: 30,7 e 32,6 → 31,1 e 31,5 ms/passo com 400 homens; 40 corpos físicos num núcleo 82 → 86 ms (uma medida cada).
+
+Teste: `ferramentas/passo-batalha.cjs` (FIS=0 para o corpo leve). `aparo` passou a valer pela média de 6 lutas e `rapier` separa a pegada durante a queda: com uma só, o resultado era sorte (a versão anterior também falhava com outras sementes ou velocidades).
+
+**Aberto:** de lado, ainda cerca de 20–30% do tempo com os dois pés atrás no rumo do movimento.

@@ -14,7 +14,7 @@ const assert=require('node:assert/strict');
  const h=F.criarHomem(M,{arma:'acha'});
  const dupla=F.inerciaJunta(h,'bracoD');assert(h.arma.distrib.I>0);
  const pos=b=>F.v3(b.translation());
- let saltos=0,pico=0,ant={},erro=0,deslize=0,apoios=0;
+ let saltos=0,pico=0,ant={},erro=0,erroQueda=0,deslize=0,apoios=0;
  for(let i=0;i<180;i++){
   h.quer.vz=i<45?.8:0;
   h.quer.yaw=i<45?.3:0;
@@ -38,13 +38,15 @@ const assert=require('node:assert/strict');
   }
   if(i>10&&h.arma)for(const j of h.arma.juntas){
    const eixo=Q.rot(F.q4(h.arma.b.rotation()),[0,j.y,0]);
-   erro=Math.max(erro,V.len(V.sub(pos(h.b['mao'+j.lado]),V.add(pos(h.arma.b),eixo))));
+   const e=V.len(V.sub(pos(h.b['mao'+j.lado]),V.add(pos(h.arma.b),eixo)));
+   if(i<120)erro=Math.max(erro,e);else erroQueda=Math.max(erroQueda,e);   // batendo no chão a mão cede um instante, conforme a sorte da queda
   }
  }
- console.log({saltos,pico,erro,apoios,deslizeMedio:deslize/apoios});
+ console.log({saltos,pico,erro,erroQueda,apoios,deslizeMedio:deslize/apoios});
  assert(h.caido>0&&apoios>0);
  assert(pico<.2,"Salto de 20 cm no ensaio físico");
  assert(erro<.005,"Desvio de pegada acima de 5 mm");
+ assert(erroQueda<.06,"A mão perdeu o cabo na queda");
  assert(deslize/apoios<.008,"Deslize médio acima de 8 mm por quadro");
  M.fila.free();M.world.free();
 })().catch(e=>{console.error(e);process.exitCode=1});
