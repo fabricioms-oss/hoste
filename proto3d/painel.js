@@ -69,7 +69,7 @@ function exibirFicha(){
   medida('alerta','Alerta',a?.alerta);
   medida('controle','Autocontrole',a?.controle);
   medida('pressao','Pressão',f.pressao);
-  textoFicha('notaFicha','Origem · '+(f.lugar||'Desconhecida'));
+  textoFicha('notaFicha','Origem · '+(f.lugar||'Desconhecida')+' · '+(f.amigos?.length?'Amigos · '+f.amigos.join(', '):'Sem amigos por perto'));
  }else{
   textoFicha('quedasFicha',String(f.quedas));
   textoFicha('mortesFicha',String(f.mortes));

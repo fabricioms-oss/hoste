@@ -285,3 +285,18 @@ Passaram 41 de 41 testes. Repetir com node ferramentas/referencia.cjs. Origem do
 ### Retomada após unir 12.3, 13 e 14
 
 União da 12.3 com cd3b520, `?v=passo14`, 42 de 42 testes, origem do Chromium regravada. Contra cd3b520 sozinho, 12 batalhas por caso: só achas, mortos 21,7 ± 1,0 e 19,5 ± 0,8; adaga contra espada, mortos 14,8 ± 0,7 e 13,7 ± 1,0. Pernas cruzadas 1,6% e 0,4% nas achas, 1,5% e 0,6% na adaga contra espada. Interseções do braço nas 12 sementes: 8. Próximo: item 15.
+
+## Laços, pulsos, perseguição e trecho fraco (pedido do Fabricio, 29/12/2026)
+
+Regras trazidas do Anabasis para batalhas de até 400 homens. `?v=lacos1`, 43 de 43 testes, origem do Chromium regravada. O esmagamento ficou de fora: com poucas fileiras quase não aparece.
+
+- Amigos (`fazAmigos`, `amigoAtingido`): vizinhos de formação, até 4, sempre mútuos. De pé e ao lado, descontam medo. Quem vê um amigo ser ferido ou derrubado pelo inimigo fica com raiva (`m.irado`, some em 20 s) e prefere o autor (`m.vinga`). Não há medo extra por amigo que cai ou foge: no Anabasis isso quebrava as linhas cedo demais.
+- Pulsos (`passoPulso`, `abreAtras`): a tensão ao alcance do inimigo enche em cerca de 10 a 20 s; o homem recua até 1,3 m de frente para o inimigo, os de trás abrem espaço, e ele volta. Não acontece com ordem do jogador (andar, defender, parede, falange). O corpo físico segue pelo `posto()`.
+- Perseguição (`decideCaca`): o indisciplinado sai da fileira atrás de quem foge; o disciplinado segura.
+- Trecho fraco (`P.trecho`, no painel): o quarto central das colunas com pouca coragem, disciplina e treino.
+
+Medido, 22×5 contra 22×5, espada contra espada: homens da frente recuados oscilam entre cerca de 5% e 50%; no corpo físico, recuo médio de 1,4 m e distância ao inimigo de 1,9 para 3,3 m em 6 s (cerca de 30 recuos). Em 90 s nenhum lado quebrou em 4 sementes, contra quebra entre 46 e 82 s antes: a luta ficou mais longa e com menos mortos. Adaga contra espada, padrão da página: os vermelhos quebram aos 41 a 57 s (antes 25 a 34 s). Perseguição, inimigo forçado a fugir: cerca de 50 saídas com disciplina 0,1 e 2 a 3 com 0,95; quase ninguém é alcançado. 20×10 contra 20×10, sem tela: 40,3 para 36,4 ms por passo (mediana, uma semente; há menos golpes).
+
+Limite: no trecho fraco o centro quebra (26% a 93% fugiram até 60 s, 6 sementes), mas o pânico quase não corre para os lados: vizinhos 13% contra 6% sem o trecho, longe 11% contra 13%. Tempos, pesos e limiares são estimativas. A ordem de recuar do contato ficou em média mais lenta em parte das sementes (cerca de 12 m contra 14 m em 20 s), com mais homens de pé.
+
+Repetir com `node ferramentas/lacos.cjs`.

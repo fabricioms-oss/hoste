@@ -329,7 +329,7 @@ function estadoCorporal(m,dt){
  const medo=ativo?Math.max(m.fear||0,m.flee?.88:0,m.congela>0?.95:0):0;
  const pressao=Math.min(1,m.press||0);
  const irritacao=ativo&&!m.flee?Math.max(m.encurr?1:0,
-  (m.flash>0?.85:0)+perto*(.18+.38*(m.wounds||0))+.36*pressao):0;
+  (m.flash>0?.85:0)+perto*(.18+.38*(m.wounds||0))+.36*pressao+.95*(m.irado||0)):0;   // irado: viu um amigo ser ferido ou cair
  const raiva=clampR(irritacao*(m.agr??1)*(1-.34*controle),0,1);
  const alerta=ativo?clampR((m.papel==='cauteloso'?.3:.04)+.35*medo+
   .28*pressao+.36*perto+.16*(1-treino),0,1):0;

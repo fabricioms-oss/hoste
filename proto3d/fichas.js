@@ -14,6 +14,7 @@ function fichaAtual(m){
   estado:m.down?m.chao:m.flee?'em fuga':m.congela>0?'paralisado':m.stun>0?'atordoado':m.st,
   animo:m.down?null:m.animo,medo:m.fear,folego:m.stam,sangue:m.sangue,litrosIniciais:capacidadeSangue(m),sangrando:m.chao!=='morto'&&m.sangra>.0005,
   coragem,disciplina:m.disc,equilibrio:m.equil,pressao:m.press,feridas:m.ff,
+  amigos:m.amigos.map(f=>f.identidade.nome+' ('+(f.chao==='morto'?'morto':f.down?'caído':f.flee?'fugindo':hyp(f.x-m.x,f.z-m.z)<1.5?'ao lado':'longe')+')'),
   quedas:m.quedasFeitas,mortes:m.mortesFeitas,diario:m.diario.slice(-12).reverse()};
 }
 // A poça e o referencial das feridas participam da simulação mesmo fora da câmera.
